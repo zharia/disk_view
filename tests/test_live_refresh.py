@@ -57,6 +57,9 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.press("v")
                 await pilot.pause()
                 visual_screen = app.screen
+                binding = next(item for item in visual_screen.BINDINGS
+                               if getattr(item, "key", None) == "r")
+                self.assertEqual(binding.action, "refresh_inventory")
                 visual_screen.action_refresh_inventory()
                 await pilot.pause(0.2)
                 self.assertGreaterEqual(refresh.call_count, 1)
