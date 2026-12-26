@@ -36,7 +36,7 @@ class DiskVisualisationScreen(Screen):
     BINDINGS = [
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
-        ("r", "refresh_inventory", "Refresh inventory"),
+        ("r", "refresh_visualisation", "Redraw visualisation"),
         ("j", "ignore_visual_shortcut", ""),
         ("k", "ignore_visual_shortcut", ""),
         ("h", "ignore_visual_shortcut", ""),
@@ -102,28 +102,10 @@ class DiskVisualisationScreen(Screen):
             self.app._render_visual_overview(self.search_query, self.sort_mode)
         )
 
-    def action_refresh_inventory(self) -> None:
-        self.app.notify("Refreshing storage inventory…")
-
-        def work():
-            success = device_manager.refresh()
-            self.app.call_from_thread(self._finish_inventory_refresh, success)
-
-        self.run_worker(work, name="visual-inventory-refresh", group="inventory",
-                        exclusive=True, thread=True, exit_on_error=False)
-
-    def _finish_inventory_refresh(self, success: bool) -> None:
-        if not self.is_mounted:
-            return
-        if not success:
-            self.app.notify(
-                f"Inventory refresh failed; retaining the last known snapshot: {device_manager.last_error}",
-                title="Refresh failed", severity="error",
-            )
-            return
+    def action_refresh_visualisation(self) -> None:
+        """Rebuild the graph from the latest inventory snapshot."""
         self.app._build_relationships()
         self.refresh_visualisation()
-        self.app.notify("Storage inventory refreshed.")
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "visual-search":
