@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Reworked to the required dedicated visualisation screen; CI verification pending; live-terminal review and screenshot remain open
+**Status:** Dedicated visualisation screen implemented; 112-test CI matrix passed on Python 3.10–3.13; live-terminal review and screenshot remain open
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
@@ -45,7 +45,7 @@ The previous correction incorrectly placed the visualisation beside the topology
 - [x] Synchronise selected topology node with the visual representation and details.
 - [x] Add regression tests for screen separation, return navigation, free-space graph output, j / k / h / l / Enter / Space / p semantics, responsive topology layout, contradictory capacity data, and whole-device filesystems.
 - [x] Implement responsive sizing independently for the topology and visualisation screens.
-- [ ] Run the full test suite, Ruff checks and packaging/CI matrix against the dedicated-screen implementation.
+- [x] Run the full test suite, Ruff checks and packaging/CI matrix — [CI run 51940978864](https://github.com/zharia/disk_view/actions/runs/51940978864) passed all 112 tests on Python 3.10–3.13, plus Ruff, compilation, wheel/sdist builds and installed-wheel import smoke tests.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
 
