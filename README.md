@@ -182,6 +182,8 @@ Each increment is divided into sprints with deliverables and testable acceptance
 
 ### Running the tests
 
+Storage telemetry refreshes automatically: block-device, partition, mount and filesystem capacity data are polled every 2 seconds, while optional SMART/NVMe health telemetry is polled independently every 60 seconds. Press `r` on either the topology or visualisation screen to trigger an immediate shared inventory refresh. Both screens show the last successful inventory update; failed refreshes retain the last good snapshot and mark it stale.
+
 The regression suite uses Python's standard library and mocks system-command boundaries; it does not mount, unmount, or power off real devices. CI additionally runs Ruff and builds/import-tests both wheel and source distributions:
 
 ```bash
