@@ -80,6 +80,7 @@ class DiskVisualisationScreen(Screen):
         yield Footer()
 
     def on_mount(self) -> None:
+        self.set_focus(None)
         self.refresh_visualisation()
 
     def on_resize(self, event) -> None:
