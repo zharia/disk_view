@@ -52,6 +52,24 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app.selected_node_id, "disk:8:0")
             self.assertEqual(app._visual_node_ids, ["part:8:1"])
 
+    async def test_whole_device_filesystem_gets_a_visual_card(self):
+        disk = self.manager._storage_nodes["disk:8:0"]
+        partition = self.manager._storage_nodes.pop("part:8:1")
+        disk.children = []
+        disk.filesystem_type = "ext4"
+        disk.filesystem_label = "portable"
+        disk.filesystem_size = 2_000_000
+        disk.filesystem_used = 1_000_000
+        disk.filesystem_available = 1_000_000
+        disk.filesystem_use_percent = 50.0
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            self.assertEqual(app._visual_node_ids, [disk.id])
+            rendered = str(app.query_one("#visual").render())
+            self.assertIn("portable", rendered)
+            self.assertIn("50.0% used", rendered)
+
     async def test_j_k_and_h_l_remain_tree_navigation_bindings(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
