@@ -246,6 +246,7 @@ class DiskTuiApp(App):
         if not device_manager.storage_nodes:
             self.action_refresh()
         self.set_interval(self._refresh_interval_seconds, self.action_refresh, name="live-storage-inventory")
+        self.set_timer(5.0, self.action_refresh_device_health, name="initial-device-health")
         self.set_interval(60.0, self.action_refresh_device_health, name="live-device-health")
 
     def _matches(self, node, query):
@@ -512,7 +513,8 @@ class DiskTuiApp(App):
 
     def _refresh_status_text(self):
         updated = self._last_refresh_at or "not yet refreshed"
-        state = "STALE — refresh failed" if device_manager.last_error else "LIVE"
+        state = ("STALE — refresh failed" if device_manager.last_error else
+                 "INITIALISING" if self._last_refresh_at is None else "LIVE")
         health_updated = self._last_health_refresh_at or "not yet queried"
         return (f"{state}  ·  inventory {updated}  ·  poll {self._refresh_interval_seconds:.0f}s"
                 f"  ·  SMART/NVMe {health_updated} (60s)")
