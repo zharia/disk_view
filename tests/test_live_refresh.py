@@ -40,12 +40,14 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
             self.manager._partitions,
         ) = self.original
 
-    async def test_inventory_poll_interval_is_two_seconds(self):
+    async def test_inventory_and_fast_telemetry_use_separate_poll_intervals(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
             await pilot.pause()
-            self.assertEqual(app._refresh_interval_seconds, 2.0)
-            self.assertIn("poll 2s", app._refresh_status_text())
+            self.assertEqual(app._refresh_interval_seconds, 30.0)
+            self.assertEqual(app._filesystem_refresh_interval_seconds, 2.0)
+            self.assertEqual(app._io_refresh_interval_seconds, 1.0)
+            self.assertIn("filesystem", app._refresh_status_text())
 
     async def test_visual_screen_r_triggers_real_shared_inventory_refresh(self):
         app = disk_tui.DiskTuiApp()
