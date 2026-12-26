@@ -1,21 +1,22 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Corrective implementation and 110-test CI matrix passed on Python 3.10–3.13; live-terminal review and screenshot remain open
+**Status:** Reworked to the required dedicated visualisation screen; CI verification pending; live-terminal review and screenshot remain open
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
 
-Restore the original visual disk/partition overview **alongside** the existing storage topology tree. The two representations are complementary views of one inventory and must remain visible together. Neither may replace, hide, or disable the other.
+Restore the original visual disk/partition overview on its **own dedicated screen**, separate from the topology tree. The visualisation must show physical disks, partitions and explicit graphs of used and free filesystem space. The topology explorer remains its own screen with its existing navigation behaviour.
 
 ## Product decisions
 
 - Physical disks are represented by independent visual panels, with model, path, capacity and transport.
 - Partition and meaningful layered/filesystem nodes are represented as cards beneath the owning physical disk.
-- The topology tree remains present and retains its established keyboard navigation and expansion behaviour.
-- Selecting a node in the tree updates the shared detail and health panels and highlights the corresponding visual card.
-- Search and sorting operate on the shared inventory and update both representations.
-- Filesystem utilisation bars are rendered only when percentage, total and used capacity are present, in range, and mutually consistent. The percentage must agree with used / total within one percentage point.
-- Both representations and the detail pane adapt to terminal width. Narrow terminals stack the panes vertically rather than hiding one.
+- The topology tree and disk visualisation are separate screens; the visualisation is opened with `v` and exited with `Esc` or `q`.
+- The topology tree retains its established keyboard navigation and expansion behaviour.
+- The visualisation has its own filter and sort controls over the shared inventory.
+- Each filesystem card shows used capacity and a separate free-space graph based on available-to-user capacity; reserved/unavailable capacity is not misrepresented as free.
+- Graphs are rendered only when total, used, available and utilisation measurements are internally consistent. The reported percentage must agree with used / total within one percentage point.
+- Each screen uses the available terminal area independently; the visualisation is not squeezed beside the tree.
 
 ## Corrective implementation
 
@@ -34,16 +35,16 @@ The initial implementation incorrectly made the visual panel and topology tree m
 - [x] Render partition/layer cards with labels, paths, filesystem type, capacity and mount state.
 - [x] Render proportional used/free bars only for validated filesystem measurements.
 - [x] Retain layered-device links in card context.
-- [x] Keep visual and topology representations visible together.
+- [x] Keep visualisation and topology on separate screens.
 - [x] Preserve shared details, filtering and sorting.
 
 ## Sprint 2 — Interaction and verification
 
 - [x] Preserve topology navigation and expansion shortcuts.
 - [x] Synchronise selected topology node with the visual representation and details.
-- [x] Add regression tests for simultaneous visibility, j / k / h / l / Enter / Space / p semantics, responsive resizing, and contradictory capacity data across the visual cards, topology labels and details pane, plus whole-device filesystems.
+- [x] Add regression tests for screen separation, return navigation, free-space graph output, j / k / h / l / Enter / Space / p semantics, responsive topology layout, contradictory capacity data, and whole-device filesystems.
 - [x] Implement responsive three-pane sizing for narrow and wide terminals.
-- [x] Run the full test suite, Ruff checks and packaging/CI matrix on commit `88bceba` — [CI run 51939503626](https://github.com/zharia/disk_view/actions/runs/51939503626) passed all 110 tests on Python 3.10–3.13, plus static checks and wheel/sdist build/import smoke tests.
+- [ ] Run the full test suite, Ruff checks and packaging/CI matrix against the dedicated-screen implementation.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
 
