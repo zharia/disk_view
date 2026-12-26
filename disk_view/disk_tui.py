@@ -627,7 +627,7 @@ class DiskTuiApp(App):
     def on_resize(self, event):
         # The application handler also receives resize events while pushed
         # screens are active. The topology layout belongs only to the base screen.
-        if not self.screen.query("#workspace"):
+        if len(self.screen.query("#workspace")) == 0:
             return
         workspace = self.query_one("#workspace", Horizontal)
         tree = self.query_one("#topology", Tree)
