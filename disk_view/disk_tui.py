@@ -213,6 +213,8 @@ class DiskTuiApp(App):
         self._last_refresh_at = None
         self._refresh_in_flight = False
         self._refresh_interval_seconds = 2.0
+        self._health_poll_in_flight = False
+        self._last_health_refresh_at = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -241,8 +243,10 @@ class DiskTuiApp(App):
         self._update_overview()
         self._rebuild_topology()
         self.query_one("#topology", Tree).focus()
-        self.action_refresh()
+        if not device_manager.storage_nodes:
+            self.action_refresh()
         self.set_interval(self._refresh_interval_seconds, self.action_refresh, name="live-storage-inventory")
+        self.set_interval(60.0, self.action_refresh_device_health, name="live-device-health")
 
     def _matches(self, node, query):
         if not query:
@@ -509,7 +513,9 @@ class DiskTuiApp(App):
     def _refresh_status_text(self):
         updated = self._last_refresh_at or "not yet refreshed"
         state = "STALE — refresh failed" if device_manager.last_error else "LIVE"
-        return f"{state}  ·  last successful update {updated}  ·  poll {self._refresh_interval_seconds:.0f}s"
+        health_updated = self._last_health_refresh_at or "not yet queried"
+        return (f"{state}  ·  inventory {updated}  ·  poll {self._refresh_interval_seconds:.0f}s"
+                f"  ·  SMART/NVMe {health_updated} (60s)")
 
     def _update_overview(self):
         nodes = device_manager.storage_nodes
@@ -902,6 +908,44 @@ class DiskTuiApp(App):
             node = device_manager.storage_nodes.get(identity)
             if node:
                 self._show_health(health, node)
+
+    def action_refresh_device_health(self):
+        """Refresh optional SMART/NVMe health independently of filesystem polling."""
+        if self._health_poll_in_flight:
+            return
+        identities = [
+            node.id for node in device_manager.storage_nodes.values()
+            if node.node_type.lower() == "disk"
+        ]
+        if not identities:
+            return
+        self._health_poll_in_flight = True
+        def work():
+            results = []
+            for identity in identities:
+                try:
+                    results.append((identity, device_manager.request_health(identity).result(timeout=12), ""))
+                except Exception as error:
+                    results.append((identity, None, str(error)))
+            self.call_from_thread(self._complete_health_poll, results)
+        self.run_worker(work, name="device-health-refresh", group="device-health-refresh",
+                        exclusive=True, thread=True, exit_on_error=False)
+
+    def _complete_health_poll(self, results):
+        self._health_poll_in_flight = False
+        self._last_health_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
+        for identity, health, error in results:
+            if error:
+                self.notify(f"Health telemetry unavailable for {identity}: {error}",
+                            title="Device health", severity="warning")
+        self._update_overview()
+        if isinstance(self.screen, DiskVisualisationScreen):
+            self._build_relationships()
+            self.screen.refresh_visualisation()
+        else:
+            self._rebuild_topology(self.selected_node_id)
+            if self.selected_node_id in device_manager.storage_nodes:
+                self._show_node_details(self.selected_node_id)
 
     def action_refresh(self):
         if self._refresh_in_flight:
