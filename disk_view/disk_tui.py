@@ -11,6 +11,7 @@ from rich.text import Text
 from rich.panel import Panel
 from rich.columns import Columns
 import os
+from datetime import datetime
 
 from .disk_utils import DeviceManager
 from .usage_tui import UsageScreen
@@ -36,7 +37,7 @@ class DiskVisualisationScreen(Screen):
     BINDINGS = [
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
-        ("r", "refresh_visualisation", "Redraw visualisation"),
+        ("r", "refresh_inventory", "Refresh inventory"),
         ("j", "ignore_visual_shortcut", ""),
         ("k", "ignore_visual_shortcut", ""),
         ("h", "ignore_visual_shortcut", ""),
@@ -62,6 +63,7 @@ class DiskVisualisationScreen(Screen):
         yield Header()
         yield Static("DISK VISUALISATION  ·  filesystem capacity and free space", id="visual-heading")
         yield Static("BLUE = USED  ·  GREEN = FREE TO USER  ·  GREY = RESERVED / UNAVAILABLE", id="visual-legend")
+        yield Static("Waiting for first live inventory refresh…", id="visual-status")
         with Horizontal(id="visual-toolbar"):
             yield Input(
                 placeholder="Filter disks, partitions, filesystems or mount points",
@@ -101,11 +103,11 @@ class DiskVisualisationScreen(Screen):
         self.query_one("#visual", Static).update(
             self.app._render_visual_overview(self.search_query, self.sort_mode)
         )
+        self.query_one("#visual-status", Static).update(self.app._refresh_status_text())
 
-    def action_refresh_visualisation(self) -> None:
-        """Rebuild the graph from the latest inventory snapshot."""
-        self.app._build_relationships()
-        self.refresh_visualisation()
+    def action_refresh_inventory(self) -> None:
+        """Refresh the shared live inventory rather than merely redrawing stale data."""
+        self.app.action_refresh()
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "visual-search":
@@ -208,6 +210,9 @@ class DiskTuiApp(App):
         self._health_snapshot = {}
         self._health_request_node = None
         self._visual_node_ids = []
+        self._last_refresh_at = None
+        self._refresh_in_flight = False
+        self._refresh_interval_seconds = 2.0
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -236,8 +241,8 @@ class DiskTuiApp(App):
         self._update_overview()
         self._rebuild_topology()
         self.query_one("#topology", Tree).focus()
-        if not device_manager.storage_nodes:
-            self.action_refresh()
+        self.action_refresh()
+        self.set_interval(self._refresh_interval_seconds, self.action_refresh, name="live-storage-inventory")
 
     def _matches(self, node, query):
         if not query:
@@ -314,6 +319,13 @@ class DiskTuiApp(App):
 
     def _rebuild_topology(self, preferred_id=None):
         tree = self.query_one("#topology", Tree)
+        expanded_ids = set()
+        def capture_expanded(parent):
+            for child in parent.children:
+                if child.data is not None and child.is_expanded:
+                    expanded_ids.add(child.data)
+                capture_expanded(child)
+        capture_expanded(tree.root)
         tree.auto_expand = False
         if preferred_id is None:
             preferred_id = self.selected_node_id
@@ -344,7 +356,7 @@ class DiskTuiApp(App):
             children = [child for child in self._children.get(identity, []) if child in visible]
             branch = parent.add(
                 self._node_label(node), data=identity,
-                expand=(depth == 0 or bool(query)),
+                expand=(depth == 0 or bool(query) or identity in expanded_ids),
             ) if children else parent.add_leaf(self._node_label(node), data=identity)
             for child in sorted(children, key=self._sort_key):
                 add_branch(branch, child, depth + 1)
@@ -494,6 +506,11 @@ class DiskTuiApp(App):
         visit(tree.root)
         return result
 
+    def _refresh_status_text(self):
+        updated = self._last_refresh_at or "not yet refreshed"
+        state = "STALE — refresh failed" if device_manager.last_error else "LIVE"
+        return f"{state}  ·  last successful update {updated}  ·  poll {self._refresh_interval_seconds:.0f}s"
+
     def _update_overview(self):
         nodes = device_manager.storage_nodes
         roots = [nodes[key] for key in device_manager.roots if key in nodes]
@@ -510,7 +527,8 @@ class DiskTuiApp(App):
             f"STORAGE LAYERS  {len(nodes)}     "
             f"MOUNT INSTANCES  {len(mounts)}     "
             f"{largest_label}     "
-            f"HEALTH WARNINGS  {warnings}"
+            f"HEALTH WARNINGS  {warnings}     "
+            f"{self._refresh_status_text()}"
         )
         self.query_one("#overview", Static).update(text)
 
@@ -886,6 +904,9 @@ class DiskTuiApp(App):
                 self._show_health(health, node)
 
     def action_refresh(self):
+        if self._refresh_in_flight:
+            return
+        self._refresh_in_flight = True
         selected = self.selected_node_id
         self.notify("Refreshing storage inventory…")
         self.query_one("#overview", Static).update("REFRESHING STORAGE INVENTORY…")
@@ -896,15 +917,23 @@ class DiskTuiApp(App):
                         exclusive=True, thread=True, exit_on_error=False)
 
     def _complete_inventory_refresh(self, success, selected_id):
+        self._refresh_in_flight = False
         if not success:
             self._update_overview()
+            if isinstance(self.screen, DiskVisualisationScreen):
+                self.screen.refresh_visualisation()
             self.notify(
                 f"Inventory refresh failed; retaining the last known snapshot: {device_manager.last_error}",
                 title="Refresh failed", severity="error",
             )
             return
+        self._last_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
         self._update_overview()
-        self._rebuild_topology(selected_id)
+        if isinstance(self.screen, DiskVisualisationScreen):
+            self._build_relationships()
+            self.screen.refresh_visualisation()
+        else:
+            self._rebuild_topology(selected_id)
         self.notify("Storage inventory refreshed.")
 
     def action_usage_analysis(self):
