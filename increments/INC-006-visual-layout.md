@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Dedicated visualisation screen and live telemetry polling implemented; automated verification pending
+**Status:** Dedicated visualisation screen, low-overhead filesystem telemetry and live block I/O display implemented; CI verification pending
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
@@ -51,12 +51,16 @@ The previous correction incorrectly placed the visualisation beside the topology
 
 ## Live telemetry
 
-- [x] Poll block topology, mount state and filesystem total/used/available capacity every 2 seconds in a background worker.
+- [x] Refresh mounted filesystem total/used/available capacity every 2 seconds through `statvfs`, without invoking a full device discovery scan.
 - [x] Make `r` trigger a real shared inventory refresh from either screen.
+- [x] Refresh full block topology, partition and mount inventory every 30 seconds; `r` still forces an immediate full refresh.
+- [x] Sample Linux sysfs block read/write sector counters every second and calculate per-device byte rates from monotonic-time deltas.
+- [x] Display per-device read/write throughput and a bounded rolling activity trace on the visualisation screen; show selected-node rates in topology details.
+- [x] Treat first samples, counter resets and disappearing devices as unknown rather than zero activity.
 - [x] Refresh optional SMART/NVMe device-health telemetry independently every 60 seconds.
 - [x] Display live/stale state and the last successful inventory and health update times.
 - [x] Preserve the selected node and expanded topology branches when inventory is rebuilt.
-- [ ] Verify polling and live rendering against a real Linux host with changing filesystem usage and SMART-capable devices.
+- [ ] Verify polling and live rendering against a real Linux host with changing filesystem usage, active block I/O and SMART-capable devices.
 
 ## Safety invariants
 
