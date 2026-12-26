@@ -54,7 +54,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_whole_device_filesystem_gets_a_visual_card(self):
         disk = self.manager._storage_nodes["disk:8:0"]
-        partition = self.manager._storage_nodes.pop("part:8:1")
+        self.manager._storage_nodes.pop("part:8:1")
         disk.children = []
         disk.filesystem_type = "ext4"
         disk.filesystem_label = "portable"
