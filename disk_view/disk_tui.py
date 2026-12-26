@@ -83,6 +83,11 @@ class DiskVisualisationScreen(Screen):
         self.set_focus(None)
         self.refresh_visualisation()
 
+    def on_key(self, event) -> None:
+        if event.key == "r":
+            event.stop()
+            self.action_refresh_inventory()
+
     def on_resize(self, event) -> None:
         toolbar = self.query_one("#visual-toolbar", Horizontal)
         search = self.query_one("#visual-search", Input)
