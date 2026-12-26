@@ -1,5 +1,7 @@
-"""Regression coverage for the restored visual disk overview."""
+"""Regression coverage for the restored, additive visual disk overview."""
 import unittest
+
+from textual.widgets import Tree
 
 from disk_view import disk_tui
 from disk_view.models import StorageNode
@@ -39,32 +41,52 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.manager._partitions,
         ) = self.original
 
-    async def test_visual_layout_is_default_and_selects_partition_nodes(self):
+    async def test_visual_and_tree_are_present_together(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
             await pilot.pause()
-            self.assertEqual(app.view_mode, "visual")
-            self.assertEqual(app._visual_node_ids, ["part:8:1"])
+            visual = app.query_one("#visual")
+            tree = app.query_one("#topology", Tree)
+            self.assertNotEqual(visual.styles.display, "none")
+            self.assertNotEqual(tree.styles.display, "none")
             self.assertEqual(app.selected_node_id, "disk:8:0")
+            self.assertEqual(app._visual_node_ids, ["part:8:1"])
+
+    async def test_j_k_and_h_l_remain_tree_navigation_bindings(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            tree = app.query_one("#topology", Tree)
+            self.assertEqual(tree.cursor_node.data, "disk:8:0")
+            await pilot.press("l")
+            await pilot.pause()
+            self.assertTrue(tree.cursor_node.is_expanded)
             await pilot.press("j")
             await pilot.pause()
+            self.assertEqual(tree.cursor_node.data, "part:8:1")
             self.assertEqual(app.selected_node_id, "part:8:1")
+            await pilot.press("k")
+            await pilot.pause()
+            self.assertEqual(tree.cursor_node.data, "disk:8:0")
+            await pilot.press("h")
+            await pilot.pause()
+            self.assertTrue(tree.cursor_node.is_collapsed)
 
-    async def test_view_toggle_preserves_the_same_inventory(self):
+    async def test_expand_all_does_not_change_or_hide_views(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
             await pilot.pause()
-            await pilot.press("v")
+            await pilot.press("p")
             await pilot.pause()
-            self.assertEqual(app.view_mode, "topology")
-            self.assertEqual(set(app._node_tree), {"disk:8:0", "part:8:1"})
-            await pilot.press("v")
-            await pilot.pause()
-            self.assertEqual(app.view_mode, "visual")
-            self.assertEqual(app._visual_node_ids, ["part:8:1"])
+            self.assertNotEqual(app.query_one("#visual").styles.display, "none")
+            self.assertNotEqual(app.query_one("#topology").styles.display, "none")
 
-    async def test_invalid_capacity_does_not_produce_a_usage_bar(self):
+    async def test_invalid_or_contradictory_capacity_does_not_produce_usage_bar(self):
         node = self.manager._storage_nodes["part:8:1"]
+        self.assertEqual(disk_tui.validated_usage_percent(node), 65.0)
+        node.filesystem_use_percent = 42.0
+        self.assertIsNone(disk_tui.validated_usage_percent(node))
+        node.filesystem_use_percent = 65.0
         node.filesystem_used = 1_500_000
         self.assertIsNone(disk_tui.validated_usage_percent(node))
         node.filesystem_used = 650_000
@@ -72,13 +94,6 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(disk_tui.validated_usage_percent(node))
         node.filesystem_available = 350_000
         self.assertEqual(disk_tui.validated_usage_percent(node), 65.0)
-        node.filesystem_used = 1_500_000
-        app = disk_tui.DiskTuiApp()
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            self.assertIn("part:8:1", app._visual_node_ids)
-            # The renderer retains the node but suppresses the contradictory bar.
-            self.assertIsNotNone(app.query_one("#visual"))
 
 
 if __name__ == "__main__":
