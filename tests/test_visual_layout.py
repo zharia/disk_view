@@ -110,6 +110,36 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Reported utilisation disagrees with used / total capacity.", details)
             self.assertIsNone(disk_tui.validated_usage_percent(node))
 
+    async def test_enter_and_space_keep_native_tree_semantics(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            tree = app.query_one("#topology", Tree)
+            self.assertEqual(tree.cursor_node.data, "disk:8:0")
+            self.assertTrue(tree.cursor_node.is_expanded)
+            await pilot.press("space")
+            await pilot.pause()
+            self.assertTrue(tree.cursor_node.is_collapsed)
+            await pilot.press("space")
+            await pilot.pause()
+            self.assertTrue(tree.cursor_node.is_expanded)
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertEqual(tree.cursor_node.data, "disk:8:0")
+            self.assertEqual(app.selected_node_id, "disk:8:0")
+
+    async def test_workspace_switches_layout_at_narrow_terminal_width(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.pause()
+            workspace = app.query_one("#workspace")
+            self.assertEqual(workspace.styles.layout, "vertical")
+            await pilot.resize_terminal(120, 40)
+            await pilot.pause()
+            self.assertEqual(workspace.styles.layout, "horizontal")
+            self.assertNotEqual(app.query_one("#visual").styles.display, "none")
+            self.assertNotEqual(app.query_one("#topology", Tree).styles.display, "none")
+
 
 if __name__ == "__main__":
     unittest.main()
