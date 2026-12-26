@@ -520,6 +520,8 @@ class DiskTuiApp(App):
                 f"  ·  SMART/NVMe {health_updated} (60s)")
 
     def _update_overview(self):
+        if self.screen is not self.screen_stack[0]:
+            return
         nodes = device_manager.storage_nodes
         roots = [nodes[key] for key in device_manager.roots if key in nodes]
         mounts = device_manager.mounts
@@ -944,18 +946,22 @@ class DiskTuiApp(App):
         if isinstance(self.screen, DiskVisualisationScreen):
             self._build_relationships()
             self.screen.refresh_visualisation()
-        else:
+        elif self.screen is self.screen_stack[0]:
             self._rebuild_topology(self.selected_node_id)
             if self.selected_node_id in device_manager.storage_nodes:
                 self._show_node_details(self.selected_node_id)
 
     def action_refresh(self):
+        if (self.screen is not self.screen_stack[0]
+                and not isinstance(self.screen, DiskVisualisationScreen)):
+            return
         if self._refresh_in_flight:
             return
         self._refresh_in_flight = True
         selected = self.selected_node_id
         self.notify("Refreshing storage inventory…")
-        self.query_one("#overview", Static).update("REFRESHING STORAGE INVENTORY…")
+        if self.screen is self.screen_stack[0]:
+            self.screen.query_one("#overview", Static).update("REFRESHING STORAGE INVENTORY…")
         def work():
             success = device_manager.refresh()
             self.call_from_thread(self._complete_inventory_refresh, success, selected)
@@ -978,7 +984,7 @@ class DiskTuiApp(App):
         if isinstance(self.screen, DiskVisualisationScreen):
             self._build_relationships()
             self.screen.refresh_visualisation()
-        else:
+        elif self.screen is self.screen_stack[0]:
             self._rebuild_topology(selected_id)
         self.notify("Storage inventory refreshed.")
 
