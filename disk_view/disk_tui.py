@@ -303,11 +303,13 @@ class DiskTuiApp(App):
         roots = [nodes[key] for key in device_manager.roots if key in nodes and key in visible]
         for disk in sorted(roots, key=lambda item: self._sort_key(item.id)):
             cards = []
-            if disk.is_partition:
+            # A whole-device filesystem (for example, a directly formatted
+            # removable disk or loop device) is itself a visual storage layer.
+            if disk.is_partition or disk.filesystem_type != "unknown" or disk.mount_points:
                 pending = [disk.id]
             else:
                 pending = list(self._children.get(disk.id, []))
-            seen = set() if disk.is_partition else {disk.id}
+            seen = set()
             while pending:
                 identity = pending.pop(0)
                 if identity in seen or identity not in nodes or identity not in visible:
