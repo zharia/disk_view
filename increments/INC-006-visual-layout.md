@@ -20,14 +20,15 @@ Restore the original visual disk/partition overview on its **own dedicated scree
 
 ## Corrective implementation
 
-The initial implementation incorrectly made the visual panel and topology tree mutually exclusive and repurposed tree-navigation shortcuts for visual-card navigation. That contradicted the additive requirement. The corrective implementation:
+The previous correction incorrectly placed the visualisation beside the topology tree. The required design is two distinct screens. The revised implementation:
 
-- keeps the visual panel and topology tree visible simultaneously;
-- restores j / k, h / l, Enter, Space, and p to the topology tree;
-- removes the visual/topology mode toggle and prevents p from changing views;
-- synchronises tree selection, details, health information and visual highlighting;
-- gives all three workspace panes responsive widths/heights;
-- rejects percentages that contradict used / total capacity.
+- removes the visual panel from the topology workspace entirely;
+- adds a dedicated full-screen visualisation, opened with `v` and dismissed with `Esc` or `q`;
+- retains the topology tree and its existing navigation keys on the topology screen;
+- adds separate used and free-space graphs to each filesystem card, with reserved/unavailable capacity distinguished;
+- provides filter, sort and inventory refresh controls on the visualisation screen;
+- scopes topology navigation and storage-operation shortcuts to the topology screen;
+- validates capacity inputs before drawing either graph.
 
 ## Sprint 1 — Visual overview
 
@@ -43,7 +44,7 @@ The initial implementation incorrectly made the visual panel and topology tree m
 - [x] Preserve topology navigation and expansion shortcuts.
 - [x] Synchronise selected topology node with the visual representation and details.
 - [x] Add regression tests for screen separation, return navigation, free-space graph output, j / k / h / l / Enter / Space / p semantics, responsive topology layout, contradictory capacity data, and whole-device filesystems.
-- [x] Implement responsive three-pane sizing for narrow and wide terminals.
+- [x] Implement responsive sizing independently for the topology and visualisation screens.
 - [ ] Run the full test suite, Ruff checks and packaging/CI matrix against the dedicated-screen implementation.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
@@ -58,4 +59,4 @@ The initial implementation incorrectly made the visual panel and topology tree m
 
 ## Completion gate
 
-INC-006 is complete only when the corrected UI regression tests and full CI matrix pass, live terminal layouts have been reviewed, and the README screenshot represents the corrected simultaneous-view interface.
+INC-006 is complete only when the corrected UI regression tests and full CI matrix pass, live terminal layouts have been reviewed, and the README screenshot represents the dedicated visualisation screen.
