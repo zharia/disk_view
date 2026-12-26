@@ -184,6 +184,20 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(tree.cursor_node.data, "disk:8:0")
             self.assertEqual(app.selected_node_id, "disk:8:0")
 
+    async def test_visualisation_screen_resizes_its_own_toolbar(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test(size=(70, 40)) as pilot:
+            await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            toolbar = app.screen.query_one("#visual-toolbar")
+            self.assertEqual(str(toolbar.styles.layout).strip("<>"), "vertical")
+            await pilot.resize_terminal(120, 40)
+            await pilot.pause()
+            self.assertEqual(str(toolbar.styles.layout).strip("<>"), "horizontal")
+            self.assertEqual(len(app.screen.query("#topology")), 0)
+            self.assertEqual(len(app.screen.query("#visual")), 1)
+
     async def test_topology_screen_resizes_without_visualisation_pane(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test(size=(80, 40)) as pilot:
