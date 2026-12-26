@@ -98,6 +98,18 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         node.filesystem_available = 350_000
         self.assertEqual(disk_tui.validated_usage_percent(node), 65.0)
 
+    async def test_details_suppress_inconsistent_reported_utilisation(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            node = self.manager._storage_nodes["part:8:1"]
+            node.filesystem_use_percent = 42.0
+            app._show_node_details(node.id)
+            details = str(app.query_one("#details").render())
+            self.assertIn("UTILISATION         Unknown", details)
+            self.assertIn("Reported utilisation disagrees with used / total capacity.", details)
+            self.assertIsNone(disk_tui.validated_usage_percent(node))
+
 
 if __name__ == "__main__":
     unittest.main()
