@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Corrective implementation committed; CI validation pending
+**Status:** Corrective implementation and regression tests committed; CI validation passed; live-terminal review and screenshot remain open
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
@@ -43,7 +43,7 @@ The initial implementation incorrectly made the visual panel and topology tree m
 - [x] Synchronise selected topology node with the visual representation and details.
 - [x] Add regression tests for simultaneous visibility, keybinding semantics, expand-all behaviour and contradictory capacity data.
 - [x] Implement responsive three-pane sizing for narrow and wide terminals.
-- [ ] Run the full test suite, Ruff checks and packaging/CI matrix on the corrected commit.
+- [x] Run the full test suite, Ruff checks and packaging/CI matrix on commit `8180ea9` (104 tests passed on Python 3.10–3.13).
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
 
