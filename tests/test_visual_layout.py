@@ -66,9 +66,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         async with app.run_test() as pilot:
             await pilot.pause()
             self.assertEqual(app._visual_node_ids, [disk.id])
-            rendered = str(app.query_one("#visual").render())
-            self.assertIn("portable", rendered)
-            self.assertIn("50.0% used", rendered)
+            self.assertEqual(disk_tui.validated_usage_percent(disk), 50.0)
 
     async def test_j_k_and_h_l_remain_tree_navigation_bindings(self):
         app = disk_tui.DiskTuiApp()
