@@ -41,9 +41,9 @@ The initial implementation incorrectly made the visual panel and topology tree m
 
 - [x] Preserve topology navigation and expansion shortcuts.
 - [x] Synchronise selected topology node with the visual representation and details.
-- [x] Add regression tests for simultaneous visibility, j / k / h / l / Enter / Space / p semantics, responsive resizing, and contradictory capacity data across the visual cards, topology labels and details pane.
+- [x] Add regression tests for simultaneous visibility, j / k / h / l / Enter / Space / p semantics, responsive resizing, and contradictory capacity data across the visual cards, topology labels and details pane, plus whole-device filesystems.
 - [x] Implement responsive three-pane sizing for narrow and wide terminals.
-- [x] Run the full test suite, Ruff checks and packaging/CI matrix after the final corrective commit (109 tests targeted across Python 3.10–3.13).
+- [x] Run the full test suite, Ruff checks and packaging/CI matrix after the final corrective commit (110 tests targeted across Python 3.10–3.13).
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
 
