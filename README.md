@@ -53,7 +53,7 @@ Better visibility is a modest but meaningful contribution to better computing: i
 - **Guarded mount and unmount** — revalidate the selected filesystem and exact confirmed target set, require a trustworthy `findmnt` snapshot, reject symlink/non-directory/non-empty/already-mounted targets, and verify the resulting mount table.
 - **Safe removable-device power-off** — refresh and verify disk identity, require complete sysfs relationship discovery and `findmnt`, traverse child/holder/backing edges with cycle protection, reject mounted or unresolved layers, and verify disappearance from refreshed inventory.
 - **Operational convenience** — copy device/filesystem identifiers, open a mounted filesystem in the desktop file manager, and inspect recent kernel warnings/errors without automatically elevating privileges.
-- **Responsive three-pane layout** — disk panels, the topology tree and the shared detail pane remain visible together and adapt to terminal width.
+- **Dedicated disk visualisation screen** — inspect physical disks and their partitions separately from the topology explorer, with distinct used-space and free-filesystem-space graphs.
 
 ### On the roadmap
 
@@ -61,7 +61,7 @@ The correctness, structured-inventory, storage-console and on-demand filesystem-
 
 - Filesystem-specific maintenance integrations, subject to a separate safety and approval gate. On-demand directory-usage analysis is implemented in INC-004, not planned work.
 
-See the [development roadmap](increments/ROADMAP.md) and [increment plans](increments/README.md) for the delivery sequence, milestones, sprint scopes, and acceptance criteria. INC-001 through INC-005 are complete; INC-006 restores the original visual disk layout alongside (not instead of) the topology tree. The corrected interface is covered by regression tests; see the latest workflow run for the verified test count and matrix. See the [engineering audit](increments/AUDIT-INC-001-005.md) for the closure record and remaining environment limitations. Planned capabilities should not be mistaken for features already implemented.
+See the [development roadmap](increments/ROADMAP.md) and [increment plans](increments/README.md) for the delivery sequence, milestones, sprint scopes, and acceptance criteria. INC-001 through INC-005 are complete; INC-006 restores the original disk visualisation as a dedicated screen, separate from the topology tree. Press `v` to open it and `Esc` to return. The corrected interface is covered by regression tests; see the latest workflow run for the verified test count and matrix. See the [engineering audit](increments/AUDIT-INC-001-005.md) for the closure record and remaining environment limitations. Planned capabilities should not be mistaken for features already implemented.
 
 ## Installation
 
@@ -135,13 +135,15 @@ disk-view
 | `p` | Expand or collapse all top-level branches |
 | `i` | Focus the selected-node details panel |
 | `u` | Open filesystem usage analysis for the selected mounted node |
+| `v` | Open the dedicated disk visualisation screen |
+| `Esc` (visualisation screen) | Return to the topology screen |
 | `c` | Copy selected device and filesystem identifiers |
 | `o` | Open the selected mount point in the desktop file manager |
 | `d` | View recent kernel warnings and errors |
 | `e` | Request guarded power-off of a removable/USB disk |
 | `q` | Quit |
 
-The visual disk panels and topology tree are displayed together and reflect the same detected inventory. The tree remains the keyboard navigation control; `j`, `k`, `h`, `l`, `Enter`, `Space` and `p` retain their topology semantics. Selecting a node in the tree updates the shared detail pane and highlights the corresponding visual card where applicable. Search and sorting apply to both representations. Capacity bars are shown only when filesystem measurements are internally consistent, including agreement between the reported percentage and used/total capacity. Press `u` on a mounted filesystem node to launch a read-only directory scan. The usage view reports apparent and allocated sizes separately, skips nested mounts and symlinks, and supports `c` to cancel, `r` to rescan, and `Esc` to return.
+The topology explorer is the primary screen. Press `v` to open a separate, full-screen disk visualisation; the two views are never squeezed into the same workspace. The visualisation has its own filter and sort controls and shows each physical disk with its partition/filesystem cards. Each filesystem card includes a used-capacity graph and a distinct free-space graph based on available-to-user capacity; any reserved or unavailable remainder is distinguished rather than mislabelled as free. Missing or contradictory measurements are reported as unavailable instead of being fabricated. Press `Esc` or `q` on the visualisation screen to return to the topology tree. The topology screen retains its existing `j`, `k`, `h`, `l`, `Enter`, `Space` and `p` navigation semantics. Press `u` on a mounted filesystem node to launch a read-only directory scan. The usage view reports apparent and allocated sizes separately, skips nested mounts and symlinks, and supports `c` to cancel, `r` to rescan, and `Esc` to return.
 
 ## Safety and operational notes
 
