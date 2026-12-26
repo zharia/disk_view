@@ -6,6 +6,7 @@ refreshes run in worker threads so they do not block navigation.
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input, Select, Static, Tree
+from textual.screen import Screen
 from rich.text import Text
 from rich.panel import Panel
 from rich.columns import Columns
@@ -24,9 +25,48 @@ class DetailPanel(Static):
     can_focus = True
 
 
-class VisualPanel(Static):
-    """Focusable visual overview so application keybindings remain active."""
-    can_focus = True
+class DiskVisualisationScreen(Screen):
+    """Dedicated full-screen disk/partition visualisation with free-space graphs."""
+
+    BINDINGS = [
+        ("escape", "app.pop_screen", "Back to topology"),
+        ("q", "app.pop_screen", "Back to topology"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static("DISK VISUALISATION  ·  filesystem capacity and free space", id="visual-heading")
+        with Horizontal(id="visual-toolbar"):
+            yield Input(
+                placeholder="Filter disks, partitions, filesystems or mount points",
+                value=self.app.search_query, id="visual-search",
+            )
+            yield Select(
+                [("Name", "name"), ("Capacity (largest first)", "capacity"),
+                 ("Mount point", "mount"), ("Filesystem", "filesystem"),
+                 ("Health (attention first)", "health")],
+                value=self.app.sort_mode, allow_blank=False, id="visual-sort",
+            )
+        yield Static("", id="visual")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.refresh_visualisation()
+
+    def refresh_visualisation(self) -> None:
+        self.query_one("#visual", Static).update(self.app._render_visual_overview())
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id == "visual-search":
+            self.app.search_query = event.value
+            self.app._rebuild_topology(self.app.selected_node_id)
+            self.refresh_visualisation()
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "visual-sort" and event.value is not Select.BLANK:
+            self.app.sort_mode = str(event.value)
+            self.app._rebuild_topology(self.app.selected_node_id)
+            self.refresh_visualisation()
 
 
 def format_bytes(value):
@@ -94,6 +134,7 @@ class DiskTuiApp(App):
         ("s", "focus_sort", "Sort"),
         ("H", "check_health", "Device health"),
         ("u", "usage_analysis", "Filesystem usage"),
+        ("v", "show_visualisation", "Disk visualisation"),
         ("c", "copy_identifier", "Copy identifiers"),
         ("o", "open_mount_point", "Open mount point"),
         ("d", "show_diagnostics", "Kernel diagnostics"),
@@ -131,7 +172,6 @@ class DiskTuiApp(App):
                 value="name", allow_blank=False, id="sort",
             )
         with Horizontal(id="workspace"):
-            yield VisualPanel("", id="visual")
             yield Tree("Storage topology", id="topology")
             with Vertical(id="detail-panel"):
                 yield DetailPanel("Select a storage node to inspect its details.", id="details", markup=False)
@@ -146,7 +186,6 @@ class DiskTuiApp(App):
             )
         self._update_overview()
         self._rebuild_topology()
-        self._sync_view_visibility()
         self.query_one("#topology", Tree).focus()
         if not device_manager.storage_nodes:
             self.action_refresh()
@@ -237,7 +276,6 @@ class DiskTuiApp(App):
             tree.root.add_leaf("No block devices detected", data=None)
             self.selected_node_id = None
             self._show_empty_details()
-            self._render_visual_overview()
             return
 
         query = self.search_query.casefold().strip()
@@ -292,10 +330,9 @@ class DiskTuiApp(App):
         else:
             self.selected_node_id = None
             self._show_empty_details()
-        self._render_visual_overview()
 
     def _render_visual_overview(self):
-        """Render each physical disk as a panel of validated partition usage cards."""
+        """Build the dedicated visual screen's disk panels and free-space graphs."""
         nodes = device_manager.storage_nodes
         panels = []
         visual_ids = []
@@ -328,14 +365,39 @@ class DiskTuiApp(App):
                     detail.append(f"  {node.filesystem_type.upper()}", style="dim")
                     detail.append("\n")
                     percent = validated_usage_percent(node)
-                    if percent is not None:
-                        filled = round(percent / 100 * 24)
-                        detail.append("  ")
-                        detail.append("█" * filled, style="bright_blue")
-                        detail.append("░" * (24 - filled), style="grey50")
-                        detail.append(f"  {percent:.1f}% used", style="bold")
+                    total = node.filesystem_size
+                    used = node.filesystem_used
+                    available = node.filesystem_available
+                    if percent is not None and total and used is not None and available is not None:
+                        graph_width = 28
+                        used_units = min(graph_width, round(used / total * graph_width))
+                        free_units = min(graph_width - used_units, round(available / total * graph_width))
+                        reserved_units = graph_width - used_units - free_units
+                        free_percent = available / total * 100
+                        detail.append("  USED      ", style="bold")
+                        detail.append("█" * used_units, style="bright_blue")
+                        detail.append(f"  {percent:.1f}%  {format_bytes(used)}", style="bold")
+                        detail.append("\n")
+                        detail.append("  FREE      ", style="bold")
+                        detail.append("█" * free_units, style="bright_green")
+                        detail.append("░" * reserved_units, style="grey50")
+                        detail.append(f"  {free_percent:.1f}%  {format_bytes(available)} available", style="bold green")
+                        detail.append("\n")
+                        if reserved_units:
+                            detail.append(
+                                f"  Reserved / unavailable: {format_bytes(max(0, total - used - available))}",
+                                style="dim",
+                            )
+                    elif percent is not None:
+                        detail.append("  FREE SPACE GRAPH UNAVAILABLE  ·  available capacity not reported", style="yellow")
+                        detail.append("\n")
+                        detail.append(f"  Used: {format_bytes(used)}  ·  utilisation: {percent:.1f}%", style="bold")
                     else:
-                        detail.append("  Capacity utilisation unavailable / not validated", style="yellow")
+                        detail.append(
+                            "  FREE SPACE GRAPH UNAVAILABLE  ·  " +
+                            (filesystem_capacity_validation_error(node) or "capacity data incomplete"),
+                            style="yellow",
+                        )
                     detail.append("\n")
                     detail.append("  " + (", ".join(node.mount_points) if node.mount_points else "Not mounted"),
                                   style="green" if node.mount_points else "dim")
@@ -356,13 +418,7 @@ class DiskTuiApp(App):
         renderable = (Columns(panels, equal=True, expand=True, padding=(0, 1)) if panels
                       else Panel(Text("No block devices detected. Refresh to retry discovery.", style="yellow"),
                                  title="Storage overview"))
-        self.query_one("#visual", Static).update(renderable)
-
-    def _sync_view_visibility(self):
-        """Keep both complementary representations visible at all times."""
-        self.query_one("#visual", Static).styles.display = "block"
-        self.query_one("#topology", Tree).styles.display = "block"
-
+        return renderable
 
     def _focus_tree_node(self, identity):
         if identity != self.selected_node_id:
@@ -495,7 +551,6 @@ class DiskTuiApp(App):
         if event.node.data in device_manager.storage_nodes:
             self.selected_node_id = event.node.data
             self._show_node_details(self.selected_node_id)
-            self._render_visual_overview()
 
     def on_input_changed(self, event: Input.Changed):
         if event.input.id == "search":
@@ -509,7 +564,6 @@ class DiskTuiApp(App):
 
     def on_resize(self, event):
         workspace = self.query_one("#workspace", Horizontal)
-        visual = self.query_one("#visual", Static)
         tree = self.query_one("#topology", Tree)
         details = self.query_one("#detail-panel", Vertical)
         toolbar = self.query_one("#toolbar", Horizontal)
@@ -530,19 +584,15 @@ class DiskTuiApp(App):
             overview.styles.height = 3
         if event.size.width < 110:
             workspace.styles.layout = "vertical"
-            visual.styles.width = "100%"
-            visual.styles.height = "2fr"
             tree.styles.width = "100%"
             tree.styles.height = "2fr"
             details.styles.width = "100%"
             details.styles.height = "2fr"
         else:
             workspace.styles.layout = "horizontal"
-            visual.styles.width = "38%"
-            visual.styles.height = "1fr"
-            tree.styles.width = "27%"
+            tree.styles.width = "62%"
             tree.styles.height = "1fr"
-            details.styles.width = "35%"
+            details.styles.width = "38%"
             details.styles.height = "1fr"
 
     def action_move_down(self):
@@ -580,6 +630,10 @@ class DiskTuiApp(App):
             tree.root.expand_all()
         else:
             tree.root.collapse_all()
+
+    def action_show_visualisation(self):
+        """Open the disk visualisation as a separate screen."""
+        self.push_screen(DiskVisualisationScreen())
 
     def action_focus_search(self):
         self.query_one("#search", Input).focus()
