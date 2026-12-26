@@ -160,14 +160,11 @@ def filesystem_capacity_validation_error(node):
         return "Utilisation percentage not reported."
     if not 0 <= percent <= 100:
         return "Reported utilisation is outside the 0–100% range."
-    # df/lsblk utilisation excludes filesystem space unavailable to ordinary
-    # users; use used / (used + available) when available capacity is known.
-    denominator = used + available if available is not None else total
-    if denominator <= 0:
-        return "Filesystem used/available capacity cannot establish utilisation."
-    expected = (used / denominator) * 100
+    # The established lsblk percentage is validated against used / total.
+    # Reserved/unavailable space remains a distinct part of the capacity graph.
+    expected = (used / total) * 100
     if abs(percent - expected) > 1.0:
-        return "Reported utilisation disagrees with used / (used + available)."
+        return "Reported utilisation disagrees with used / total capacity."
     return None
 
 
@@ -302,7 +299,6 @@ class DiskTuiApp(App):
         self.set_interval(self._refresh_interval_seconds, self.action_refresh, name="live-storage-inventory")
         self.set_interval(self._filesystem_refresh_interval_seconds, self.action_refresh_filesystem_capacity, name="live-filesystem-capacity")
         self.set_interval(self._io_refresh_interval_seconds, self.action_poll_io, name="live-block-io")
-        self.action_refresh_filesystem_capacity()
         self.action_poll_io()
         self.set_timer(5.0, self.action_refresh_device_health, name="initial-device-health")
         self.set_interval(60.0, self.action_refresh_device_health, name="live-device-health")
