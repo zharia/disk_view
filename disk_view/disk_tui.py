@@ -56,6 +56,7 @@ class DiskVisualisationScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("DISK VISUALISATION  ·  filesystem capacity and free space", id="visual-heading")
+        yield Static("BLUE = USED  ·  GREEN = FREE TO USER  ·  GREY = RESERVED / UNAVAILABLE", id="visual-legend")
         with Horizontal(id="visual-toolbar"):
             yield Input(
                 placeholder="Filter disks, partitions, filesystems or mount points",
@@ -624,6 +625,10 @@ class DiskTuiApp(App):
             self._rebuild_topology(self.selected_node_id)
 
     def on_resize(self, event):
+        # The application handler also receives resize events while pushed
+        # screens are active. The topology layout belongs only to the base screen.
+        if not self.screen.query("#workspace"):
+            return
         workspace = self.query_one("#workspace", Horizontal)
         tree = self.query_one("#topology", Tree)
         details = self.query_one("#detail-panel", Vertical)
