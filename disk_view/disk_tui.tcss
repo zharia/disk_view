@@ -51,6 +51,14 @@ Footer {
     text-style: bold;
 }
 
+#visual-legend {
+    height: 1;
+    padding: 0 2;
+    color: #a9bfd1;
+    background: #0d1822;
+    text-style: dim;
+}
+
 #visual-toolbar {
     height: 3;
     padding: 0 1;
