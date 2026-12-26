@@ -43,7 +43,7 @@ Footer {
 }
 
 #visual {
-    width: 42%;
+    width: 38%;
     height: 1fr;
     border: round #285276;
     background: #0d1822;
@@ -52,7 +52,7 @@ Footer {
 }
 
 #topology {
-    width: 42%;
+    width: 27%;
     height: 1fr;
     border: round #285276;
     background: #0d1822;
@@ -60,7 +60,7 @@ Footer {
 }
 
 #detail-panel {
-    width: 58%;
+    width: 35%;
     height: 1fr;
     padding-left: 1;
 }
