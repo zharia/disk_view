@@ -43,7 +43,7 @@ The previous correction incorrectly placed the visualisation beside the topology
 
 - [x] Preserve topology navigation and expansion shortcuts.
 - [x] Synchronise selected topology node with the visual representation and details.
-- [x] Add regression tests for screen separation, return navigation, free-space graph output, j / k / h / l / Enter / Space / p semantics, responsive topology layout, contradictory capacity data, and whole-device filesystems.
+- [x] Add regression tests for screen separation, return navigation, free-space graph output, independent visualisation filtering, j / k / h / l / Enter / Space / p semantics, responsive layouts, contradictory capacity data, and whole-device filesystems.
 - [x] Implement responsive sizing independently for the topology and visualisation screens.
 - [x] Run the full test suite, Ruff checks and packaging/CI matrix — [CI run 51940978864](https://github.com/zharia/disk_view/actions/runs/51940978864) passed all 112 tests on Python 3.10–3.13, plus Ruff, compilation, wheel/sdist builds and installed-wheel import smoke tests.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
