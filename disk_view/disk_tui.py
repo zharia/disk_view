@@ -4,6 +4,7 @@ The inventory remains read-only. Optional device-health queries and inventory
 refreshes run in worker threads so they do not block navigation.
 """
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input, Select, Static, Tree
 from textual.screen import Screen
@@ -37,7 +38,7 @@ class DiskVisualisationScreen(Screen):
     BINDINGS = [
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
-        ("r", "refresh_inventory", "Refresh inventory"),
+        Binding("r", "refresh_inventory", "Refresh inventory", priority=True),
         ("j", "ignore_visual_shortcut", ""),
         ("k", "ignore_visual_shortcut", ""),
         ("h", "ignore_visual_shortcut", ""),
@@ -192,7 +193,7 @@ class DiskTuiApp(App):
         ("e", "eject_device", "Safe eject"),
         ("m", "mount_partition", "Mount"),
         ("M", "umount_partition", "Unmount"),
-        ("r", "refresh", "Refresh"),
+        Binding("r", "refresh", "Refresh", priority=True),
         ("p", "toggle_expand_all", "Expand/collapse all"),
         ("i", "focus_details", "Details"),
         ("q", "quit", "Quit"),
