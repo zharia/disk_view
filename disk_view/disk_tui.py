@@ -31,6 +31,7 @@ class DiskVisualisationScreen(Screen):
     BINDINGS = [
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
+        ("r", "refresh_inventory", "Refresh inventory"),
     ]
 
     def compose(self) -> ComposeResult:
@@ -56,16 +57,39 @@ class DiskVisualisationScreen(Screen):
     def refresh_visualisation(self) -> None:
         self.query_one("#visual", Static).update(self.app._render_visual_overview())
 
+    def action_refresh_inventory(self) -> None:
+        self.app.notify("Refreshing storage inventory…")
+
+        def work():
+            success = device_manager.refresh()
+            self.app.call_from_thread(self._finish_inventory_refresh, success)
+
+        self.run_worker(work, name="visual-inventory-refresh", group="inventory",
+                        exclusive=True, thread=True, exit_on_error=False)
+
+    def _finish_inventory_refresh(self, success: bool) -> None:
+        if not self.is_mounted:
+            return
+        if not success:
+            self.app.notify(
+                f"Inventory refresh failed; retaining the last known snapshot: {device_manager.last_error}",
+                title="Refresh failed", severity="error",
+            )
+            return
+        self.app._build_relationships()
+        self.refresh_visualisation()
+        self.app.notify("Storage inventory refreshed.")
+
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "visual-search":
             self.app.search_query = event.value
-            self.app._rebuild_topology(self.app.selected_node_id)
+            self.app._build_relationships()
             self.refresh_visualisation()
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id == "visual-sort" and event.value is not Select.BLANK:
             self.app.sort_mode = str(event.value)
-            self.app._rebuild_topology(self.app.selected_node_id)
+            self.app._build_relationships()
             self.refresh_visualisation()
 
 
