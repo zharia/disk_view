@@ -531,7 +531,7 @@ class DiskTuiApp(App):
             search.styles.width = "1fr"
             sort.styles.width = 32
             overview.styles.height = 3
-        if event.size.width < 90:
+        if event.size.width < 110:
             workspace.styles.layout = "vertical"
             visual.styles.width = "100%"
             visual.styles.height = "2fr"
