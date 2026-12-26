@@ -555,6 +555,32 @@ class DeviceManager:
                 return False
             return True
 
+    def read_io_counters(self):
+        """Read cumulative Linux block-device byte counters from sysfs.
+
+        Linux reports sectors in fixed 512-byte units. Missing, malformed or
+        disappearing devices are omitted; callers must not infer zero activity.
+        """
+        counters = {}
+        for identity, node in list(self._storage_nodes.items()):
+            kernel_name = node.kernel_name or node.name
+            if not re.fullmatch(r"[A-Za-z0-9._!+-]+", kernel_name or ""):
+                continue
+            stat_path = os.path.join("/sys/class/block", kernel_name, "stat")
+            try:
+                with open(stat_path, "r", encoding="ascii") as stream:
+                    fields = stream.read().split()
+                if len(fields) < 7:
+                    continue
+                sectors_read = int(fields[2])
+                sectors_written = int(fields[6])
+                if sectors_read < 0 or sectors_written < 0:
+                    continue
+            except (OSError, ValueError):
+                continue
+            counters[identity] = (sectors_read * 512, sectors_written * 512)
+        return counters
+
     def _mount_targets(self, path):
         try:
             result = self._run_readonly([
