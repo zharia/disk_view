@@ -133,10 +133,10 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 40)) as pilot:
             await pilot.pause()
             workspace = app.query_one("#workspace")
-            self.assertEqual(str(workspace.styles.layout), "vertical")
+            self.assertEqual(str(workspace.styles.layout).strip("<>"), "vertical")
             await pilot.resize_terminal(120, 40)
             await pilot.pause()
-            self.assertEqual(str(workspace.styles.layout), "horizontal")
+            self.assertEqual(str(workspace.styles.layout).strip("<>"), "horizontal")
             self.assertNotEqual(app.query_one("#visual").styles.display, "none")
             self.assertNotEqual(app.query_one("#topology", Tree).styles.display, "none")
 
