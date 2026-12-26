@@ -54,11 +54,7 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause()
                 await pilot.press("v")
                 await pilot.pause()
-                binding = next(item for item in disk_tui.DiskVisualisationScreen.BINDINGS
-                               if getattr(item, "key", item[0] if isinstance(item, tuple) else None) == "r")
-                self.assertEqual(binding.action if hasattr(binding, "action") else binding[1],
-                                 "refresh_inventory")
-                visual_screen.action_refresh_inventory()
+                await pilot.press("r")
                 await pilot.pause(0.2)
                 self.assertGreaterEqual(refresh.call_count, 1)
                 self.assertIsNotNone(app._last_refresh_at)
