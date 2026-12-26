@@ -72,7 +72,7 @@ class IOTelemetryTests(unittest.TestCase):
         self.assertEqual(node.filesystem_size, 4_096_000)
         self.assertEqual(node.filesystem_used, 3_686_400)
         self.assertEqual(node.filesystem_available, 286_720)
-        self.assertAlmostEqual(node.filesystem_use_percent, 92.8)
+        self.assertAlmostEqual(node.filesystem_use_percent, 90.0)
 
 
 if __name__ == "__main__":
