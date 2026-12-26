@@ -1,6 +1,7 @@
 """Regression coverage for the restored, additive visual disk overview."""
 import unittest
 
+from rich.console import Console
 from textual.widgets import Tree
 
 from disk_view import disk_tui
@@ -41,16 +42,33 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.manager._partitions,
         ) = self.original
 
-    async def test_visual_and_tree_are_present_together(self):
+    async def test_visualisation_is_a_separate_screen(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
             await pilot.pause()
-            visual = app.query_one("#visual")
-            tree = app.query_one("#topology", Tree)
-            self.assertNotEqual(visual.styles.display, "none")
-            self.assertNotEqual(tree.styles.display, "none")
-            self.assertEqual(app.selected_node_id, "disk:8:0")
+            self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
+            self.assertEqual(len(app.screen.query("#visual")), 0)
+            await pilot.press("v")
+            await pilot.pause()
+            visual_screen = app.screen
+            self.assertEqual(len(visual_screen.query("#visual")), 1)
+            self.assertEqual(len(visual_screen.query("#topology")), 0)
             self.assertEqual(app._visual_node_ids, ["part:8:1"])
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(len(app.screen.query("#topology")), 1)
+            self.assertEqual(len(app.screen.query("#visual")), 0)
+
+    async def test_visualisation_has_explicit_free_filesystem_space_graph(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            console = Console(width=120, record=True)
+            console.print(app._render_visual_overview())
+            rendered = console.export_text()
+            self.assertIn("USED", rendered)
+            self.assertIn("FREE", rendered)
+            self.assertIn("341.8 KiB available", rendered)
 
     async def test_whole_device_filesystem_gets_a_visual_card(self):
         disk = self.manager._storage_nodes["disk:8:0"]
@@ -91,14 +109,14 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertTrue(tree.cursor_node.is_collapsed)
 
-    async def test_expand_all_does_not_change_or_hide_views(self):
+    async def test_expand_all_preserves_topology_tree_semantics(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
             await pilot.pause()
             await pilot.press("p")
             await pilot.pause()
-            self.assertNotEqual(app.query_one("#visual").styles.display, "none")
-            self.assertNotEqual(app.query_one("#topology").styles.display, "none")
+            self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
+            self.assertEqual(len(app.screen.query("#visual")), 0)
 
     async def test_invalid_or_contradictory_capacity_does_not_produce_usage_bar(self):
         node = self.manager._storage_nodes["part:8:1"]
@@ -164,7 +182,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(tree.cursor_node.data, "disk:8:0")
             self.assertEqual(app.selected_node_id, "disk:8:0")
 
-    async def test_workspace_switches_layout_at_narrow_terminal_width(self):
+    async def test_topology_screen_resizes_without_visualisation_pane(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test(size=(80, 40)) as pilot:
             await pilot.pause()
@@ -173,8 +191,8 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.resize_terminal(120, 40)
             await pilot.pause()
             self.assertEqual(str(workspace.styles.layout).strip("<>"), "horizontal")
-            self.assertNotEqual(app.query_one("#visual").styles.display, "none")
-            self.assertNotEqual(app.query_one("#topology", Tree).styles.display, "none")
+            self.assertEqual(len(app.screen.query("#visual")), 0)
+            self.assertEqual(len(app.screen.query("#topology")), 1)
 
 
 if __name__ == "__main__":
