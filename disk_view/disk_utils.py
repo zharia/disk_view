@@ -584,10 +584,7 @@ class DeviceManager:
                 node.filesystem_size = total
                 node.filesystem_used = used
                 node.filesystem_available = available
-                denominator = used + available
-                node.filesystem_use_percent = (
-                    (used / denominator) * 100 if denominator > 0 else None
-                )
+                node.filesystem_use_percent = (used / total) * 100
                 updated += 1
                 for partitions in self._partitions.values():
                     for partition in partitions:
