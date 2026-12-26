@@ -599,7 +599,7 @@ class DeviceManager:
                             partition.free_size_str = self._human_bytes(free)
         return updated
 
-    def read_io_counters(self):
+    def read_io_counters(self, sysfs_root="/sys/class/block"):
         """Read cumulative Linux block-device byte counters from sysfs.
 
         Linux reports sectors in fixed 512-byte units. Missing, malformed or
@@ -610,7 +610,7 @@ class DeviceManager:
             kernel_name = node.kernel_name or node.name
             if not re.fullmatch(r"[A-Za-z0-9._!+-]+", kernel_name or ""):
                 continue
-            stat_path = os.path.join("/sys/class/block", kernel_name, "stat")
+            stat_path = os.path.join(sysfs_root, kernel_name, "stat")
             try:
                 with open(stat_path, "r", encoding="ascii") as stream:
                     fields = stream.read().split()
