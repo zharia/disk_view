@@ -28,6 +28,11 @@ class DetailPanel(Static):
 class DiskVisualisationScreen(Screen):
     """Dedicated full-screen disk/partition visualisation with free-space graphs."""
 
+    def __init__(self, search_query="", sort_mode="name"):
+        super().__init__()
+        self.search_query = search_query
+        self.sort_mode = sort_mode
+
     BINDINGS = [
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
@@ -60,13 +65,13 @@ class DiskVisualisationScreen(Screen):
         with Horizontal(id="visual-toolbar"):
             yield Input(
                 placeholder="Filter disks, partitions, filesystems or mount points",
-                value=self.app.search_query, id="visual-search",
+                value=self.search_query, id="visual-search",
             )
             yield Select(
                 [("Name", "name"), ("Capacity (largest first)", "capacity"),
                  ("Mount point", "mount"), ("Filesystem", "filesystem"),
                  ("Health (attention first)", "health")],
-                value=self.app.sort_mode, allow_blank=False, id="visual-sort",
+                value=self.sort_mode, allow_blank=False, id="visual-sort",
             )
         yield Static("", id="visual")
         yield Footer()
@@ -93,7 +98,9 @@ class DiskVisualisationScreen(Screen):
         """Keep topology and operation shortcuts scoped to the topology screen."""
 
     def refresh_visualisation(self) -> None:
-        self.query_one("#visual", Static).update(self.app._render_visual_overview())
+        self.query_one("#visual", Static).update(
+            self.app._render_visual_overview(self.search_query, self.sort_mode)
+        )
 
     def action_refresh_inventory(self) -> None:
         self.app.notify("Refreshing storage inventory…")
@@ -120,14 +127,12 @@ class DiskVisualisationScreen(Screen):
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "visual-search":
-            self.app.search_query = event.value
-            self.app._build_relationships()
+            self.search_query = event.value
             self.refresh_visualisation()
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id == "visual-sort" and event.value is not Select.BLANK:
-            self.app.sort_mode = str(event.value)
-            self.app._build_relationships()
+            self.sort_mode = str(event.value)
             self.refresh_visualisation()
 
 
@@ -279,16 +284,17 @@ class DiskTuiApp(App):
         self._children = children
         self._node_tree = nodes
 
-    def _sort_key(self, identity):
+    def _sort_key(self, identity, sort_mode=None):
         node = self._node_tree[identity]
-        if self.sort_mode == "capacity":
+        mode = sort_mode or self.sort_mode
+        if mode == "capacity":
             return (-node.size, node.name.casefold())
-        if self.sort_mode == "mount":
+        if mode == "mount":
             return ((min(node.mount_points).casefold() if node.mount_points else "~"),
                     node.name.casefold())
-        if self.sort_mode == "filesystem":
+        if mode == "filesystem":
             return ((node.filesystem_type or "~").casefold(), node.name.casefold())
-        if self.sort_mode == "health":
+        if mode == "health":
             health = self._health_snapshot.get(identity)
             status = health.status if health else "not-queried"
             rank = {"warning": 0, "unknown": 1, "unavailable": 2,
@@ -393,14 +399,15 @@ class DiskTuiApp(App):
             self.selected_node_id = None
             self._show_empty_details()
 
-    def _render_visual_overview(self):
+    def _render_visual_overview(self, search_query=None, sort_mode=None):
         """Build the dedicated visual screen's disk panels and free-space graphs."""
         nodes = device_manager.storage_nodes
         panels = []
         visual_ids = []
-        visible = self._visible_node_ids(self.search_query.casefold().strip())
+        query = self.search_query if search_query is None else search_query
+        visible = self._visible_node_ids(query.casefold().strip())
         roots = [nodes[key] for key in device_manager.roots if key in nodes and key in visible]
-        for disk in sorted(roots, key=lambda item: self._sort_key(item.id)):
+        for disk in sorted(roots, key=lambda item: self._sort_key(item.id, sort_mode)):
             cards = []
             # A whole-device filesystem (for example, a directly formatted
             # removable disk or loop device) is itself a visual storage layer.
@@ -468,7 +475,7 @@ class DiskTuiApp(App):
                     cards.append(Panel(detail, title=node.node_type.upper(),
                                        border_style="bright_blue" if identity == self.selected_node_id else "grey50",
                                        padding=(0, 1)))
-                pending.extend(sorted(children, key=self._sort_key))
+                pending.extend(sorted(children, key=lambda identity: self._sort_key(identity, sort_mode)))
             if not cards:
                 cards = [Panel(Text("No child partitions or filesystem layers reported.", style="dim"))]
             title = f"{disk.vendor} {disk.model}".strip() or disk.name
@@ -699,7 +706,7 @@ class DiskTuiApp(App):
 
     def action_show_visualisation(self):
         """Open the disk visualisation as a separate screen."""
-        self.push_screen(DiskVisualisationScreen())
+        self.push_screen(DiskVisualisationScreen(self.search_query, self.sort_mode))
 
     def action_focus_search(self):
         self.query_one("#search", Input).focus()
