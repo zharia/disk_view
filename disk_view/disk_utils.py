@@ -555,6 +555,50 @@ class DeviceManager:
                 return False
             return True
 
+    def refresh_filesystem_capacity(self):
+        """Refresh mounted filesystem capacity cheaply via statvfs, without rescanning devices."""
+        updated = 0
+        with self._refresh_lock:
+            for node in self._storage_nodes.values():
+                if not node.mount_points:
+                    continue
+                stats = None
+                for target in node.mount_points:
+                    try:
+                        stats = os.statvfs(target)
+                        break
+                    except OSError:
+                        continue
+                if stats is None:
+                    continue
+                block_bytes = stats.f_frsize or stats.f_bsize
+                total = stats.f_blocks * block_bytes
+                free = stats.f_bfree * block_bytes
+                available = stats.f_bavail * block_bytes
+                used = total - free
+                if (
+                    block_bytes <= 0 or total <= 0 or free < 0
+                    or available < 0 or free > total or available > free
+                ):
+                    continue
+                node.filesystem_size = total
+                node.filesystem_used = used
+                node.filesystem_available = available
+                denominator = used + available
+                node.filesystem_use_percent = (
+                    (used / denominator) * 100 if denominator > 0 else None
+                )
+                updated += 1
+                for partitions in self._partitions.values():
+                    for partition in partitions:
+                        if partition.path == node.path:
+                            partition.filesystem_size = total
+                            partition.free_size = free
+                            partition.available_size = available
+                            partition.capacity_issue = ""
+                            partition.free_size_str = self._human_bytes(free)
+        return updated
+
     def read_io_counters(self):
         """Read cumulative Linux block-device byte counters from sysfs.
 
