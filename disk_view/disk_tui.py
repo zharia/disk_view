@@ -57,6 +57,11 @@ def validated_usage_percent(node):
         return None
     if available is not None and not 0 <= available <= total - used:
         return None
+    # lsblk reports an integer percentage derived from used / total. Permit
+    # one percentage point for rounding, but reject contradictory telemetry.
+    expected = (used / total) * 100
+    if abs(percent - expected) > 1.0:
+        return None
     return percent
 
 
@@ -68,7 +73,6 @@ class DiskTuiApp(App):
     SUB_TITLE = "Linux storage console"
 
     BINDINGS = [
-        ("v", "toggle_view", "Visual / topology"),
         ("j", "move_down", "Next node"),
         ("k", "move_up", "Previous node"),
         ("h", "collapse_or_parent", "Parent"),
@@ -102,7 +106,6 @@ class DiskTuiApp(App):
         self._children = {}
         self._health_snapshot = {}
         self._health_request_node = None
-        self.view_mode = "visual"
         self._visual_node_ids = []
 
     def compose(self) -> ComposeResult:
@@ -133,6 +136,7 @@ class DiskTuiApp(App):
         self._update_overview()
         self._rebuild_topology()
         self._sync_view_visibility()
+        self.query_one("#topology", Tree).focus()
         if not device_manager.storage_nodes:
             self.action_refresh()
 
@@ -340,35 +344,10 @@ class DiskTuiApp(App):
         self.query_one("#visual", Static).update(renderable)
 
     def _sync_view_visibility(self):
-        visual = self.query_one("#visual", Static)
-        tree = self.query_one("#topology", Tree)
-        visual.styles.display = "block" if self.view_mode == "visual" else "none"
-        tree.styles.display = "none" if self.view_mode == "visual" else "block"
-        # Never clear focus: Textual routes application bindings through the
-        # focused widget. The visual panel is focusable for the same reason
-        # the Tree is focused in topology mode.
-        if self.view_mode == "topology":
-            tree.focus()
-        else:
-            visual.focus()
+        """Keep both complementary representations visible at all times."""
+        self.query_one("#visual", Static).styles.display = "block"
+        self.query_one("#topology", Tree).styles.display = "block"
 
-    def action_toggle_view(self):
-        self.view_mode = "topology" if self.view_mode == "visual" else "visual"
-        self._sync_view_visibility()
-        self.notify("Visual disk layout" if self.view_mode == "visual" else "Storage topology")
-
-    def _move_visual_selection(self, delta):
-        if not self._visual_node_ids:
-            self.notify("No partition or filesystem layers are available to select.", severity="warning")
-            return
-        try:
-            index = self._visual_node_ids.index(self.selected_node_id)
-        except ValueError:
-            index = -1 if delta > 0 else 0
-        identity = self._visual_node_ids[(index + delta) % len(self._visual_node_ids)]
-        self.selected_node_id = identity
-        self._show_node_details(identity)
-        self._render_visual_overview()
 
     def _focus_tree_node(self, identity):
         if identity != self.selected_node_id:
@@ -519,6 +498,7 @@ class DiskTuiApp(App):
         if event.node.data in device_manager.storage_nodes:
             self.selected_node_id = event.node.data
             self._show_node_details(self.selected_node_id)
+            self._render_visual_overview()
 
     def on_input_changed(self, event: Input.Changed):
         if event.input.id == "search":
@@ -532,6 +512,7 @@ class DiskTuiApp(App):
 
     def on_resize(self, event):
         workspace = self.query_one("#workspace", Horizontal)
+        visual = self.query_one("#visual", Static)
         tree = self.query_one("#topology", Tree)
         details = self.query_one("#detail-panel", Vertical)
         toolbar = self.query_one("#toolbar", Horizontal)
@@ -550,35 +531,30 @@ class DiskTuiApp(App):
             search.styles.width = "1fr"
             sort.styles.width = 32
             overview.styles.height = 3
-        if event.size.width < 100:
+        if event.size.width < 90:
             workspace.styles.layout = "vertical"
+            visual.styles.width = "100%"
+            visual.styles.height = "2fr"
             tree.styles.width = "100%"
-            tree.styles.height = "1fr"
+            tree.styles.height = "2fr"
             details.styles.width = "100%"
-            details.styles.height = "1fr"
+            details.styles.height = "2fr"
         else:
             workspace.styles.layout = "horizontal"
-            tree.styles.width = "42%"
+            visual.styles.width = "38%"
+            visual.styles.height = "1fr"
+            tree.styles.width = "27%"
             tree.styles.height = "1fr"
-            details.styles.width = "58%"
+            details.styles.width = "35%"
             details.styles.height = "1fr"
 
     def action_move_down(self):
-        if self.view_mode == "visual":
-            self._move_visual_selection(1)
-        else:
-            self.query_one("#topology", Tree).action_cursor_down()
+        self.query_one("#topology", Tree).action_cursor_down()
 
     def action_move_up(self):
-        if self.view_mode == "visual":
-            self._move_visual_selection(-1)
-        else:
-            self.query_one("#topology", Tree).action_cursor_up()
+        self.query_one("#topology", Tree).action_cursor_up()
 
     def action_collapse_or_parent(self):
-        if self.view_mode == "visual":
-            self._move_visual_selection(-1)
-            return
         tree = self.query_one("#topology", Tree)
         node = tree.cursor_node
         if node and node.children and node.is_expanded:
@@ -587,9 +563,6 @@ class DiskTuiApp(App):
             tree.move_cursor(node.parent)
 
     def action_expand_or_child(self):
-        if self.view_mode == "visual":
-            self._move_visual_selection(1)
-            return
         tree = self.query_one("#topology", Tree)
         node = tree.cursor_node
         if node and node.children:
@@ -605,8 +578,6 @@ class DiskTuiApp(App):
         self.query_one("#topology", Tree).action_toggle_node()
 
     def action_toggle_expand_all(self):
-        if self.view_mode == "visual":
-            self.action_toggle_view()
         tree = self.query_one("#topology", Tree)
         if any(node.is_collapsed for node in tree.root.children):
             tree.root.expand_all()
