@@ -336,7 +336,8 @@ class DiskTuiApp(App):
             title = f"{disk.vendor} {disk.model}".strip() or disk.name
             subtitle = f"{disk.path or disk.name} · {format_bytes(disk.size)} · {disk.transport or 'transport unknown'}"
             panels.append(Panel(Columns(cards, equal=True, expand=True), title=title,
-                                subtitle=subtitle, border_style="bright_blue"))
+                                subtitle=subtitle,
+                                border_style="bright_blue" if disk.id == self.selected_node_id else "grey50"))
         self._visual_node_ids = list(dict.fromkeys(visual_ids))
         renderable = (Columns(panels, equal=True, expand=True, padding=(0, 1)) if panels
                       else Panel(Text("No block devices detected. Refresh to retry discovery.", style="yellow"),
