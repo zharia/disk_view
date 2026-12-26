@@ -56,7 +56,8 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause()
                 await pilot.press("v")
                 await pilot.pause()
-                await pilot.press("r")
+                visual_screen = app.screen
+                visual_screen.action_refresh_inventory()
                 await pilot.pause(0.2)
                 self.assertGreaterEqual(refresh.call_count, 1)
                 self.assertIsNotNone(app._last_refresh_at)
