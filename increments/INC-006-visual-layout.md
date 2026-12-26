@@ -26,7 +26,7 @@ The previous correction incorrectly placed the visualisation beside the topology
 - adds a dedicated full-screen visualisation, opened with `v` and dismissed with `Esc` or `q`;
 - retains the topology tree and its existing navigation keys on the topology screen;
 - adds separate used and free-space graphs to each filesystem card, with reserved/unavailable capacity distinguished;
-- provides filter, sort and inventory refresh controls on the visualisation screen;
+- provides independent filter and sort controls plus a redraw shortcut on the visualisation screen;
 - scopes topology navigation and storage-operation shortcuts to the topology screen;
 - validates capacity inputs before drawing either graph.
 
