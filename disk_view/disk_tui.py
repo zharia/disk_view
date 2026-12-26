@@ -24,6 +24,11 @@ class DetailPanel(Static):
     can_focus = True
 
 
+class VisualPanel(Static):
+    """Focusable visual overview so application keybindings remain active."""
+    can_focus = True
+
+
 def format_bytes(value):
     """Format a byte count without inventing a value for missing measurements."""
     if value is None:
@@ -112,7 +117,7 @@ class DiskTuiApp(App):
                 value="name", allow_blank=False, id="sort",
             )
         with Horizontal(id="workspace"):
-            yield Static("", id="visual")
+            yield VisualPanel("", id="visual")
             yield Tree("Storage topology", id="topology")
             with Vertical(id="detail-panel"):
                 yield DetailPanel("Select a storage node to inspect its details.", id="details", markup=False)
@@ -265,13 +270,9 @@ class DiskTuiApp(App):
                 except (AttributeError, KeyError, ValueError):
                     pass
                 ancestor = nodes[ancestor].parent_id
-            try:
-                self.selected_node_id = target
-                self._show_node_details(target)
-                self.call_after_refresh(self._focus_tree_node, target)
-            except (AttributeError, KeyError, ValueError):
-                self.selected_node_id = None
-                self._show_empty_details()
+            self.selected_node_id = target
+            self._show_node_details(target)
+            self.call_after_refresh(self._focus_tree_node, target)
         else:
             self.selected_node_id = None
             self._show_empty_details()
@@ -343,10 +344,13 @@ class DiskTuiApp(App):
         tree = self.query_one("#topology", Tree)
         visual.styles.display = "block" if self.view_mode == "visual" else "none"
         tree.styles.display = "none" if self.view_mode == "visual" else "block"
+        # Never clear focus: Textual routes application bindings through the
+        # focused widget. The visual panel is focusable for the same reason
+        # the Tree is focused in topology mode.
         if self.view_mode == "topology":
             tree.focus()
         else:
-            self.set_focus(None)
+            visual.focus()
 
     def action_toggle_view(self):
         self.view_mode = "topology" if self.view_mode == "visual" else "visual"
@@ -572,6 +576,9 @@ class DiskTuiApp(App):
             self.query_one("#topology", Tree).action_cursor_up()
 
     def action_collapse_or_parent(self):
+        if self.view_mode == "visual":
+            self._move_visual_selection(-1)
+            return
         tree = self.query_one("#topology", Tree)
         node = tree.cursor_node
         if node and node.children and node.is_expanded:
@@ -580,6 +587,9 @@ class DiskTuiApp(App):
             tree.move_cursor(node.parent)
 
     def action_expand_or_child(self):
+        if self.view_mode == "visual":
+            self._move_visual_selection(1)
+            return
         tree = self.query_one("#topology", Tree)
         node = tree.cursor_node
         if node and node.children:
@@ -595,6 +605,8 @@ class DiskTuiApp(App):
         self.query_one("#topology", Tree).action_toggle_node()
 
     def action_toggle_expand_all(self):
+        if self.view_mode == "visual":
+            self.action_toggle_view()
         tree = self.query_one("#topology", Tree)
         if any(node.is_collapsed for node in tree.root.children):
             tree.root.expand_all()
