@@ -98,6 +98,26 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         node.filesystem_available = 350_000
         self.assertEqual(disk_tui.validated_usage_percent(node), 65.0)
 
+    async def test_tree_label_suppresses_inconsistent_reported_utilisation(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            node = self.manager._storage_nodes["part:8:1"]
+            node.filesystem_use_percent = 42.0
+            label = app._node_label(node).plain
+            self.assertNotIn("42% used", label)
+            node.filesystem_use_percent = 65.0
+            self.assertIn("65% used", app._node_label(node).plain)
+
+    async def test_missing_percentage_does_not_hide_invalid_capacity_inputs(self):
+        node = self.manager._storage_nodes["part:8:1"]
+        node.filesystem_use_percent = None
+        node.filesystem_used = 1_500_000
+        self.assertEqual(
+            disk_tui.filesystem_capacity_validation_error(node),
+            "Filesystem used capacity is missing or outside total capacity.",
+        )
+
     async def test_details_suppress_inconsistent_reported_utilisation(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
