@@ -12,6 +12,7 @@ from rich.text import Text
 from rich.panel import Panel
 from rich.columns import Columns
 import os
+import time
 from datetime import datetime
 
 from .disk_utils import DeviceManager
@@ -159,11 +160,14 @@ def filesystem_capacity_validation_error(node):
         return "Utilisation percentage not reported."
     if not 0 <= percent <= 100:
         return "Reported utilisation is outside the 0–100% range."
-    # lsblk reports an integer percentage derived from used / total. Permit
-    # one percentage point for rounding, but reject contradictory telemetry.
-    expected = (used / total) * 100
+    # df/lsblk utilisation excludes filesystem space unavailable to ordinary
+    # users; use used / (used + available) when available capacity is known.
+    denominator = used + available if available is not None else total
+    if denominator <= 0:
+        return "Filesystem used/available capacity cannot establish utilisation."
+    expected = (used / denominator) * 100
     if abs(percent - expected) > 1.0:
-        return "Reported utilisation disagrees with used / total capacity."
+        return "Reported utilisation disagrees with used / (used + available)."
     return None
 
 
@@ -172,6 +176,38 @@ def validated_usage_percent(node):
     if filesystem_capacity_validation_error(node) is not None:
         return None
     return node.filesystem_use_percent
+
+
+def calculate_io_rates(previous, current, elapsed):
+    """Calculate byte rates; first samples, resets and missing devices stay unknown."""
+    if elapsed <= 0:
+        return {}
+    rates = {}
+    for identity, (read_bytes, write_bytes) in current.items():
+        prior = previous.get(identity)
+        if prior is None:
+            rates[identity] = (None, None)
+            continue
+        old_read, old_write = prior
+        if read_bytes < old_read or write_bytes < old_write:
+            rates[identity] = (None, None)
+            continue
+        rates[identity] = (
+            (read_bytes - old_read) / elapsed,
+            (write_bytes - old_write) / elapsed,
+        )
+    return rates
+
+
+def format_rate(value):
+    if value is None:
+        return "—"
+    amount = float(value)
+    for unit in ("B/s", "KiB/s", "MiB/s", "GiB/s"):
+        if amount < 1024 or unit == "GiB/s":
+            return f"{amount:,.1f} {unit}" if unit != "B/s" else f"{amount:,.0f} B/s"
+        amount /= 1024
+    return f"{amount:,.1f} GiB/s"
 
 
 class DiskTuiApp(App):
@@ -218,8 +254,17 @@ class DiskTuiApp(App):
         self._health_request_node = None
         self._visual_node_ids = []
         self._last_refresh_at = None
+        self._last_filesystem_refresh_at = None
         self._refresh_in_flight = False
-        self._refresh_interval_seconds = 2.0
+        self._refresh_interval_seconds = 30.0
+        self._filesystem_refresh_interval_seconds = 2.0
+        self._io_refresh_interval_seconds = 1.0
+        self._filesystem_refresh_in_flight = False
+        self._io_poll_in_flight = False
+        self._io_previous = {}
+        self._io_previous_at = None
+        self._io_rates = {}
+        self._io_history = {}
         self._health_poll_in_flight = False
         self._last_health_refresh_at = None
         self._topology_screen = None
@@ -255,6 +300,10 @@ class DiskTuiApp(App):
         if not device_manager.storage_nodes:
             self.action_refresh()
         self.set_interval(self._refresh_interval_seconds, self.action_refresh, name="live-storage-inventory")
+        self.set_interval(self._filesystem_refresh_interval_seconds, self.action_refresh_filesystem_capacity, name="live-filesystem-capacity")
+        self.set_interval(self._io_refresh_interval_seconds, self.action_poll_io, name="live-block-io")
+        self.action_refresh_filesystem_capacity()
+        self.action_poll_io()
         self.set_timer(5.0, self.action_refresh_device_health, name="initial-device-health")
         self.set_interval(60.0, self.action_refresh_device_health, name="live-device-health")
 
@@ -487,7 +536,10 @@ class DiskTuiApp(App):
             if not cards:
                 cards = [Panel(Text("No child partitions or filesystem layers reported.", style="dim"))]
             title = f"{disk.vendor} {disk.model}".strip() or disk.name
-            subtitle = f"{disk.path or disk.name} · {format_bytes(disk.size)} · {disk.transport or 'transport unknown'}"
+            read_rate, write_rate = self._io_rates.get(disk.id, (None, None))
+            subtitle = (f"{disk.path or disk.name} · {format_bytes(disk.size)} · "
+                        f"{disk.transport or 'transport unknown'} · R {format_rate(read_rate)} · "
+                        f"W {format_rate(write_rate)} · {self._io_sparkline(disk.id)}")
             panels.append(Panel(Columns(cards, equal=True, expand=True), title=title,
                                 subtitle=subtitle,
                                 border_style="bright_blue" if disk.id == self.selected_node_id else "grey50"))
@@ -525,7 +577,10 @@ class DiskTuiApp(App):
         state = ("STALE — refresh failed" if device_manager.last_error else
                  "INITIALISING" if self._last_refresh_at is None else "LIVE")
         health_updated = self._last_health_refresh_at or "not yet queried"
-        return (f"{state}  ·  inventory {updated}  ·  poll {self._refresh_interval_seconds:.0f}s"
+        filesystem_updated = self._last_filesystem_refresh_at or "not yet refreshed"
+        return (f"{state}  ·  inventory {updated} (poll {self._refresh_interval_seconds:.0f}s)"
+                f"  ·  filesystem {filesystem_updated} (poll {self._filesystem_refresh_interval_seconds:.0f}s)"
+                f"  ·  I/O poll {self._io_refresh_interval_seconds:.0f}s"
                 f"  ·  SMART/NVMe {health_updated} (60s)")
 
     def _update_overview(self):
@@ -577,6 +632,8 @@ class DiskTuiApp(App):
             f"{node.name}  ·  {node.node_type.upper()}",
             f"PATH                 {node.path or 'Unknown'}",
             f"BLOCK CAPACITY      {capacity}",
+            f"READ RATE           {format_rate(self._io_rates.get(identity, (None, None))[0])}",
+            f"WRITE RATE          {format_rate(self._io_rates.get(identity, (None, None))[1])}",
             f"DEVICE CLASS        {node.transport or node.node_type or 'Unknown'}",
             f"MODEL               {' '.join(x for x in (node.vendor, node.model) if x) or 'Unknown'}",
             f"READ ONLY           {'Yes' if node.read_only else 'No' if node.read_only is False else 'Unknown'}",
@@ -958,6 +1015,74 @@ class DiskTuiApp(App):
         elif self.screen is self._topology_screen:
             self._rebuild_topology(self.selected_node_id)
             if self.selected_node_id in device_manager.storage_nodes:
+                self._show_node_details(self.selected_node_id)
+
+    def _io_sparkline(self, identity):
+        samples = self._io_history.get(identity, [])
+        levels = "▁▂▃▄▅▆▇█"
+        values = [value for value in samples if value is not None]
+        if not values:
+            return "I/O history pending"
+        peak = max(values)
+        if peak <= 0:
+            return "idle"
+        return "".join(
+            levels[min(7, int(value / peak * 7))] if value is not None else "·"
+            for value in samples[-30:]
+        )
+
+    def action_poll_io(self):
+        if self._io_poll_in_flight:
+            return
+        self._io_poll_in_flight = True
+        def work():
+            counters = device_manager.read_io_counters()
+            sampled_at = time.monotonic()
+            self.call_from_thread(self._complete_io_sample, counters, sampled_at)
+        self.run_worker(work, name="block-io-sample", group="block-io",
+                        exclusive=True, thread=True, exit_on_error=False)
+
+    def _complete_io_sample(self, counters, sampled_at):
+        self._io_poll_in_flight = False
+        elapsed = sampled_at - self._io_previous_at if self._io_previous_at is not None else 0
+        self._io_rates = calculate_io_rates(self._io_previous, counters, elapsed)
+        for identity, (read_rate, write_rate) in self._io_rates.items():
+            history = self._io_history.setdefault(identity, [])
+            history.append(
+                read_rate + write_rate
+                if read_rate is not None and write_rate is not None else None
+            )
+            del history[:-300]
+        active = set(counters)
+        self._io_previous = dict(counters)
+        self._io_previous_at = sampled_at
+        for identity in list(self._io_history):
+            if identity not in active:
+                self._io_history.pop(identity, None)
+                self._io_rates.pop(identity, None)
+        if isinstance(self.screen, DiskVisualisationScreen):
+            self.screen.refresh_visualisation()
+        elif self.screen is self._topology_screen and self.selected_node_id:
+            self._show_node_details(self.selected_node_id)
+
+    def action_refresh_filesystem_capacity(self):
+        if self._filesystem_refresh_in_flight:
+            return
+        self._filesystem_refresh_in_flight = True
+        def work():
+            updated = device_manager.refresh_filesystem_capacity()
+            self.call_from_thread(self._complete_filesystem_capacity_refresh, updated)
+        self.run_worker(work, name="filesystem-capacity-refresh", group="filesystem-capacity",
+                        exclusive=True, thread=True, exit_on_error=False)
+
+    def _complete_filesystem_capacity_refresh(self, updated):
+        self._filesystem_refresh_in_flight = False
+        self._last_filesystem_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
+        if isinstance(self.screen, DiskVisualisationScreen):
+            self.screen.refresh_visualisation()
+        elif self.screen is self._topology_screen:
+            self._update_overview()
+            if self.selected_node_id:
                 self._show_node_details(self.selected_node_id)
 
     def action_refresh(self):
