@@ -59,6 +59,21 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(app.screen.query("#topology")), 1)
             self.assertEqual(len(app.screen.query("#visual")), 0)
 
+    async def test_visualisation_filter_state_does_not_mutate_topology_filter(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            original_query = app.search_query
+            await pilot.press("v")
+            await pilot.pause()
+            visual_screen = app.screen
+            visual_screen.search_query = "system"
+            visual_screen.refresh_visualisation()
+            self.assertEqual(app.search_query, original_query)
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(app.query_one("#search").value, original_query)
+
     async def test_visualisation_has_explicit_free_filesystem_space_graph(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
