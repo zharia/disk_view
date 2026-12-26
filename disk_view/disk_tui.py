@@ -32,6 +32,25 @@ class DiskVisualisationScreen(Screen):
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
         ("r", "refresh_inventory", "Refresh inventory"),
+        ("j", "ignore_visual_shortcut", ""),
+        ("k", "ignore_visual_shortcut", ""),
+        ("h", "ignore_visual_shortcut", ""),
+        ("l", "ignore_visual_shortcut", ""),
+        ("left", "ignore_visual_shortcut", ""),
+        ("right", "ignore_visual_shortcut", ""),
+        ("/", "ignore_visual_shortcut", ""),
+        ("s", "ignore_visual_shortcut", ""),
+        ("H", "ignore_visual_shortcut", ""),
+        ("u", "ignore_visual_shortcut", ""),
+        ("c", "ignore_visual_shortcut", ""),
+        ("o", "ignore_visual_shortcut", ""),
+        ("d", "ignore_visual_shortcut", ""),
+        ("e", "ignore_visual_shortcut", ""),
+        ("m", "ignore_visual_shortcut", ""),
+        ("M", "ignore_visual_shortcut", ""),
+        ("p", "ignore_visual_shortcut", ""),
+        ("i", "ignore_visual_shortcut", ""),
+        ("v", "ignore_visual_shortcut", ""),
     ]
 
     def compose(self) -> ComposeResult:
@@ -53,6 +72,24 @@ class DiskVisualisationScreen(Screen):
 
     def on_mount(self) -> None:
         self.refresh_visualisation()
+
+    def on_resize(self, event) -> None:
+        toolbar = self.query_one("#visual-toolbar", Horizontal)
+        search = self.query_one("#visual-search", Input)
+        sort = self.query_one("#visual-sort", Select)
+        if event.size.width < 80:
+            toolbar.styles.layout = "vertical"
+            toolbar.styles.height = 5
+            search.styles.width = "100%"
+            sort.styles.width = "100%"
+        else:
+            toolbar.styles.layout = "horizontal"
+            toolbar.styles.height = 3
+            search.styles.width = "1fr"
+            sort.styles.width = 32
+
+    def action_ignore_visual_shortcut(self) -> None:
+        """Keep topology and operation shortcuts scoped to the topology screen."""
 
     def refresh_visualisation(self) -> None:
         self.query_one("#visual", Static).update(self.app._render_visual_overview())
