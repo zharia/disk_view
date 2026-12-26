@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Dedicated visualisation screen implemented; 113-test CI matrix passed on Python 3.10–3.13; live-terminal review and screenshot remain open
+**Status:** Dedicated visualisation screen and live telemetry polling implemented; automated verification pending
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
@@ -48,6 +48,15 @@ The previous correction incorrectly placed the visualisation beside the topology
 - [x] Run the full test suite, Ruff checks and packaging/CI matrix — [CI run 51941186999](https://github.com/zharia/disk_view/actions/runs/51941186999) passed all 113 tests on Python 3.10–3.13, plus Ruff, compilation, wheel/sdist builds and installed-wheel import smoke tests.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
+
+## Live telemetry
+
+- [x] Poll block topology, mount state and filesystem total/used/available capacity every 2 seconds in a background worker.
+- [x] Make `r` trigger a real shared inventory refresh from either screen.
+- [x] Refresh optional SMART/NVMe device-health telemetry independently every 60 seconds.
+- [x] Display live/stale state and the last successful inventory and health update times.
+- [x] Preserve the selected node and expanded topology branches when inventory is rebuilt.
+- [ ] Verify polling and live rendering against a real Linux host with changing filesystem usage and SMART-capable devices.
 
 ## Safety invariants
 
