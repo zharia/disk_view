@@ -51,16 +51,16 @@ def filesystem_capacity_validation_error(node):
     total = node.filesystem_size
     used = node.filesystem_used
     available = node.filesystem_available
-    if percent is None:
-        return "Utilisation percentage not reported."
-    if not 0 <= percent <= 100:
-        return "Reported utilisation is outside the 0–100% range."
     if total is None or total <= 0:
         return "Filesystem total capacity is missing or invalid."
     if used is None or not 0 <= used <= total:
         return "Filesystem used capacity is missing or outside total capacity."
     if available is not None and not 0 <= available <= total - used:
         return "Filesystem available capacity is inconsistent with total/used capacity."
+    if percent is None:
+        return "Utilisation percentage not reported."
+    if not 0 <= percent <= 100:
+        return "Reported utilisation is outside the 0–100% range."
     # lsblk reports an integer percentage derived from used / total. Permit
     # one percentage point for rounding, but reject contradictory telemetry.
     expected = (used / total) * 100
@@ -213,8 +213,9 @@ class DiskTuiApp(App):
     def _node_label(self, node):
         mounted = "  [mounted]" if node.mount_points else ""
         fs = f"  {node.filesystem_type}" if node.filesystem_type != "unknown" else ""
-        usage = (f"  {node.filesystem_use_percent:.0f}% used"
-                 if node.filesystem_use_percent is not None else "")
+        validated_percent = validated_usage_percent(node)
+        usage = (f"  {validated_percent:.0f}% used"
+                 if validated_percent is not None else "")
         health = self._health_snapshot.get(node.id)
         health_label = f"  [health: {health.status}]" if health else ""
         return Text(
