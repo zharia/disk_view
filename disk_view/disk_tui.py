@@ -45,24 +45,35 @@ def _capacity_label(node):
     return format_bytes(node.size)
 
 
-def validated_usage_percent(node):
-    """Return filesystem utilisation only when its capacity inputs are coherent."""
+def filesystem_capacity_validation_error(node):
+    """Explain why filesystem utilisation cannot safely be presented."""
     percent = node.filesystem_use_percent
     total = node.filesystem_size
     used = node.filesystem_used
     available = node.filesystem_available
-    if percent is None or not 0 <= percent <= 100:
-        return None
-    if total is None or total <= 0 or used is None or not 0 <= used <= total:
-        return None
+    if percent is None:
+        return "Utilisation percentage not reported."
+    if not 0 <= percent <= 100:
+        return "Reported utilisation is outside the 0–100% range."
+    if total is None or total <= 0:
+        return "Filesystem total capacity is missing or invalid."
+    if used is None or not 0 <= used <= total:
+        return "Filesystem used capacity is missing or outside total capacity."
     if available is not None and not 0 <= available <= total - used:
-        return None
+        return "Filesystem available capacity is inconsistent with total/used capacity."
     # lsblk reports an integer percentage derived from used / total. Permit
     # one percentage point for rounding, but reject contradictory telemetry.
     expected = (used / total) * 100
     if abs(percent - expected) > 1.0:
+        return "Reported utilisation disagrees with used / total capacity."
+    return None
+
+
+def validated_usage_percent(node):
+    """Return filesystem utilisation only when its capacity inputs are coherent."""
+    if filesystem_capacity_validation_error(node) is not None:
         return None
-    return percent
+    return node.filesystem_use_percent
 
 
 class DiskTuiApp(App):
@@ -413,26 +424,8 @@ class DiskTuiApp(App):
                     for item in self._children.get(identity, [])
                     if item in device_manager.storage_nodes]
         capacity = format_bytes(node.size)
-        capacity_warning = ""
-        total, used, available = (
-            node.filesystem_size, node.filesystem_used, node.filesystem_available
-        )
-        if total is not None and total < 0:
-            capacity_warning = "Filesystem total capacity is negative."
-        elif used is not None and used < 0:
-            capacity_warning = "Filesystem used capacity is negative."
-        elif total is not None and used is not None and used > total:
-            capacity_warning = "Filesystem used capacity exceeds total capacity."
-        elif node.filesystem_use_percent is not None and not 0 <= node.filesystem_use_percent <= 100:
-            capacity_warning = "Reported filesystem utilisation is outside the 0–100% range."
-        elif available is not None and (
-            available < 0 or (total is not None and available > total)
-            or (total is not None and used is not None and available > total - used)
-        ):
-            capacity_warning = "Filesystem available capacity is inconsistent with total/used capacity."
-        utilisation = node.filesystem_use_percent
-        if capacity_warning or (utilisation is not None and not 0 <= utilisation <= 100):
-            utilisation = None
+        capacity_warning = filesystem_capacity_validation_error(node)
+        utilisation = validated_usage_percent(node)
         lines = [
             f"{node.name}  ·  {node.node_type.upper()}",
             f"PATH                 {node.path or 'Unknown'}",
@@ -452,7 +445,7 @@ class DiskTuiApp(App):
             f"FILESYSTEM CAPACITY {format_bytes(node.filesystem_size)}",
             f"FILESYSTEM USED     {format_bytes(node.filesystem_used)}",
             f"AVAILABLE TO USER   {format_bytes(node.filesystem_available)}",
-            f"UTILISATION         {f'{utilisation:.1f}%' if node.filesystem_use_percent is not None else 'Unknown'}",
+            f"UTILISATION         {f'{utilisation:.1f}%' if utilisation is not None else 'Unknown'}",
             f"CAPACITY VALIDATION {capacity_warning or 'Consistent / not reported'}",
             f"MOUNT STATE         {'Mounted' if node.mount_points else 'Not mounted / unknown'}",
             f"MOUNT TARGETS       {', '.join(node.mount_points) or 'None observed'}",
