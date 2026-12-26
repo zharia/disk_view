@@ -83,6 +83,8 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
             await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
             self.assertEqual(app._visual_node_ids, [disk.id])
             self.assertEqual(disk_tui.validated_usage_percent(disk), 50.0)
 
