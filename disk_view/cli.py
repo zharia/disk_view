@@ -33,12 +33,49 @@ def build_parser() -> argparse.ArgumentParser:
         version=f"%(prog)s {_version()}",
         help="show the installed version and exit",
     )
+    update_group = parser.add_mutually_exclusive_group()
+    update_group.add_argument(
+        "--check-update",
+        action="store_true",
+        help="check GitHub for the latest published release",
+    )
+    update_group.add_argument(
+        "--update",
+        action="store_true",
+        help="download, verify and install the latest published release",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     """Parse command-line arguments and launch the interactive application."""
-    build_parser().parse_args(argv)
+    args = build_parser().parse_args(argv)
+    if args.check_update or args.update:
+        from .updater import UpdateError, check_for_update, install_latest_release
+
+        installed = _version()
+        try:
+            if args.check_update:
+                release, available = check_for_update(installed)
+                if available:
+                    print(
+                        f"Update available: {installed} -> {release.version} "
+                        f"({release.tag}). Run 'disk-view --update' to install."
+                    )
+                else:
+                    print(f"Disk View {installed} is up to date.")
+                return 0
+            release, installed_update = install_latest_release(installed)
+            if installed_update:
+                print(f"Disk View {release.version} installed successfully.")
+            else:
+                print(f"Disk View {installed} is already up to date.")
+            return 0
+        except UpdateError as exc:
+            import sys
+            print(f"Disk View update failed: {exc}", file=sys.stderr)
+            return 1
+
     # Keep help/version fast: do not initialise storage discovery or load Textual.
     from .disk_tui import DiskTuiApp
 
