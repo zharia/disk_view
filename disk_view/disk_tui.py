@@ -9,6 +9,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Footer, Header, Input, Select, Static, Tree
 from textual.screen import Screen
 from rich.text import Text
+from rich.console import Group
 from rich.panel import Panel
 from rich.columns import Columns
 import os
@@ -571,7 +572,7 @@ class DiskTuiApp(App):
                                 subtitle=subtitle,
                                 border_style="bright_blue" if disk.id == self.selected_node_id else "grey50"))
         self._visual_node_ids = list(dict.fromkeys(visual_ids))
-        renderable = (Columns(panels, equal=True, expand=True, padding=(0, 1)) if panels
+        renderable = (Group(*panels) if panels
                       else Panel(Text("No block devices detected. Refresh to retry discovery.", style="yellow"),
                                  title="Storage overview"))
         return renderable
