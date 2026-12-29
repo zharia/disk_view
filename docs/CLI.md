@@ -32,7 +32,7 @@ The two update options are mutually exclusive. Neither is automatic.
 
 The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application.
 
-The repository's tagged-release workflow builds a versioned wheel and source distribution, generates the checksum manifest, and publishes those assets as a GitHub Release. Only stable `vMAJOR.MINOR.PATCH` tags are accepted by the release build.
+The repository's release workflow builds a versioned wheel and source distribution, generates the checksum manifest, and publishes those assets as a GitHub Release. Publish a stable `vMAJOR.MINOR.PATCH` tag, or run **Actions → Publish Release** and provide the version without the `v` prefix. The workflow runs the full regression suite and static checks before publishing; it refuses an already-existing tag.
 
 ### Environment limitations
 
