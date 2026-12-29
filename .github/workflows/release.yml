@@ -14,13 +14,19 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: disk-view-release
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Build and publish release assets
     runs-on: ubuntu-latest
     steps:
-      - name: Check out tagged source
+      - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -33,17 +39,14 @@ jobs:
           python -m compileall -q disk_view tests
           ruff check --select E4,E7,E9,F disk_view tests
           python -m unittest discover -s tests -v
-      - name: Set package version from release tag or dispatch input
+      - name: Validate version and prepare release source
         shell: bash
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             VERSION="$RELEASE_VERSION"
-            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
-              echo "Release tag v${VERSION} already exists."
-              exit 1
-            fi
           else
             VERSION="${GITHUB_REF_NAME#v}"
           fi
@@ -53,20 +56,39 @@ jobs:
           from pathlib import Path
 
           version = sys.argv[1]
-          if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
+          if not re.fullmatch(r"(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)", version):
               raise SystemExit(f"Invalid stable release version: {version}")
           path = Path("pyproject.toml")
           text = path.read_text(encoding="utf-8")
-          updated, count = re.subn(
-              r'(?m)^version = "[^"]+"$',
-              f'version = "{version}"',
-              text,
-              count=1,
-          )
-          if count != 1:
-              raise SystemExit("Could not update the project version in pyproject.toml")
-          path.write_text(updated, encoding="utf-8")
+          current = re.search(r'(?m)^version = "([^"]+)"$', text)
+          if current is None:
+              raise SystemExit("Could not read the project version from pyproject.toml")
+          if version != current.group(1):
+              if __import__("os").environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+                  raise SystemExit(
+                      f"Tag v{version} does not match pyproject.toml version {current.group(1)}"
+                  )
+              updated = re.sub(
+                  r'(?m)^version = "[^"]+"$',
+                  f'version = "{version}"',
+                  text,
+                  count=1,
+              )
+              path.write_text(updated, encoding="utf-8")
           PY
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+              echo "Release tag v${VERSION} already exists."
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pyproject.toml
+            if ! git diff --cached --quiet; then
+              git commit -m "Set package version for v${VERSION}"
+              git push origin HEAD:master
+            fi
+          fi
       - name: Build wheel and source distribution
         run: |
           python -m pip install --upgrade pip build
