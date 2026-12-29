@@ -1,6 +1,6 @@
 # Command-line reference
 
-Disk View is an interactive terminal application. Its command-line interface is intentionally small: launch the interface, inspect the built-in help, or print the installed version.
+Disk View is an interactive terminal application with explicit release-update commands.
 
 ## Commands
 
@@ -8,13 +8,37 @@ Disk View is an interactive terminal application. Its command-line interface is 
 |---|---|
 | `disk-view` | Launch the interactive storage explorer |
 | `disk-view --help` | Show command-line help and exit |
-| `disk-view -h` | Short form of `--help` |
 | `disk-view --version` | Print the installed version and exit |
-| `disk-view -V` | Short form of `--version` |
+| `disk-view --check-update` | Check the latest stable GitHub release without installing it |
+| `disk-view --update` | Download, verify and install the latest stable release |
 | `python -m disk_view` | Launch the same interactive application |
-| `python -m disk_view --help` | Show command-line help and exit |
+| `python -m disk_view --check-update` | Check for a release update |
+| `python -m disk_view --update` | Install a release update |
 
-The application does not currently accept device paths or perform storage mutations through command-line flags. Mount, unmount and power-off operations are deliberately initiated from the interactive interface, where the selected device and confirmation can be reviewed.
+The two update options are mutually exclusive. Neither is automatic.
+
+## Update behaviour
+
+`--check-update` queries the GitHub Releases API for `zharia/disk_view` and compares the release tag with the installed package version.
+
+`--update` performs these steps:
+
+1. Retrieve the latest published stable release.
+2. Locate the wheel whose filename matches the release version and the `SHA256SUMS` manifest.
+3. Download both assets over HTTPS from GitHub.
+4. Verify the wheel against its SHA-256 entry. A missing checksum or mismatch aborts installation.
+5. Invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
+6. Remove the temporary wheel after pip exits.
+
+The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application.
+
+The repository's tagged-release workflow builds a versioned wheel and source distribution, generates the checksum manifest, and publishes those assets as a GitHub Release. Only stable `vMAJOR.MINOR.PATCH` tags are accepted by the release build.
+
+### Environment limitations
+
+The updater installs into the Python environment represented by `sys.executable`. This is appropriate for a writable virtual environment and for the environment created by pipx. System-managed Python installations may reject direct pip writes under PEP 668; in that case use the environment manager, such as `pipx upgrade`, rather than running Disk View with elevated privileges.
+
+An internet connection and at least one published stable GitHub release are required. If no release exists yet, the check/update command reports the GitHub response and leaves the installed application untouched.
 
 ## Manual page
 
