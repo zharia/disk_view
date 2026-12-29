@@ -11,6 +11,14 @@ class ReleaseVersionTests(unittest.TestCase):
         self.assertGreater(updater._version_key("0.10.0"), updater._version_key("0.9.9"))
         self.assertEqual(updater._version_key("v1.2.3"), (1, 2, 3))
 
+    def test_missing_release_is_reported_clearly(self):
+        error = __import__("urllib.error", fromlist=["HTTPError"]).HTTPError(
+            updater.LATEST_RELEASE_API, 404, "Not Found", None, None
+        )
+        with patch("disk_view.updater.urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(updater.UpdateError, "No published stable release exists yet"):
+                updater.fetch_latest_release()
+
     def test_non_semantic_release_versions_are_rejected(self):
         with self.assertRaises(updater.UpdateError):
             updater._version_key("latest")
