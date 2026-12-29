@@ -75,13 +75,18 @@ Footer {
     width: 32;
 }
 
-#visual {
+#visual-scroll {
     width: 1fr;
     height: 1fr;
     border: round #285276;
     background: #0d1822;
     padding: 1;
     overflow-y: auto;
+}
+
+#visual {
+    width: 1fr;
+    height: auto;
 }
 
 #topology {
