@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Stable release version (MAJOR.MINOR.PATCH, without the v prefix)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -27,10 +33,20 @@ jobs:
           python -m compileall -q disk_view tests
           ruff check --select E4,E7,E9,F disk_view tests
           python -m unittest discover -s tests -v
-      - name: Set package version from release tag
+      - name: Set package version from release tag or dispatch input
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            VERSION="$RELEASE_VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+              echo "Release tag v${VERSION} already exists."
+              exit 1
+            fi
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
           python - "$VERSION" <<'PY'
           import re
           import sys
@@ -62,6 +78,8 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+          target_commitish: master
           generate_release_notes: true
           files: |
             dist/*.whl
