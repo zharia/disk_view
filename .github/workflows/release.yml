@@ -56,7 +56,7 @@ jobs:
           from pathlib import Path
 
           version = sys.argv[1]
-          if not re.fullmatch(r"(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)", version):
+          if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
               raise SystemExit(f"Invalid stable release version: {version}")
           path = Path("pyproject.toml")
           text = path.read_text(encoding="utf-8")
