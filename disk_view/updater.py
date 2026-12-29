@@ -51,6 +51,12 @@ def _read_url(url: str, *, limit: int) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
             data = response.read(limit + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404 and url == LATEST_RELEASE_API:
+            raise UpdateError(
+                f"No published stable release exists yet for {REPOSITORY}."
+            ) from exc
+        raise UpdateError(f"Could not retrieve release data: {exc}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise UpdateError(f"Could not retrieve release data: {exc}") from exc
     if len(data) > limit:
