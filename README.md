@@ -238,13 +238,17 @@ No `LICENSE` file is currently present in this repository. Until a licence is ad
 </div>
 
 
-## Command-line help and manual
+## Command-line help, updates and manual
 
-Disk View provides standard command-line help and version reporting:
+Disk View provides command-line help, version reporting and explicit release updates:
 
 ```bash
 disk-view --help
 disk-view --version
+disk-view --check-update
+disk-view --update
 ```
+
+`--check-update` compares the installed version with the latest stable GitHub release. `--update` downloads the matching wheel and `SHA256SUMS` release asset, verifies the wheel checksum, then invokes pip through the same Python interpreter that runs Disk View. It does not use `sudo`, change environments, or update automatically. If the environment is externally managed or does not permit package installation, use that environment's package manager (for example, `pipx upgrade` for a pipx-managed installation) instead. Release checks require an internet connection and a published stable GitHub release.
 
 You can also launch it as a Python module with `python -m disk_view`. After installation, the section 1 manual page is available as `man disk-view` where the installer places packaged manual pages. See the [command-line reference](docs/CLI.md) for invocation details and the manual-page installation note.
