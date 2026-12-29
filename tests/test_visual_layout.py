@@ -3,6 +3,7 @@ import unittest
 
 from rich.console import Console
 from textual.widgets import Tree
+from textual.containers import VerticalScroll
 
 from disk_view import disk_tui
 from disk_view.models import StorageNode
@@ -52,12 +53,50 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             visual_screen = app.screen
             self.assertEqual(len(visual_screen.query("#visual")), 1)
+            self.assertIsInstance(visual_screen.query_one("#visual-scroll"), VerticalScroll)
             self.assertEqual(len(visual_screen.query("#topology")), 0)
             self.assertEqual(app._visual_node_ids, ["part:8:1"])
             await pilot.press("escape")
             await pilot.pause()
             self.assertEqual(len(app.screen.query("#topology")), 1)
             self.assertEqual(len(app.screen.query("#visual")), 0)
+
+
+    async def test_visualisation_scrolls_through_multiple_disks(self):
+        nodes = {}
+        roots = []
+        for index in range(8):
+            disk_id = f"disk:8:{index * 16}"
+            part_id = f"part:8:{index * 16 + 1}"
+            disk = StorageNode(
+                id=disk_id, name=f"sd{chr(97 + index)}", path=f"/dev/sd{chr(97 + index)}",
+                node_type="disk", size=2_000_000, model=f"Fixture SSD {index}",
+                transport="sata", children=[part_id],
+            )
+            part = StorageNode(
+                id=part_id, name=f"sd{chr(97 + index)}1", path=f"/dev/sd{chr(97 + index)}1",
+                node_type="part", size=2_000_000, parent_id=disk_id,
+                filesystem_type="ext4", filesystem_size=1_000_000,
+                filesystem_used=650_000, filesystem_available=350_000,
+                filesystem_use_percent=65.0, mount_points=[f"/mnt/disk{index}"],
+            )
+            nodes[disk_id] = disk
+            nodes[part_id] = part
+            roots.append(disk_id)
+        self.manager._storage_nodes = nodes
+        self.manager._roots = roots
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test(size=(100, 24)) as pilot:
+            await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            scroll = app.screen.query_one("#visual-scroll", VerticalScroll)
+            self.assertGreater(scroll.max_scroll_y, 0)
+            initial_scroll = scroll.scroll_y
+            await pilot.press("pagedown")
+            await pilot.pause()
+            self.assertGreater(scroll.scroll_y, initial_scroll)
+            self.assertIn("part:8:113", app._visual_node_ids)
 
     async def test_visualisation_filter_state_does_not_mutate_topology_filter(self):
         app = disk_tui.DiskTuiApp()
@@ -212,6 +251,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(str(toolbar.styles.layout).strip("<>"), "horizontal")
             self.assertEqual(len(app.screen.query("#topology")), 0)
             self.assertEqual(len(app.screen.query("#visual")), 1)
+            self.assertIsInstance(app.screen.query_one("#visual-scroll"), VerticalScroll)
 
     async def test_topology_screen_resizes_without_visualisation_pane(self):
         app = disk_tui.DiskTuiApp()
