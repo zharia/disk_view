@@ -1,4 +1,4 @@
-.TH DISK-VIEW 1 "26 December 2026" "disk_view 0.3.0" "User Commands"
+.TH DISK-VIEW 1 "29 December 2026" "disk_view 0.3.0" "User Commands"
 .SH NAME
 disk-view \- interactive Linux storage topology and filesystem explorer
 .SH SYNOPSIS
@@ -13,22 +13,29 @@ opens a keyboard-driven terminal interface for inspecting Linux block devices,
 partitions, filesystems, mount points and filesystem usage. It presents storage
 topology and filesystem information gathered from host utilities.
 .PP
-Update checks require an internet connection and a published GitHub release. The updater installs into the Python environment running Disk View; externally managed environments may require their package manager instead.\n.PP\nThe application is read-only during inventory and inspection. Mounting,
+Update checks require an internet connection and a published GitHub release.
+The updater installs into the Python environment running Disk View; externally
+managed environments may require their package manager instead.
+.PP
+The application is read-only during inventory and inspection. Mounting,
 unmounting and removable-device power-off are explicit state-changing
 operations, require confirmation, and may require host authorisation.
 .SH OPTIONS
 .TP
-.BR -h ", " --help
+.BR -h , --help
 Display command-line usage and exit.
 .TP
-.BR -V ", " --version
+.BR -V , --version
 Display the installed version and exit.
 .TP
 .B --check-update
-Check GitHub for the latest published stable release and report whether a newer version is available. Do not install anything.
+Check GitHub for the latest published stable release and report whether a newer
+version is available. Do not install anything.
 .TP
 .B --update
-Download the latest published stable release wheel, verify it against the release SHA-256 checksum manifest, and install it using pip in the current Python environment. This option does not use sudo or change environments.
+Download the latest published stable release wheel, verify it against the
+release SHA-256 checksum manifest, and install it using pip in the current
+Python environment. This option does not use sudo or change environments.
 .SH INTERACTIVE KEYS
 .TP
 .B j
@@ -81,6 +88,12 @@ Show recent kernel warnings and errors.
 .TP
 .B e
 Request guarded power-off of a removable or USB disk.
+.TP
+.B v
+Open the dedicated disk visualisation screen.
+.TP
+.B Esc
+Return from the visualisation screen to the topology explorer.
 .TP
 .B q
 Quit the application.
