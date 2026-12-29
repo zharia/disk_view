@@ -40,8 +40,12 @@ class DiskVisualisationScreen(Screen):
         ("escape", "app.pop_screen", "Back to topology"),
         ("q", "app.pop_screen", "Back to topology"),
         Binding("r", "refresh_inventory", "Refresh inventory", priority=True),
-        ("j", "ignore_visual_shortcut", ""),
-        ("k", "ignore_visual_shortcut", ""),
+        ("j", "scroll_visual_down", "Scroll down"),
+        ("k", "scroll_visual_up", "Scroll up"),
+        ("pagedown", "scroll_visual_page_down", "Page down"),
+        ("pageup", "scroll_visual_page_up", "Page up"),
+        ("home", "scroll_visual_home", "Top"),
+        ("end", "scroll_visual_end", "Bottom"),
         ("h", "ignore_visual_shortcut", ""),
         ("l", "ignore_visual_shortcut", ""),
         ("left", "ignore_visual_shortcut", ""),
@@ -104,6 +108,32 @@ class DiskVisualisationScreen(Screen):
             toolbar.styles.height = 3
             search.styles.width = "1fr"
             sort.styles.width = 32
+
+    def _visual_scroll(self):
+        return self.query_one("#visual-scroll", VerticalScroll)
+
+    def action_scroll_visual_down(self) -> None:
+        scroll = self._visual_scroll()
+        scroll.scroll_y = min(scroll.max_scroll_y, scroll.scroll_y + 1)
+
+    def action_scroll_visual_up(self) -> None:
+        scroll = self._visual_scroll()
+        scroll.scroll_y = max(0, scroll.scroll_y - 1)
+
+    def action_scroll_visual_page_down(self) -> None:
+        scroll = self._visual_scroll()
+        scroll.scroll_y = min(scroll.max_scroll_y, scroll.scroll_y + max(1, scroll.size.height - 2))
+
+    def action_scroll_visual_page_up(self) -> None:
+        scroll = self._visual_scroll()
+        scroll.scroll_y = max(0, scroll.scroll_y - max(1, scroll.size.height - 2))
+
+    def action_scroll_visual_home(self) -> None:
+        self._visual_scroll().scroll_y = 0
+
+    def action_scroll_visual_end(self) -> None:
+        scroll = self._visual_scroll()
+        scroll.scroll_y = scroll.max_scroll_y
 
     def action_ignore_visual_shortcut(self) -> None:
         """Keep topology and operation shortcuts scoped to the topology screen."""
