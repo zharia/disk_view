@@ -5,7 +5,7 @@ refreshes run in worker threads so they do not block navigation.
 """
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Footer, Header, Input, Select, Static, Tree
 from textual.screen import Screen
 from rich.text import Text
@@ -77,7 +77,8 @@ class DiskVisualisationScreen(Screen):
                  ("Health (attention first)", "health")],
                 value=self.sort_mode, allow_blank=False, id="visual-sort",
             )
-        yield Static("", id="visual")
+        with VerticalScroll(id="visual-scroll"):
+            yield Static("", id="visual")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -1089,7 +1090,6 @@ class DiskTuiApp(App):
             return
         self._refresh_in_flight = True
         selected = self.selected_node_id
-        self.notify("Refreshing storage inventory…")
         if self.screen is self._topology_screen:
             self.screen.query_one("#overview", Static).update("REFRESHING STORAGE INVENTORY…")
         def work():
@@ -1116,7 +1116,6 @@ class DiskTuiApp(App):
             self.screen.refresh_visualisation()
         elif self.screen is self._topology_screen:
             self._rebuild_topology(selected_id)
-        self.notify("Storage inventory refreshed.")
 
     def action_usage_analysis(self):
         """Open a read-only usage scan rooted at a selected mounted filesystem."""
