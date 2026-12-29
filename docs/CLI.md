@@ -32,9 +32,15 @@ The two update options are mutually exclusive. Neither is automatic.
 
 The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application.
 
-The repository's release workflow builds a versioned wheel and source distribution, generates the checksum manifest, and publishes those assets as a GitHub Release. Publish a stable `vMAJOR.MINOR.PATCH` tag, or run **Actions → Publish Release** and provide the version without the `v` prefix. The workflow runs the full regression suite and static checks before publishing; it refuses an already-existing tag.
+## Publishing a release
 
-### Environment limitations
+The repository's **Publish Release** workflow runs the release-gating tests, builds a wheel and source distribution, generates `SHA256SUMS`, and publishes those assets as a GitHub Release.
+
+For the first release or a later manually selected version, run **Actions → Publish Release → Run workflow** and provide a stable `MAJOR.MINOR.PATCH` version without the `v` prefix. The workflow validates the version, commits the matching `pyproject.toml` version change to `master` when needed, and creates the release tag against that updated source. This keeps the tagged source distribution and the wheel metadata on the same version. It refuses an existing release tag.
+
+For a release prepared manually, update and commit `pyproject.toml` first, then push a matching `vMAJOR.MINOR.PATCH` tag. A pushed tag whose version differs from `pyproject.toml` is rejected before publication.
+
+## Environment limitations
 
 The updater installs into the Python environment represented by `sys.executable`. This is appropriate for a writable virtual environment and for the environment created by pipx. System-managed Python installations may reject direct pip writes under PEP 668; in that case use the environment manager, such as `pipx upgrade`, rather than running Disk View with elevated privileges.
 
