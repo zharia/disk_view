@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Dedicated visualisation screen, low-overhead filesystem telemetry and live block I/O display implemented; CI verification pending
+**Status:** Dedicated visualisation screen, low-overhead filesystem telemetry and live block I/O display implemented; automated CI passed. Live-host validation and screenshot refresh remain outstanding
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
@@ -45,7 +45,7 @@ The previous correction incorrectly placed the visualisation beside the topology
 - [x] Synchronise selected topology node with the visual representation and details.
 - [x] Add regression tests for screen separation, return navigation, free-space graph output, independent visualisation filtering, j / k / h / l / Enter / Space / p semantics, responsive layouts, contradictory capacity data, and whole-device filesystems.
 - [x] Implement responsive sizing independently for the topology and visualisation screens.
-- [x] Run the full test suite, Ruff checks and packaging/CI matrix — [CI run 51941186999](https://github.com/zharia/disk_view/actions/runs/51941186999) passed all 113 tests on Python 3.10–3.13, plus Ruff, compilation, wheel/sdist builds and installed-wheel import smoke tests.
+- [x] Run the full test suite, Ruff checks and packaging/CI matrix — the original INC-006 baseline [CI run 51941186999](https://github.com/zharia/disk_view/actions/runs/51941186999) passed all 113 tests on Python 3.10–3.13. Subsequent updater and release-workflow changes also passed the full four-version matrix; latest verified run: [CI run 52593285925](https://github.com/zharia/disk_view/actions/runs/52593285925), including compilation, Ruff, wheel/sdist builds and smoke tests, and regression tests.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
 
@@ -72,4 +72,4 @@ The previous correction incorrectly placed the visualisation beside the topology
 
 ## Completion gate
 
-INC-006 is complete only when the corrected UI regression tests and full CI matrix pass, live terminal layouts have been reviewed, and the README screenshot represents the dedicated visualisation screen.
+INC-006 remains open until the corrected UI has been reviewed against a live Linux inventory at narrow, medium and wide terminal sizes, live filesystem/I/O/health polling has been observed on a host with suitable activity and hardware, and the README screenshot has been recaptured from the corrected dedicated visualisation screen. Automated regression and CI gates have passed; they do not substitute for these host-level acceptance checks.
