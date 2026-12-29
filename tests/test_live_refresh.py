@@ -64,6 +64,7 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause(0.2)
                 self.assertGreaterEqual(refresh.call_count, 1)
                 self.assertIsNotNone(app._last_refresh_at)
+                self.assertFalse(any("refreshed" in str(message).lower() for message in app._notifications))
                 status = app.screen.query_one("#visual-status", Static)
                 self.assertIn("LIVE", str(status.render()))
 
