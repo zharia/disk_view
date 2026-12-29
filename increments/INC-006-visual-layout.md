@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Dedicated visualisation screen, low-overhead filesystem telemetry and live block I/O display implemented; automated CI passed. Live-host validation and screenshot refresh remain outstanding
+**Status:** Dedicated visualisation screen, independently scrollable disk list, quiet background inventory polling, low-overhead filesystem telemetry and live block I/O display implemented; automated CI verification pending. Live-host validation and screenshot refresh remain outstanding
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
@@ -45,6 +45,8 @@ The previous correction incorrectly placed the visualisation beside the topology
 - [x] Synchronise selected topology node with the visual representation and details.
 - [x] Add regression tests for screen separation, return navigation, free-space graph output, independent visualisation filtering, j / k / h / l / Enter / Space / p semantics, responsive layouts, contradictory capacity data, and whole-device filesystems.
 - [x] Implement responsive sizing independently for the topology and visualisation screens.
+- [x] Put the full disk-panel list inside its own vertically scrollable viewport; keep the heading, legend, status and filter/sort controls fixed above it.
+- [x] Suppress success notifications for routine and manually requested inventory refreshes; preserve failure notifications and stale-state reporting.
 - [x] Run the full test suite, Ruff checks and packaging/CI matrix — the original INC-006 baseline [CI run 51941186999](https://github.com/zharia/disk_view/actions/runs/51941186999) passed all 113 tests on Python 3.10–3.13. Subsequent updater and release-workflow changes also passed the full four-version matrix; latest verified run: [CI run 52593285925](https://github.com/zharia/disk_view/actions/runs/52593285925), including compilation, Ruff, wheel/sdist builds and smoke tests, and regression tests.
 - [ ] Verify the actual rendering against a live Linux inventory at narrow, medium and wide terminal sizes.
 - [ ] Replace or recapture the README screenshot from the corrected interface.
