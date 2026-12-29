@@ -51,7 +51,7 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_visual_screen_r_triggers_real_shared_inventory_refresh(self):
         app = disk_tui.DiskTuiApp()
-        with patch.object(self.manager, "refresh", return_value=True) as refresh:
+        with patch.object(self.manager, "refresh", return_value=True) as refresh, patch.object(app, "notify") as notify:
             async with app.run_test() as pilot:
                 await pilot.pause()
                 await pilot.press("v")
@@ -64,7 +64,7 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause(0.2)
                 self.assertGreaterEqual(refresh.call_count, 1)
                 self.assertIsNotNone(app._last_refresh_at)
-                self.assertFalse(any("refreshed" in str(message).lower() for message in app._notifications))
+                notify.assert_not_called()
                 status = app.screen.query_one("#visual-status", Static)
                 self.assertIn("LIVE", str(status.render()))
 
