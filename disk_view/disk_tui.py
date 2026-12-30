@@ -18,7 +18,7 @@ from datetime import datetime
 
 from .disk_utils import DeviceManager
 from .usage_tui import UsageScreen
-from .operation_screens import ConfirmOperationScreen, DiagnosticsScreen
+from .operation_screens import (\n    CommandPaletteScreen, ConfirmOperationScreen, DiagnosticsScreen, HelpScreen,\n)
 from .operations import collect_kernel_diagnostics, open_mount_point
 
 # One inventory snapshot is shared by the app and its worker callbacks.
@@ -267,7 +267,7 @@ class DiskTuiApp(App):
         Binding("r", "refresh", "Refresh", priority=True),
         ("p", "toggle_expand_all", "Expand/collapse all"),
         ("i", "focus_details", "Details"),
-        ("q", "quit", "Quit"),
+        ("q", "quit", "Quit"),\n        Binding("ctrl+p", "command_palette", "Command palette", priority=True),\n        Binding("question_mark", "show_help", "Help"),
     ]
 
     def __init__(self):
@@ -423,7 +423,7 @@ class DiskTuiApp(App):
         self._build_relationships()
         nodes = self._node_tree
         tree.clear()
-        tree.root.label = Text(f"Storage topology · {len(nodes)} nodes")
+        match_count = len(visible)\n        tree.root.label = Text(\n            f"Storage topology · {len(nodes)} nodes · {match_count} matching"\n            if query else f"Storage topology · {len(nodes)} nodes"\n        )
         tree.root.expand()
         if not nodes:
             tree.root.add_leaf("No block devices detected", data=None)
@@ -807,6 +807,33 @@ class DiskTuiApp(App):
             tree.root.expand_all()
         else:
             tree.root.collapse_all()
+
+    def action_command_palette(self):
+        """Open a searchable list of existing application commands."""
+        commands = [
+            ("Refresh inventory", "refresh", "r"),
+            ("Search inventory", "focus_search", "/"),
+            ("Change sort order", "focus_sort", "s"),
+            ("Show selected details", "focus_details", "i"),
+            ("Disk visualisation", "show_visualisation", "v"),
+            ("Filesystem usage analysis", "usage_analysis", "u"),
+            ("Device health", "check_health", "H"),
+            ("Copy device identifiers", "copy_identifier", "c"),
+            ("Open mount point", "open_mount_point", "o"),
+            ("Kernel diagnostics", "show_diagnostics", "d"),
+            ("Mount filesystem (guarded)", "mount_partition", "m"),
+            ("Unmount filesystem (guarded)", "umount_partition", "M"),
+            ("Safe eject (guarded)", "eject_device", "e"),
+            ("Keyboard help", "show_help", "?"),
+        ]
+        self.push_screen(CommandPaletteScreen(commands), self._run_palette_command)
+
+    def _run_palette_command(self, action):
+        if action:
+            getattr(self, f"action_{action}")()
+
+    def action_show_help(self):
+        self.push_screen(HelpScreen())
 
     def action_show_visualisation(self):
         """Open the disk visualisation as a separate screen."""
