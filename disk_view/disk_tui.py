@@ -551,7 +551,10 @@ class DiskTuiApp(App):
                         reserved_units = graph_width - used_units - free_units
                         free_percent = available / total * 100
                         detail.append("  USED      ", style="bold")
-                        used_glyph = "#" if terminal_uses_ascii() else "█"\n                        free_glyph = "+" if terminal_uses_ascii() else "█"\n                        reserved_glyph = "." if terminal_uses_ascii() else "░"\n                        detail.append(used_glyph * used_units, style="bright_blue")
+                        used_glyph = "#" if terminal_uses_ascii() else "█"
+                        free_glyph = "+" if terminal_uses_ascii() else "█"
+                        reserved_glyph = "." if terminal_uses_ascii() else "░"
+                        detail.append(used_glyph * used_units, style="bright_blue")
                         detail.append(f"  {percent:.1f}%  {format_bytes(used)}", style="bold")
                         detail.append("\n")
                         detail.append("  FREE      ", style="bold")
@@ -1097,7 +1100,8 @@ class DiskTuiApp(App):
 
     def _io_sparkline(self, identity, direction=0):
         """Render a compact 5-minute read or write trace in 30 ten-second buckets."""
-        samples = self._io_history.get(identity, [])[-300:]\n        samples = [None] * (300 - len(samples)) + samples
+        samples = self._io_history.get(identity, [])[-300:]
+        samples = [None] * (300 - len(samples)) + samples
         levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
         bucket_values = []
         for start in range(0, 300, 10):
