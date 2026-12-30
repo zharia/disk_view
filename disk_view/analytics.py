@@ -158,6 +158,7 @@ class AnalyticsEngine:
                            if latest.timestamp - p.timestamp <= window_seconds]
         result = {
             "status": "ready" if len(history) >= 2 else "warming",
+            "write_activity_change": None,
             "sample_count": len(history),
             "window_sample_count": max(len(io_points), len(capacity_points)),
             "window_seconds": window_seconds,
@@ -175,6 +176,25 @@ class AnalyticsEngine:
             "time_to_full_seconds": None,
             "forecast_quality": "insufficient",
         }
+        write_values = [(point.timestamp, point.write_bytes) for point in io_points
+                        if point.write_bytes is not None]
+        write_interval_rates = []
+        for (first_time, first_value), (last_time, last_value) in zip(
+            write_values, write_values[1:]
+        ):
+            elapsed = last_time - first_time
+            if elapsed > 0 and last_value >= first_value:
+                write_interval_rates.append((last_value - first_value) / elapsed)
+        if len(write_interval_rates) >= 8:
+            baseline = median(write_interval_rates[:-3])
+            recent = median(write_interval_rates[-3:])
+            if baseline < 1024 and recent >= 65_536:
+                result["write_activity_change"] = "write burst"
+            elif baseline >= 1024 and recent >= baseline * 3:
+                result["write_activity_change"] = "sustained increase"
+            elif baseline >= 1024 and recent <= baseline / 3:
+                result["write_activity_change"] = "sustained decrease"
+
         read_rate = result["read_bytes_per_second"]
         write_rate = result["write_bytes_per_second"]
         if read_rate is not None and write_rate is not None:
