@@ -1,6 +1,6 @@
 """Regression coverage for the restored, additive visual disk overview."""
 import unittest
-from pathlib import Path
+from pathlib import Path\nfrom unittest.mock import patch
 
 from rich.console import Console
 from textual.widgets import Tree
@@ -78,6 +78,43 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.press("enter")
             await pilot.pause()
             self.assertEqual(app.screen.__class__.__name__, "DiskVisualisationScreen")
+
+    async def test_palette_hides_commands_unavailable_for_selected_object(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app.selected_node_id = "part:8:1"
+            app.action_command_palette()
+            await pilot.pause()
+            actions = {item[1] for item in app.screen.commands}
+            self.assertIn("usage_analysis", actions)
+            self.assertIn("open_mount_point", actions)
+            self.assertNotIn("check_health", actions)
+            self.assertNotIn("eject_device", actions)
+            self.assertNotIn("mount_partition", actions)
+            self.assertIn("umount_partition", actions)
+
+    async def test_ascii_capacity_graph_uses_only_ascii_segments_and_borders(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            with patch.object(disk_tui, "terminal_uses_ascii", return_value=True):
+                console = Console(width=120, record=True)
+                console.print(app._render_visual_overview())
+                rendered = console.export_text()
+            self.assertIn("##################", rendered)
+            self.assertIn("++++++++++", rendered)
+            self.assertNotIn("█", rendered)
+            self.assertNotIn("░", rendered)
+
+    async def test_topology_remains_composed_at_small_terminal_height(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test(size=(55, 15)) as pilot:
+            await pilot.pause()
+            self.assertEqual(str(app.query_one("#toolbar").styles.layout).strip("<>"), "vertical")
+            self.assertEqual(str(app.query_one("#workspace").styles.layout).strip("<>"), "vertical")
+            self.assertIsNotNone(app.query_one("#topology", Tree))
+            self.assertIsNotNone(app.query_one("#details"))
 
     async def test_help_screen_is_keyboard_accessible_and_describes_guarded_operations(self):
         app = disk_tui.DiskTuiApp()
