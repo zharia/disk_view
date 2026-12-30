@@ -303,7 +303,7 @@ class DeviceManager:
             node = StorageNode(
                 id=identity, name=name, path=path, kernel_name=kname,
                 node_type=str(raw.get("type") or "unknown").lower(),
-                size=self._optional_int(raw.get("size")) or 0,
+                size=self._optional_int(raw.get("size")),
                 parent_name=parent_name_value,
                 model=str(raw.get("model") or ""),
                 vendor=str(raw.get("vendor") or ""),
@@ -336,6 +336,8 @@ class DeviceManager:
                 for field in ("mount_points", "children"):
                     setattr(existing, field, list(dict.fromkeys(
                         getattr(existing, field) + getattr(node, field))))
+                if existing.size is None and node.size is not None:
+                    existing.size = node.size
                 node = existing
             if parent_name_value:
                 nested_parent.setdefault(identity, parent_name_value)
