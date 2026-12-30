@@ -1485,7 +1485,11 @@ class DiskTuiApp(App):
         if analytics_due:
             for node_id, node in nodes_by_id.items():
                 values = metrics.get(node_id)
-                sample_capacity = capacity_due and bool(node.mount_points)
+                sample_capacity = (
+                    capacity_due and bool(node.mount_points)
+                    and node.filesystem_size is not None and node.filesystem_size > 0
+                    and node.filesystem_used is not None
+                )
                 self._analytics.record(
                     self._analytics_identity(node), sampled_at,
                     read_bytes=values[0] if values is not None else None,
