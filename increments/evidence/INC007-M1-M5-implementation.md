@@ -159,3 +159,10 @@ This is an implementation-side adversarial review, not an independent second-par
 - Added a rendered-details regression for an unfamiliar filesystem type, multiple mount targets, multiple backing devices, holder relationships, and separate block/filesystem capacities.
 - The storage inventory suite already exercises NVMe, USB, mapper, LVM, RAID, nested partitions, shared filesystem UUIDs, multiple mount instances, unknown node types and incomplete sysfs relationships. The new UI test proves those relationship fields remain visible in the details presentation.
 - Full real-inventory visual acceptance of deep layer trees and multiple mounts remains open.
+
+
+## Secondary-screen keyboard follow-up
+
+- The disk visualisation `/` and `s` shortcuts now focus its filter and sort controls, matching the in-app help.
+- The directory-usage screen regression now verifies that the tree receives focus after scanning, remains scrollable at narrow width, and supports keyboard directory expansion.
+- Added a visualisation shortcut-focus regression. The remaining focus review is limited to diagnostics, all dialog paths and the full terminal-size/focus matrix.
