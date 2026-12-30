@@ -1151,7 +1151,7 @@ class DiskTuiApp(App):
         """Render a compact 5-minute read or write trace in 30 ten-second buckets."""
         samples = self._io_history.get(identity, [])[-300:]
         samples = [None] * (300 - len(samples)) + samples
-        levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
+        ascii_mode = terminal_uses_ascii()\n        levels = ".:-=+*#" if ascii_mode else "▁▂▃▄▅▆▇█"\n        gap_glyph = "." if ascii_mode else "·"
         bucket_values = []
         for start in range(0, 300, 10):
             bucket = samples[start:start + 10]
@@ -1167,7 +1167,7 @@ class DiskTuiApp(App):
         if peak <= 0:
             return "idle"
         return "".join(
-            levels[min(7, int(value / peak * 7))] if value is not None else "·"
+            levels[min(7, int(value / peak * 7))] if value is not None else gap_glyph
             for value in bucket_values
         )
 
