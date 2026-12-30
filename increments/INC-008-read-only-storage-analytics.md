@@ -443,7 +443,7 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 | 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative tests authored; CI pending |
 | 3.3 — Trend quality primitives | Data-quality gating and a sustained write-intensity classifier implemented; it is descriptive only and never changes sampling or triggers actions | Synthetic baseline/burst tests authored; CI pending |
 | 4.1 — Analytics view and navigation | Dedicated screen, `a` shortcut and command palette entry implemented | Textual navigation test authored; CI pending |
-| 4.2 — Graphs, summaries and explanation | Capacity trace follows 5m/15m/1h selection; separate read/write traces show the last 5m; labelled summaries and uncertainty text implemented | Series-window and screen-selection tests authored; CI pending |
+| 4.2 — Graphs, summaries and explanation | Capacity and read/write throughput traces follow the 5m/15m/1h selection; labelled summaries and uncertainty text implemented | Series-window and screen-selection tests authored; CI pending |
 | 4.3 — Performance, observer effect and live host | Single sampler path and bounded buffers implemented; no persistent analytics store | Resource profiling and genuine live-host acceptance outstanding |
 
 ### CI and acceptance evidence
