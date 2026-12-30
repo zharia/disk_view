@@ -27,8 +27,9 @@ The two update options are mutually exclusive. Neither is automatic.
 2. Locate the wheel whose filename matches the release version and the `SHA256SUMS` manifest.
 3. Download both assets over HTTPS from GitHub.
 4. Verify the wheel against its SHA-256 entry. A missing checksum or mismatch aborts installation.
-5. Invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
-6. Remove the temporary wheel after pip exits.
+5. Write the verified bytes to a temporary directory using the wheel's exact published filename (pip validates the wheel filename, not merely its `.whl` suffix).
+6. Invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
+7. Remove the temporary directory and wheel after pip exits.
 
 The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application.
 
