@@ -1,7 +1,7 @@
 # INC-007 implementation evidence — M1 through M5 progress
 
-**Implementation source verified:** `119d2c44d14b3bc8a34d2cf6a2c3b13648a03f0a`  
-**Latest programme documentation before this packet update:** `b162a16bb5100094fdaf4abdc41a2328a54d1a2d`  
+**Implementation source verified:** `685b2a47fe9c348793835ebce5905240b7c1c890`  
+**Latest programme documentation before this packet update:** `955e0c099100d12527d9358dd8009b76bd07c099`  
 **Programme:** INC-007, Terminal-native Product Polish  
 **Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
 
@@ -50,11 +50,11 @@
 | `INC007-M3-S3.1-AC01–AC04` | `_io_sparkline` and I/O sampling; distinct 5-minute read/write traces | `test_read_and_write_traces_are_separate_five_minute_windows`; ASCII-gap and existing reset/missing-counter tests | Implemented and CI verified |
 | `INC007-M3-S3.2-AC01–AC04` | `_refresh_status_text`, source-specific timestamps, stale snapshot handling and `compare_health_statuses` | `test_refresh_failure_marks_snapshot_stale_without_discarding_data`; health-transition regression | Partial; complete source/error taxonomy and live hardware/tool acceptance open |
 | `INC007-M3-S3.3-AC01–AC03` | `inventory_snapshot`, `compare_inventory_snapshots`, material capacity threshold and health transitions | `test_material_inventory_changes_are_classified_without_poll_noise`; health-transition test | Implemented and CI verified; long-session notification behaviour open |
-| `INC007-M4-S4.1-AC01–AC04` | App/screen bindings, help, stable previous-selection navigation and Cancel-first confirmations | Focus-order, previous-selection, help, and `test_confirmation_defaults_to_cancel_for_keyboard_safety` | Partial; complete cross-screen/modal focus and collision matrix open |
+| `INC007-M4-S4.1-AC01–AC04` | App/screen bindings, help, stable previous-selection navigation and Cancel-first confirmations | Topology/visualisation/usage focus, previous-selection, help, and `test_confirmation_defaults_to_cancel_for_keyboard_safety` | Partial; complete cross-screen/modal focus and collision matrix open |
 | `INC007-M4-S4.2-AC01–AC05` | `CommandPaletteScreen`, `action_command_palette`, contextual command availability and existing-handler dispatch | Palette filter/dispatch, cancellation, context-availability and guarded-operation tests | Implemented and CI verified; constrained-width/live focus acceptance open |
 | `INC007-M4-S4.3-AC01–AC04` | Actual search-match count, stable-ID previous-selection stack, independent visualisation state | Search/no-match recovery, previous-selection and 410-node two-second rebuild tests | Partial; full large-inventory navigation/search/sort budget and long-session acceptance open |
 | `INC007-M4-S4.4-AC01–AC03` | `HelpScreen`, README, CLI reference and manual page | Help accuracy, palette and Cancel-first documentation regressions | Partial; troubleshooting and first-use discovery review open |
-| `INC007-M5-S5.1-AC01–AC04` | Topology/visualisation resize handlers; usage-screen layout styles | Narrow/small-height topology, visualisation resize and narrow/wide usage-scroll tests | Partial; full dialog/secondary-screen minimum-size matrix open |
+| `INC007-M5-S5.1-AC01–AC04` | Topology/visualisation resize handlers; usage-screen layout styles | Narrow/small-height topology, visualisation filter/sort focus and resize, and narrow/wide usage focus/scroll tests | Partial; full dialog/secondary-screen minimum-size matrix open |
 | `INC007-M5-S5.2-AC01–AC03` | `terminal_uses_ascii`, ASCII graph/trace gaps and Rich panel borders; explicit text labels | ASCII detection, graph and trace fallback tests | Partial; monochrome, light-theme and genuine SSH/emulator acceptance open |
 | `INC007-M5-S5.3-AC01–AC04` | 410-node topology rebuild/search budget; existing worker/cancellation/shutdown controls | Two-second large-inventory regression plus existing refresh, cancellation and worker tests | Partial; flicker, repeated screen switching, long-session profiling and host measurements open |
 | `INC007-M5-S5.4-AC01–AC03` | No-match recovery, stale snapshot retention, usage scan failure/cancellation and bounded error presentation | No-match recovery; permission-denied, disappearing-entry, symlink-race, cancellation, entry-limit and refresh-failure tests | Partial; timeout and complete device-disappearance UI matrix open |
@@ -65,8 +65,8 @@
 - Exact implementation commits are on `master`; no branch or pull request was created.
 - The CI workflow includes Python 3.10, 3.11, 3.12 and 3.13, compile, Ruff, distribution build, wheel smoke test, install/upgrade/removal checks, pipx smoke test, dependency audit and regression tests.
 - Earlier intermediate CI runs failed. Their logs identified syntax errors and Ruff findings introduced during implementation; those defects were corrected in subsequent commits. Those failed runs are retained as evidence and are not represented as passes.
-- CI run [#615](https://github.com/zharia/disk_view/actions/runs/52711799835) passed against implementation/test commit `119d2c44d14b3bc8a34d2cf6a2c3b13648a03f0a`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 170 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
-- Earlier [#604](https://github.com/zharia/disk_view/actions/runs/52710825833) passed the preceding 169-test code revision; [#610](https://github.com/zharia/disk_view/actions/runs/52711420068) passed the adversarial-review evidence revision.
+- CI run [#633](https://github.com/zharia/disk_view/actions/runs/52712863375) passed against implementation/test commit `685b2a47fe9c348793835ebce5905240b7c1c890`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 171 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
+- Earlier [#615](https://github.com/zharia/disk_view/actions/runs/52711799835) passed the preceding 170-test implementation; [#604](https://github.com/zharia/disk_view/actions/runs/52710825833) passed the preceding 169-test revision.
 - Local test execution is not claimed.
 - No live terminal, distro, SSH, monochrome or hardware acceptance is claimed.
 - No destructive storage operation was performed.
@@ -166,3 +166,8 @@ This is an implementation-side adversarial review, not an independent second-par
 - The disk visualisation `/` and `s` shortcuts now focus its filter and sort controls, matching the in-app help.
 - The directory-usage screen regression now verifies that the tree receives focus after scanning, remains scrollable at narrow width, and supports keyboard directory expansion.
 - Added a visualisation shortcut-focus regression. The remaining focus review is limited to diagnostics, all dialog paths and the full terminal-size/focus matrix.
+
+
+## Final secondary-screen verification
+
+CI #633 confirms the visualisation filter/sort shortcuts, unfocused initial visualisation state, and usage-tree keyboard focus/expansion regressions across all four supported Python versions. The implementation-side adversarial review remains distinct from independent second-party approval.
