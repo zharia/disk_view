@@ -3,7 +3,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, Horizontal, VerticalScroll
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Button, Footer, Header, Static
+from textual.widgets import Button, Footer, Header, Input, Static
 
 
 class ConfirmOperationScreen(ModalScreen[bool]):
@@ -47,4 +47,105 @@ class DiagnosticsScreen(Screen):
         yield Static(self.dialog_title, id="diagnostics-title")
         with VerticalScroll(id="diagnostics-scroll"):
             yield Static(self.content, id="diagnostics-content", markup=False)
+        yield Footer()
+
+
+
+class CommandPaletteScreen(ModalScreen[str | None]):
+    """Searchable keyboard command launcher; returns an existing app action."""
+
+    BINDINGS = [
+        Binding("escape", "cancel", "Close"),
+        Binding("enter", "execute", "Run command"),
+    ]
+
+    def __init__(self, commands):
+        super().__init__()
+        self.commands = list(commands)
+        self.filtered = list(self.commands)
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="command-palette"):
+            yield Static("COMMAND PALETTE  ·  type to filter, Enter to run", id="palette-title")
+            yield Input(placeholder="Search available commands…", id="palette-search")
+            yield Static("", id="palette-results")
+            yield Static("Esc closes · commands reuse the application's existing handlers", id="palette-hint")
+
+    def on_mount(self):
+        self._render_results()
+        self.query_one("#palette-search", Input).focus()
+
+    def on_input_changed(self, event: Input.Changed):
+        if event.input.id != "palette-search":
+            return
+        query = event.value.casefold().strip()
+        self.filtered = [
+            item for item in self.commands
+            if query in item[0].casefold() or query in item[1].casefold()
+        ]
+        self._render_results()
+
+    def _render_results(self):
+        lines = [
+            f"{index + 1:>2}. {label:<24} {shortcut}"
+            for index, (label, action, shortcut) in enumerate(self.filtered)
+        ]
+        if not lines:
+            lines = ["No matching commands."]
+        self.query_one("#palette-results", Static).update("\n".join(lines))
+
+    def action_execute(self):
+        if self.filtered:
+            self.dismiss(self.filtered[0][1])
+        else:
+            self.query_one("#palette-search", Input).focus()
+
+    def action_cancel(self):
+        self.dismiss(None)
+
+
+class HelpScreen(Screen):
+    """Contextual keyboard and safety reference."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Back"),
+        Binding("q", "app.pop_screen", "Back"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static("DISK VIEW  ·  KEYBOARD HELP", id="help-heading")
+        with VerticalScroll(id="help-scroll"):
+            yield Static(
+                "NAVIGATION\n"
+                "  j / k          Move through storage topology\n"
+                "  h / Left       Collapse or move to parent\n"
+                "  l / Right      Expand or move to child\n"
+                "  p              Expand / collapse all\n"
+                "  i              Focus selected-object details\n"
+                "\nINSPECTION\n"
+                "  /              Search inventory\n"
+                "  s              Change sort order\n"
+                "  H              Query physical-disk health\n"
+                "  u              Analyse selected mounted filesystem\n"
+                "  v              Open disk capacity visualisation\n"
+                "  c              Copy selected device identifiers\n"
+                "  o              Open selected mount point\n"
+                "  d              Kernel diagnostics\n"
+                "\nREFRESH\n"
+                "  r              Refresh storage inventory\n"
+                "  Background inventory, filesystem, I/O and health polling continue independently.\n"
+                "\nGUARDED OPERATIONS\n"
+                "  m              Mount selected filesystem (confirmation required)\n"
+                "  M              Unmount selected filesystem (confirmation required)\n"
+                "  e              Safely power off eligible removable disk (confirmation required)\n"
+                "\nDISCOVERY\n"
+                "  Ctrl+P         Search the command palette\n"
+                "  ?              Open this help\n"
+                "  q              Quit from the topology screen; return from secondary screens\n"
+                "  Esc            Return from secondary screens or cancel a confirmation\n"
+                "\nUnknown or unavailable telemetry remains unknown. Mount, unmount and power-off "
+                "commands retain their existing confirmation, permission and verification paths.",
+                id="help-content", markup=False,
+            )
         yield Footer()
