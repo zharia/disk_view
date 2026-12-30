@@ -366,7 +366,7 @@ class DiskTuiApp(App):
         node = self._node_tree[identity]
         mode = sort_mode or self.sort_mode
         if mode == "capacity":
-            return (-node.size, node.name.casefold())
+            return (node.size is None, -(node.size or 0), node.name.casefold())
         if mode == "mount":
             return ((min(node.mount_points).casefold() if node.mount_points else "~"),
                     node.name.casefold())
@@ -618,7 +618,7 @@ class DiskTuiApp(App):
         roots = [nodes[key] for key in device_manager.roots if key in nodes]
         mounts = device_manager.mounts
         health = device_manager.health_cache
-        largest = max(roots, key=lambda node: node.size, default=None)
+        largest = max((node for node in roots if node.size is not None), key=lambda node: node.size, default=None)
         largest_label = (
             f"LARGEST ROOT NODE  {largest.name} {format_bytes(largest.size)}"
             if largest else "LARGEST ROOT NODE  Unknown"
