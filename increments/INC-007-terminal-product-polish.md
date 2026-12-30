@@ -356,7 +356,9 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 | M4 — Keyboard interaction | Active | Searchable Ctrl+P palette dispatches through existing handlers; contextual help and exact search-match count implemented. Full focus traversal and large-inventory responsiveness remain open. |
 | M5 — Resilience and finish | Active | ASCII graph/trace and Rich panel-border fallback implemented; directory-usage layout styles added. Full terminal matrix, redraw profiling, degraded-state matrix and live-host acceptance remain open. |
 
-[Cross-milestone implementation evidence](evidence/INC007-M1-M5-implementation.md) records the current source-level changes, regression criteria and remaining acceptance gates.\n\n### Sprint status
+[Cross-milestone implementation evidence](evidence/INC007-M1-M5-implementation.md) records the current source-level changes, regression criteria and remaining acceptance gates.
+
+### Sprint status
 - **1.1 — Interface inventory and design audit:** source audit recorded; responsive fixture matrix and complete focus-order exercise remain outstanding. Partial; not accepted.
 - **1.2 — Shared visual tokens and component consistency:** semantic tokens and regression guard implemented; exact-commit CI and live visual review pending. Partial; not accepted.
 - **1.3 — Layout rhythm and typographic hierarchy:** existing detail grouping audited; full cross-screen long-value and spacing acceptance outstanding.
