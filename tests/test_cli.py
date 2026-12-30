@@ -41,7 +41,9 @@ class CommandLineTests(unittest.TestCase):
         from disk_view import cli
         release = type("Release", (), {"version": "0.4.0", "tag": "v0.4.0"})()
         output = io.StringIO()
-        with patch("disk_view.updater.check_for_update", return_value=(release, True)):
+        with patch("disk_view.cli._version", return_value="0.3.0"), patch(
+            "disk_view.updater.check_for_update", return_value=(release, True)
+        ):
             with contextlib.redirect_stdout(output):
                 self.assertEqual(cli.main(["--check-update"]), 0)
         self.assertIn("0.3.0 -> 0.4.0", output.getvalue())
