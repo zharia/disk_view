@@ -256,6 +256,15 @@ def compare_inventory_snapshots(previous, current):
     }
 
 
+def compare_health_statuses(previous, current):
+    """Return status transitions for devices sampled successfully in this poll."""
+    return [
+        (identity, previous[identity], status)
+        for identity, status in sorted(current.items())
+        if identity in previous and previous[identity] != status
+    ]
+
+
 def calculate_io_rates(previous, current, elapsed):
     """Calculate byte rates; first samples, resets and missing devices stay unknown."""
     if elapsed <= 0:
@@ -1156,24 +1165,37 @@ class DiskTuiApp(App):
         if not identities:
             return
         self._health_poll_in_flight = True
-        def work():
+        previous_statuses = {identity: health.status for identity, health in device_manager.health_cache.items()}\n        def work():
             results = []
             for identity in identities:
                 try:
                     results.append((identity, device_manager.request_health(identity).result(timeout=12), ""))
                 except Exception as error:
                     results.append((identity, None, str(error)))
-            self.call_from_thread(self._complete_health_poll, results)
+            self.call_from_thread(self._complete_health_poll, results, previous_statuses)
         self.run_worker(work, name="device-health-refresh", group="device-health-refresh",
                         exclusive=True, thread=True, exit_on_error=False)
 
-    def _complete_health_poll(self, results):
+    def _complete_health_poll(self, results, previous_statuses=None):
         self._health_poll_in_flight = False
         self._last_health_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
+        current_statuses = {}
         for identity, health, error in results:
-            if error:
+            if health is not None:
+                current_statuses[identity] = health.status
+            elif error:
                 self.notify(f"Health telemetry unavailable for {identity}: {error}",
                             title="Device health", severity="warning")
+        changes = compare_health_statuses(previous_statuses or {}, current_statuses)
+        if changes:
+            summary = "; ".join(
+                f"{identity}: {old} → {new}" for identity, old, new in changes[:4]
+            )
+            if len(changes) > 4:
+                summary += f"; and {len(changes) - 4} more"
+            severity = "warning" if any(new in {"warning", "unknown", "unavailable"}
+                                        for _, _, new in changes) else "information"
+            self.notify(summary, title="Device health changed", severity=severity)
         self._update_overview()
         if isinstance(self.screen, DiskVisualisationScreen):
             self._build_relationships()
