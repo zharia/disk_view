@@ -194,6 +194,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             help_text = str(app.screen.query_one("#help-content").render())
             self.assertIn("GUARDED OPERATIONS", help_text)
             self.assertIn("confirmation required", help_text)
+            self.assertIn("focus Cancel by default", help_text)
             self.assertIn("Ctrl+P", help_text)
             await pilot.press("escape")
             await pilot.pause()
