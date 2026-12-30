@@ -415,6 +415,7 @@ class DiskTuiApp(App):
         self._io_rates = {}
         self._io_history = {}
         self._analytics = AnalyticsEngine(max_samples=900)
+        self._analytics_capacity_sample_at = None
         self._health_poll_in_flight = False
         self._last_health_refresh_at = None
         self._topology_screen = None
@@ -1404,18 +1405,28 @@ class DiskTuiApp(App):
             del history[:-300]
         active = set(counters)
         nodes_by_id = device_manager.storage_nodes
+        capacity_due = (
+            self._analytics_capacity_sample_at is None
+            or sampled_at - self._analytics_capacity_sample_at
+            >= self._filesystem_refresh_interval_seconds
+        )
+        capacity_recorded = False
         for node_id, values in metrics.items():
             node = nodes_by_id.get(node_id)
             if node is None:
                 continue
+            sample_capacity = capacity_due and bool(node.mount_points)
             self._analytics.record(
                 self._analytics_identity(node), sampled_at,
                 read_bytes=values[0], write_bytes=values[1],
                 read_ops=values[2], write_ops=values[3], busy_ms=values[4],
-                fs_total=node.filesystem_size if node.mount_points else None,
-                fs_used=node.filesystem_used if node.mount_points else None,
-                fs_available=node.filesystem_available if node.mount_points else None,
+                fs_total=node.filesystem_size if sample_capacity else None,
+                fs_used=node.filesystem_used if sample_capacity else None,
+                fs_available=node.filesystem_available if sample_capacity else None,
             )
+            capacity_recorded = capacity_recorded or sample_capacity
+        if capacity_recorded:
+            self._analytics_capacity_sample_at = sampled_at
         self._analytics.retain(
             self._analytics_identity(node) for node in nodes_by_id.values()
         )
