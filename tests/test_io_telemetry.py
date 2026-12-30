@@ -38,6 +38,18 @@ class IOTelemetryTests(unittest.TestCase):
         self.assertEqual(set(rates), {"disk"})
         self.assertNotIn("gone", rates)
 
+    def test_ascii_activity_trace_has_no_unicode_gap_glyphs(self):
+        from unittest.mock import patch
+        from disk_view.disk_tui import DiskTuiApp
+
+        app = DiskTuiApp()
+        app._io_history["disk"] = [(10.0, 20.0), None] * 150
+        with patch("disk_view.disk_tui.terminal_uses_ascii", return_value=True):
+            trace = app._io_sparkline("disk", 0)
+        self.assertEqual(len(trace), 30)
+        self.assertNotIn("·", trace)
+        self.assertNotIn("▁", trace)
+
     def test_ascii_terminal_detection_is_explicit_and_portable(self):
         from disk_view.disk_tui import terminal_uses_ascii
 
