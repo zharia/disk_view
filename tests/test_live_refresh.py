@@ -88,6 +88,8 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(app._refresh_interval_seconds, 30.0)
             self.assertEqual(app._filesystem_refresh_interval_seconds, 15.0)
+        self.assertEqual(app._analytics_sample_interval_seconds, 5.0)
+        self.assertEqual(app._io_refresh_interval_seconds, 1.0)
             self.assertEqual(app._io_refresh_interval_seconds, 1.0)
             self.assertIn("filesystem", app._refresh_status_text())
 
