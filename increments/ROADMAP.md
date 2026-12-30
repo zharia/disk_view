@@ -19,6 +19,7 @@ Evolve Disk View from a compact disk-and-partition TUI into a dependable **stora
 | 5 | [INC-005 — Advanced and safe operations](INC-005-advanced-operations.md) | Selected storage operations are available through explicit, guarded workflows. | High-impact actions are gated, accurately reported, and never implied by read-only inspection. |
 | 6 | [INC-006 — Restore the visual disk layout](INC-006-visual-layout.md) | A dedicated disk visualisation screen presents physical disks, partitions, capacity and live activity separately from topology navigation. | Automated regression passes; live-host visual and telemetry acceptance remains required. |
 | 7 | [INC-007 — Terminal-native product polish](INC-007-terminal-product-polish.md) | A cohesive, keyboard-first storage instrument with refined visual language, information architecture, telemetry, command discovery and terminal resilience. | Five milestone gates pass, including genuine live-terminal acceptance and updated release documentation. |
+| 8 | [INC-008 — Read-only storage analytics](INC-008-read-only-storage-analytics.md) | A passive, in-memory analytical layer explains storage deltas, rates, ratios, acceleration and conditional capacity forecasts. | Four milestone gates pass, including mathematical correctness, bounded resource use, no-write/observer-integrity tests and live-host acceptance. |
 
 ## Milestones
 
@@ -43,6 +44,9 @@ INC-006 restores the visual disk layout as a separate full-screen experience wit
 ### M6 — Terminal-native product polish
 INC-007 is **in progress** across all five milestones. Shared semantic styling, grouped storage details, five-minute read/write traces, inventory/health change awareness, contextual command palette/help, stable-identity previous selection, ASCII fallback, and responsive/performance regressions are implemented. Exact-commit CI run [#633](https://github.com/zharia/disk_view/actions/runs/52712863375) passed 171 regression tests on Python 3.10–3.13 plus packaging, installation and dependency-audit gates. The increment still requires remaining focus/terminal matrices, complete degraded-state and performance review, an independent second-party review, and genuine live-host acceptance. Its eighteen sprints and safety gates remain authoritative; no milestone or increment completion is claimed. It contributes to 1.0 workstream W2 and does not authorise new destructive storage capabilities.
 
+### M7 — Read-only storage analytics
+INC-008 is **planned**, not implemented. Its four milestones cover: (1) passive, bounded in-memory sampling with stable identity and counter continuity; (2) deterministic deltas, rates, rolling windows and workload ratios; (3) smoothed derivatives, acceleration, conditional capacity forecasts and explainable anomaly primitives; and (4) a dedicated analytics view, graphs, performance measurement and live-host observer-integrity acceptance. The ten sprints include explicit positive, negative, boundary, regression, mathematical, UI, memory, performance and no-write tests. The increment prohibits persistent telemetry, benchmarks, directory crawling, automatic SMART/NVMe polling and feedback-triggered sampling. See [INC-008](INC-008-read-only-storage-analytics.md) for the complete criteria. No implementation or test completion is claimed.
+
 ## Cross-cutting quality gates
 
 - **Correctness:** displayed values have documented meanings and consistent units.
@@ -59,4 +63,4 @@ The cross-increment hardening pass is complete. CI now passes **100 tests** on P
 
 ## Scope discipline
 
-The original five capability increments have been delivered, with INC-006 and INC-007 tracking the visualisation and product-polish work. The post-delivery hardening audit is closed. The immediate product state is a hardened inspection and controlled-operations baseline. Further capabilities should be separately scoped; filesystem repair, formatting, partitioning, RAID/LVM mutation and encryption changes remain behind an independent safety/design approval gate.
+The original five capability increments have been delivered, with INC-006 and INC-007 tracking the visualisation and product-polish work. The post-delivery hardening audit is closed. INC-008 is a separately scoped, passive analytics increment; it does not authorise persistent telemetry, synthetic I/O, automated device interrogation or new storage-management operations. Filesystem repair, formatting, partitioning, RAID/LVM mutation and encryption changes remain behind an independent safety/design approval gate.
