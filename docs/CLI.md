@@ -28,10 +28,11 @@ The two update options are mutually exclusive. Neither is automatic.
 3. Download both assets over HTTPS from GitHub.
 4. Verify the wheel against its SHA-256 entry. A missing checksum or mismatch aborts installation.
 5. Write the verified bytes to a temporary directory using the wheel's exact published filename (pip validates the wheel filename, not merely its `.whl` suffix).
-6. Invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
-7. Remove the temporary directory and wheel after pip exits.
+6. Refuse the update before downloading the wheel if the running interpreter is an externally managed base Python with an `EXTERNALLY-MANAGED` marker (PEP 668).
+7. Otherwise invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
+8. Remove the temporary directory and wheel after pip exits.
 
-The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application.
+The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application. Virtual environments, including pipx environments, remain eligible for in-environment updates. A PEP 668-managed system interpreter is rejected with instructions to use pipx or the relevant operating-system package manager.
 
 ## Publishing a release
 
@@ -55,11 +56,11 @@ pipx uninstall disk-view
 
 Until a PyPI package is actually published, these commands are illustrative of the intended lifecycle, not a claim that the package is currently available there. The release plan requires a tested pipx installation from the actual published GitHub Release assets before that route is declared supported. A virtual environment remains the source/developer route.
 
-The current 0.4.1 updater invokes pip using the interpreter running Disk View. This is unsuitable for a PEP 668 system interpreter and is not a universal installer-aware updater. The 1.0 programme requires this behaviour to be corrected or the self-update command to be narrowed/removed. Never recommend `--break-system-packages` as a workaround.
+The published 0.4.1 updater invokes pip using the interpreter running Disk View and predates the PEP 668 preflight guard. It cannot update itself when launched from a PEP 668-managed system interpreter; install a supported isolated version with pipx or use the package manager instead. The unreleased development version now rejects this case before attempting installation. Never recommend `--break-system-packages` as a workaround.
 
 ## Environment limitations
 
-The updater installs into the Python environment represented by `sys.executable`. This is appropriate for a writable virtual environment and for the environment created by pipx. System-managed Python installations may reject direct pip writes under PEP 668; in that case use the environment manager, such as `pipx upgrade`, rather than running Disk View with elevated privileges.
+The updater installs into the Python environment represented by `sys.executable`. This is appropriate for a writable virtual environment and for the environment created by pipx. The development version detects the PEP 668 marker in a base interpreter and exits before download or pip execution; use pipx or the operating-system package manager rather than running Disk View with elevated privileges. This guard is not present in the already-published 0.4.1 updater.
 
 An internet connection and at least one published stable GitHub release are required. If no release exists yet, the check/update command reports the GitHub response and leaves the installed application untouched.
 
