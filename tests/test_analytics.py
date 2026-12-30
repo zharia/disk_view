@@ -119,6 +119,15 @@ class AnalyticsEngineTests(unittest.TestCase):
         engine.retain({"two"})
         self.assertEqual(engine.identities(), ("two",))
 
+    def test_analytics_calculation_never_opens_files(self):
+        from unittest.mock import patch
+
+        engine = AnalyticsEngine()
+        with patch("builtins.open", side_effect=AssertionError("unexpected file access")):
+            engine.record("disk", 0, read_bytes=0, write_bytes=0)
+            engine.record("disk", 10, read_bytes=100, write_bytes=200)
+            self.assertEqual(engine.summary("disk", 60)["read_bytes_per_second"], 10)
+
     def test_invalid_window_is_rejected(self):
         engine = AnalyticsEngine()
         for value in (0, -1, math.inf, math.nan):
