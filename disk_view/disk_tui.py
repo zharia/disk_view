@@ -1075,7 +1075,7 @@ class DiskTuiApp(App):
 
     def _io_sparkline(self, identity, direction=0):
         """Render a compact 5-minute read or write trace in 30 ten-second buckets."""
-        samples = self._io_history.get(identity, [])[-300:]
+        samples = self._io_history.get(identity, [])[-300:]\n        samples = [None] * (300 - len(samples)) + samples
         levels = "▁▂▃▄▅▆▇█"
         bucket_values = []
         for start in range(0, 300, 10):
