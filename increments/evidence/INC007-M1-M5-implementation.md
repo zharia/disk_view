@@ -1,7 +1,7 @@
 # INC-007 implementation evidence — M1 through M5 progress
 
-**Implementation source verified:** `baa406c6ee55f293c128dab8e4a828fe799e53d0`  
-**Latest programme documentation before this packet update:** `100b1b4c23bb29337e52a9c563f36eb187fff39a`  
+**Implementation source verified:** `119d2c44d14b3bc8a34d2cf6a2c3b13648a03f0a`  
+**Latest programme documentation before this packet update:** `b162a16bb5100094fdaf4abdc41a2328a54d1a2d`  
 **Programme:** INC-007, Terminal-native Product Polish  
 **Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
 
@@ -65,8 +65,8 @@
 - Exact implementation commits are on `master`; no branch or pull request was created.
 - The CI workflow includes Python 3.10, 3.11, 3.12 and 3.13, compile, Ruff, distribution build, wheel smoke test, install/upgrade/removal checks, pipx smoke test, dependency audit and regression tests.
 - Earlier intermediate CI runs failed. Their logs identified syntax errors and Ruff findings introduced during implementation; those defects were corrected in subsequent commits. Those failed runs are retained as evidence and are not represented as passes.
-- CI run [#604](https://github.com/zharia/disk_view/actions/runs/52710825833) passed against the current implementation commit `baa406c6ee55f293c128dab8e4a828fe799e53d0`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 169 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
-- The earlier [#584](https://github.com/zharia/disk_view/actions/runs/52709931456) and [#586](https://github.com/zharia/disk_view/actions/runs/52709973231) runs also passed their respective implementation and documentation revisions.
+- CI run [#615](https://github.com/zharia/disk_view/actions/runs/52711799835) passed against implementation/test commit `119d2c44d14b3bc8a34d2cf6a2c3b13648a03f0a`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 170 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
+- Earlier [#604](https://github.com/zharia/disk_view/actions/runs/52710825833) passed the preceding 169-test code revision; [#610](https://github.com/zharia/disk_view/actions/runs/52711420068) passed the adversarial-review evidence revision.
 - Local test execution is not claimed.
 - No live terminal, distro, SSH, monochrome or hardware acceptance is claimed.
 - No destructive storage operation was performed.
