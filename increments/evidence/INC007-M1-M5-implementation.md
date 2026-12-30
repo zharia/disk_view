@@ -1,6 +1,7 @@
 # INC-007 implementation evidence — M1 through M5 progress
 
-**Source base for this evidence packet:** `416288e8dc61a327a249ef7339f40bb689cd2dc0`  
+**Implementation source verified:** `18c4e3d577528231e746adcda9de1e68743aceb8`  
+**Latest programme documentation before this packet update:** `dde844af5fa07e9279d0fdac36ba3dfdcc4901cb`  
 **Programme:** INC-007, Terminal-native Product Polish  
 **Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
 
@@ -63,7 +64,8 @@
 - Exact implementation commits are on `master`; no branch or pull request was created.
 - The CI workflow includes Python 3.10, 3.11, 3.12 and 3.13, compile, Ruff, distribution build, wheel smoke test, install/upgrade/removal checks, pipx smoke test, dependency audit and regression tests.
 - Earlier intermediate CI runs failed. Their logs identified syntax errors and Ruff findings introduced during implementation; those defects were corrected in subsequent commits. Those failed runs are retained as evidence and are not represented as passes.
-- The latest exact-commit run must be checked against this packet's source SHA before claiming CI verification.
+- CI run [#584](https://github.com/zharia/disk_view/actions/runs/52709931456) passed against implementation commit `18c4e3d577528231e746adcda9de1e68743aceb8`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 168 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
+- Documentation integration also passed CI run [#586](https://github.com/zharia/disk_view/actions/runs/52709973231) against `9d3fd167ff5666a6c526b1615f490dd5a272739b`; subsequent README/roadmap/release-plan updates are being checked on the current branch head.
 - Local test execution is not claimed.
 - No live terminal, distro, SSH, monochrome or hardware acceptance is claimed.
 - No destructive storage operation was performed.
@@ -73,8 +75,8 @@
 1. Complete the M1 narrow/medium/wide and small-height fixture/focus matrix.
 2. Complete M2 long identifiers, layered topology, multiple mount and missing-field presentation review.
 3. Complete M3 health-source taxonomy, stale-state and long-session interaction checks.
-4. Complete M4 keyboard-only focus traversal, command availability, navigation-history decision/implementation and documentation alignment.
-5. Complete M5 performance profiling, repeated refresh/resize/screen-switch/cancellation tests, and empty/error/permission/timeout/device-disappearance regression matrix.
+4. Complete M4 cross-screen and dialog focus traversal, command collision review and remaining discoverability acceptance.
+5. Complete M5 host performance profiling, repeated long-session refresh/resize/screen-switch/cancellation checks, and the remaining permission/timeout/device-disappearance acceptance matrix.
 6. Run live-host acceptance on a real Linux terminal at narrow, medium and wide sizes, including constrained/SSH-style and limited-colour/ASCII conditions. Capture genuine screenshots and record environment metadata.
 7. Reconcile README, CLI reference, manual page, troubleshooting guide and 1.0 plan against the accepted implementation.
 8. Close each criterion only with exact commit, test output, matching CI head SHA, and host evidence where the criterion requires it.
