@@ -4,6 +4,7 @@ Inventory is read-only and structured: lsblk supplies the block graph, blkid
 supplies filesystem signatures/identifiers, and findmnt supplies mount instances.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -102,9 +103,10 @@ class DeviceManager:
         if value in (None, "", "-", "null"):
             return None
         try:
-            return float(str(value).rstrip("%"))
+            parsed = float(str(value).rstrip("%"))
         except (TypeError, ValueError):
             return None
+        return parsed if math.isfinite(parsed) else None
 
     @staticmethod
     def _optional_bool(value):
@@ -112,7 +114,17 @@ class DeviceManager:
             return None
         if isinstance(value, bool):
             return value
-        return str(value).strip().lower() in {"1", "yes", "true", "y"}
+        normalized = str(value).strip().lower()
+        if normalized in {"1", "yes", "true", "y"}:
+            return True
+        if normalized in {"0", "no", "false", "n"}:
+            return False
+        return None
+
+    @classmethod
+    def _optional_percent(cls, value):
+        parsed = cls._optional_float(value)
+        return parsed if parsed is not None and 0 <= parsed <= 100 else None
 
     @staticmethod
     def _as_list(value):
@@ -314,7 +326,7 @@ class DeviceManager:
                 filesystem_size=self._optional_int(raw.get("fssize")),
                 filesystem_available=self._optional_int(raw.get("fsavail")),
                 filesystem_used=self._optional_int(raw.get("fsused")),
-                filesystem_use_percent=self._optional_float(raw.get("fsuse%")),
+                filesystem_use_percent=self._optional_percent(raw.get("fsuse%")),
             )
             existing = nodes.get(identity)
             if existing is None:
