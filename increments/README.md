@@ -39,6 +39,10 @@ See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and in
 
 **Post-delivery audit:** The cross-increment findings AUD-001 through AUD-007 have been resolved and regression-tested. The INC-006 CI matrix passes 113 tests on Python 3.10–3.13, runs Ruff static checks, and builds/import-tests wheel and source distributions. Mount, unmount and power-off remain mocked in automated tests by design; no physical storage mutation is claimed. See the audit closure record for exact evidence and residual limitations.
 
+## Evidence and quality assurance
+
+All increments, milestones and sprints must follow the [Quality and completeness assurance protocol](../docs/QUALITY-ASSURANCE-PROTOCOL.md). A code change or passing CI run alone does not establish completeness. Completion claims require criterion-level traceability, exact commit identity, positive and negative tests, matching CI evidence, and genuine host acceptance where applicable.
+
 ## Working conventions
 
 - Keep this index and the relevant increment document current as work proceeds.
