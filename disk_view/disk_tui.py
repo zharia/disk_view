@@ -14,6 +14,7 @@ from rich.panel import Panel
 from rich import box
 from rich.columns import Columns
 import os
+import sys
 import time
 from datetime import datetime
 
@@ -441,11 +442,6 @@ class DiskTuiApp(App):
         self._build_relationships()
         nodes = self._node_tree
         tree.clear()
-        match_count = sum(1 for node in nodes.values() if self._matches(node, query))
-        tree.root.label = Text(
-            f"Storage topology · {len(nodes)} nodes · {match_count} matching"
-            if query else f"Storage topology · {len(nodes)} nodes"
-        )
         tree.root.expand()
         if not nodes:
             tree.root.add_leaf("No block devices detected", data=None)
@@ -455,6 +451,11 @@ class DiskTuiApp(App):
 
         query = self.search_query.casefold().strip()
         visible = self._visible_node_ids(query)
+        match_count = sum(1 for node in nodes.values() if self._matches(node, query))
+        tree.root.label = Text(
+            f"Storage topology · {len(nodes)} nodes · {match_count} matching"
+            if query else f"Storage topology · {len(nodes)} nodes"
+        )
         roots = [identity for identity, node in nodes.items()
                  if node.parent_id not in nodes or node.parent_id == identity]
         # Any cyclic or otherwise disconnected nodes are attached once below.
@@ -558,8 +559,8 @@ class DiskTuiApp(App):
                         detail.append(f"  {percent:.1f}%  {format_bytes(used)}", style="bold")
                         detail.append("\n")
                         detail.append("  FREE      ", style="bold")
-                        detail.append("█" * free_units, style="bright_green")
-                        detail.append("░" * reserved_units, style="grey50")
+                        detail.append(free_glyph * free_units, style="bright_green")
+                        detail.append(reserved_glyph * reserved_units, style="grey50")
                         detail.append(f"  {free_percent:.1f}%  {format_bytes(available)} available", style="bold green")
                         detail.append("\n")
                         if reserved_units:
@@ -584,7 +585,7 @@ class DiskTuiApp(App):
                         detail.append("\n  Layer links: " + ", ".join(node.backing_devices + node.holders), style="dim")
                     cards.append(Panel(detail, title=node.node_type.upper(),
                                        border_style="bright_blue" if identity == self.selected_node_id else "grey50",
-                                       padding=(0, 1)))
+                                       padding=(0, 1),\n                                       box=box.ASCII if terminal_uses_ascii() else box.ROUNDED))
                 pending.extend(sorted(children, key=lambda identity: self._sort_key(identity, sort_mode)))
             if not cards:
                 cards = [Panel(Text("No child partitions or filesystem layers reported.", style="dim"))]
@@ -596,7 +597,7 @@ class DiskTuiApp(App):
                         f"W5m {self._io_sparkline(disk.id, 1)}")
             panels.append(Panel(Columns(cards, equal=True, expand=True), title=title,
                                 subtitle=subtitle,
-                                border_style="bright_blue" if disk.id == self.selected_node_id else "grey50"))
+                                border_style="bright_blue" if disk.id == self.selected_node_id else "grey50",\n                                box=box.ASCII if terminal_uses_ascii() else box.ROUNDED))
         self._visual_node_ids = list(dict.fromkeys(visual_ids))
         renderable = (Group(*panels) if panels
                       else Panel(Text("No block devices detected. Refresh to retry discovery.", style="yellow"),
