@@ -363,18 +363,18 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 - **1.2 — Shared visual tokens and component consistency:** semantic tokens and regression guard implemented; exact-commit CI and live visual review pending. Partial; not accepted.
 - **1.3 — Layout rhythm and typographic hierarchy:** existing detail grouping audited; full cross-screen long-value and spacing acceptance outstanding.
 - **2.1 — Storage topology and identity:** existing node labels/relationship fields audited; full physical/layer/filesystem identity presentation review outstanding.
-- **2.2 — Details panel:** existing identity, filesystem, capacity, mount and topology sections retained; full missing-value and stale-selection matrix outstanding.
+- **2.2 — Details panel:** existing identity, filesystem, capacity, mount and topology sections retained; long path/UUID inspectability regression added; full missing-value and stale-selection matrix outstanding.
 - **2.3 — Capacity visualisation:** existing used/available/reserved graph semantics retained; ASCII rendering fallback added; precision/terminal acceptance outstanding.
 - **3.1 — Activity and performance:** distinct read/write five-minute traces implemented (30 ten-second buckets each); automated regression added.
 - **3.2 — Health, freshness and source confidence:** independent inventory/filesystem/I/O/health refresh status already exposed; full source/error taxonomy review outstanding.
 - **3.3 — Change awareness:** added/removed devices, capacity changes and mount changes are classified and reported once per material successful inventory refresh; regression added.
 - **4.1 — Keyboard model and persistent affordances:** existing bindings documented in the in-app help; full focus traversal/collision matrix outstanding.
 - **4.2 — Command palette:** searchable Ctrl+P palette dispatches to existing application handlers, including guarded operation paths; automated UI regression added.
-- **4.3 — Search, sorting and navigation history:** exact matching-node count now appears in the topology root label; navigation-history feature remains outstanding and is not claimed.
+- **4.3 — Search, sorting and navigation history:** exact matching-node count appears in the topology root label; `b` returns to the previous still-visible node by stable identity, with regression coverage. Large-inventory search/sort acceptance remains open.
 - **4.4 — Help and discoverability:** contextual keyboard help and README shortcut documentation updated; man-page/troubleshooting alignment remains outstanding.
-- **5.1 — Responsive terminal behaviour:** existing topology/visualisation resize logic retained and directory-usage styles added; full screen/modal size matrix outstanding.
+- **5.1 — Responsive terminal behaviour:** existing topology/visualisation resize logic retained; directory-usage styles added; small-height and long-identifier regressions added. Full screen/modal size matrix outstanding.
 - **5.2 — Terminal capability and accessibility:** ASCII detection, ASCII capacity graph/trace glyphs and ASCII Rich panel borders implemented; monochrome/light-theme and real-emulator acceptance outstanding.
-- **5.3 — Redraw performance and stability:** outstanding; no profiling or responsiveness claim.
+- **5.3 — Redraw performance and stability:** added a 410-node topology rebuild/search regression with a two-second budget; repeated refresh/resize/screen-switch and long-session profiling remain outstanding.
 - **5.4 — Degraded states and recovery:** existing stale-snapshot/error handling retained; complete degraded-state matrix outstanding.
 - **5.5 — Live-host acceptance:** outstanding; no genuine host screenshots or distro/terminal acceptance claimed.
 
