@@ -150,6 +150,7 @@ class HelpScreen(Screen):
                 "  m              Mount selected filesystem (confirmation required)\n"
                 "  M              Unmount selected filesystem (confirmation required)\n"
                 "  e              Safely power off eligible removable disk (confirmation required)\n"
+                "  Confirmation dialogs focus Cancel by default; Tab to reach Confirm.\n"
                 "\nDISCOVERY\n"
                 "  Ctrl+P         Search the command palette\n"
                 "  ?              Open this help\n"
