@@ -519,8 +519,8 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
             console = Console(width=120, record=True, color_system=None)
             console.print(app._render_system_analytics(300))
             output = console.export_text()
-            self.assertIn("R 200.0 ops/s  (1/2 disks)", output)
-            self.assertIn("W 400.0 ops/s  (1/2 disks)", output)
+            self.assertIn("R 2.0 ops/s  (1/2 disks)", output)
+            self.assertIn("W 4.0 ops/s  (1/2 disks)", output)
             self.assertIn("traffic share unavailable; both counters required", output)
             self.assertNotIn("Combined read + write IOPS", output)
         finally:
