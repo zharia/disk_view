@@ -1104,9 +1104,15 @@ class DiskTuiApp(App):
         else:
             levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
             low, high = min(capacity_values), max(capacity_values)
+            if len(capacity_values) > 60:
+                last_index = len(capacity_values) - 1
+                capacity_values = [
+                    capacity_values[round(index * last_index / 59)]
+                    for index in range(60)
+                ]
             capacity_trace = "".join(
                 levels[min(len(levels) - 1, int((value - low) / (high - low) * (len(levels) - 1)))]
-                for value in capacity_values[-60:]
+                for value in capacity_values
             )
         read_trace = self._io_sparkline(node.id, 0)
         write_trace = self._io_sparkline(node.id, 1)
