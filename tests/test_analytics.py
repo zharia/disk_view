@@ -207,6 +207,52 @@ class AnalyticsEngineTests(unittest.TestCase):
                 engine.summary("disk", value)
 
 
+class DeviceLocalReferenceTests(unittest.TestCase):
+    def test_each_device_uses_its_own_preceding_rate_distribution(self):
+        from disk_view import disk_tui
+
+        app = disk_tui.DiskTuiApp()
+        for second in range(0, 601, 5):
+            read_a = 1_000 if second <= 300 else 2_000
+            read_b = 2_000 if second <= 300 else 1_000
+            write_a = 500 if second <= 300 else 2_500
+            app._analytics.record(
+                "disk-a", float(second),
+                read_bytes=(second // 5) * 1_000 if second <= 300 else 60_000 + ((second - 300) // 5) * 2_000,
+                write_bytes=(second // 5) * 500 if second <= 300 else 30_000 + ((second - 300) // 5) * 2_500,
+            )
+            app._analytics.record(
+                "disk-b", float(second),
+                read_bytes=(second // 5) * 2_000 if second <= 300 else 120_000 + ((second - 300) // 5) * 1_000,
+                write_bytes=(second // 5) * 750 if second <= 300 else 45_000 + ((second - 300) // 5) * 1_500,
+            )
+
+        reference_a = app._analytics_local_reference("disk-a", "read_bytes", 300)
+        reference_b = app._analytics_local_reference("disk-b", "read_bytes", 300)
+        self.assertTrue(reference_a["available"])
+        self.assertTrue(reference_b["available"])
+        self.assertEqual(reference_a["median"], 200)
+        self.assertEqual(reference_a["p95"], 200)
+        self.assertEqual(reference_a["current"], 400)
+        self.assertAlmostEqual(reference_a["change_percent"], 100)
+        self.assertEqual(reference_b["median"], 400)
+        self.assertEqual(reference_b["current"], 200)
+        self.assertAlmostEqual(reference_b["change_percent"], -50)
+        self.assertEqual(reference_a["window_seconds"], 295)
+
+    def test_reference_stays_unavailable_until_a_prior_window_exists(self):
+        from disk_view import disk_tui
+
+        app = disk_tui.DiskTuiApp()
+        for second in range(0, 301, 5):
+            app._analytics.record(
+                "disk", float(second),
+                read_bytes=second * 100,
+            )
+        reference = app._analytics_local_reference("disk", "read_bytes", 300)
+        self.assertFalse(reference["available"])
+
+
 class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_filesystem_growth_is_sampled_without_block_io_counters(self):
         from unittest.mock import patch
