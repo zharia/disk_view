@@ -149,7 +149,7 @@ class AnalyticsEngineTests(unittest.TestCase):
         engine.record("fs", 500, fs_total=10_000, fs_used=3_000)
         self.assertEqual(
             engine.series("fs", "fs_used", 300),
-            ((100, 2_000), (500, 3_000)),
+            ((500, 3_000),),
         )
 
     def test_invalid_window_is_rejected(self):
