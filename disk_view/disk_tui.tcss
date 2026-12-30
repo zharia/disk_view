@@ -1,21 +1,47 @@
+/* Shared semantic visual tokens. Keep meaning independent of individual widgets. */
+$surface-root: $surface-root;
+$surface-header: $surface-header;
+$surface-overview: $surface-overview;
+$surface-toolbar: $surface-toolbar;
+$surface-panel: $surface-panel;
+$surface-details: $surface-details;
+$surface-health: $surface-health;
+$surface-critical: $surface-critical;
+$surface-warning: $surface-warning;
+$text-primary: $text-primary;
+$text-high: $text-high;
+$text-secondary: $text-secondary;
+$text-overview: $text-overview;
+$text-positive: $text-positive;
+$text-critical: $text-critical;
+$text-warning: $text-warning;
+$accent: $accent;
+$accent-selected: $accent-selected;
+$guide: $guide;
+$positive-border: $positive-border;
+$critical-border: $critical-border;
+$warning-border: $warning-border;
+$dialog-accent: $dialog-accent;
+$dialog-text: $dialog-text;
+
 Screen {
-    background: #0b1118;
+    background: $surface-root;
 }
 
 Header {
-    background: #102235;
-    color: #e6f1ff;
+    background: $surface-header;
+    color: $text-high;
 }
 
 Footer {
-    background: #102235;
+    background: $surface-header;
 }
 
 #overview {
     height: 3;
     padding: 1 2;
-    background: #13283a;
-    color: #b9d9f4;
+    background: $surface-overview;
+    color: $text-overview;
     content-align: left middle;
     text-style: bold;
 }
@@ -23,7 +49,7 @@ Footer {
 #toolbar {
     height: 3;
     padding: 0 1;
-    background: #0e1924;
+    background: $surface-toolbar;
     layout: horizontal;
 }
 
@@ -46,23 +72,23 @@ Footer {
 #visual-heading {
     height: 3;
     padding: 1 2;
-    background: #13283a;
-    color: #b9d9f4;
+    background: $surface-overview;
+    color: $text-overview;
     text-style: bold;
 }
 
 #visual-legend {
     height: 1;
     padding: 0 2;
-    color: #a9bfd1;
-    background: #0d1822;
+    color: $text-secondary;
+    background: $surface-panel;
     text-style: dim;
 }
 
 #visual-toolbar {
     height: 3;
     padding: 0 1;
-    background: #0e1924;
+    background: $surface-toolbar;
     layout: horizontal;
 }
 
@@ -78,8 +104,8 @@ Footer {
 #visual-scroll {
     width: 1fr;
     height: 1fr;
-    border: round #285276;
-    background: #0d1822;
+    border: round $accent;
+    background: $surface-panel;
     padding: 1;
     overflow-y: auto;
 }
@@ -92,8 +118,8 @@ Footer {
 #topology {
     width: 62%;
     height: 1fr;
-    border: round #285276;
-    background: #0d1822;
+    border: round $accent;
+    background: $surface-panel;
     padding: 0 1;
 }
 
@@ -105,9 +131,9 @@ Footer {
 
 #details {
     height: 1fr;
-    border: round #285276;
-    background: #101e2a;
-    color: #d5e5f3;
+    border: round $accent;
+    background: $surface-details;
+    color: $text-primary;
     padding: 1 2;
     overflow-y: auto;
 }
@@ -116,38 +142,38 @@ Footer {
     height: auto;
     min-height: 5;
     max-height: 12;
-    border: round #46613f;
-    background: #17241e;
-    color: #c9e4ca;
+    border: round $positive-border;
+    background: $surface-health;
+    color: $text-positive;
     padding: 1 2;
     overflow-y: auto;
 }
 
 Tree {
-    color: #d5e5f3;
+    color: $text-primary;
 }
 
 Tree > .tree--guides {
-    color: #42627d;
+    color: $guide;
 }
 
 Tree > .tree--cursor {
-    background: #1b3b55;
+    background: $accent-selected;
     color: #ffffff;
     text-style: bold;
 }
 
 
 #health.warning {
-    border: round #c85c54;
-    background: #2b1919;
-    color: #f0b6ad;
+    border: round $critical-border;
+    background: $surface-critical;
+    color: $text-critical;
 }
 
 #health.unknown {
-    border: round #8b7d57;
-    background: #282519;
-    color: #d8cfad;
+    border: round $warning-border;
+    background: $surface-warning;
+    color: $text-warning;
 }
 
 
@@ -156,8 +182,8 @@ Tree > .tree--cursor {
     max-width: 90%;
     height: auto;
     max-height: 80%;
-    border: round #c08a45;
-    background: #101e2a;
+    border: round $dialog-accent;
+    background: $surface-details;
     padding: 1 2;
     align: center middle;
 }
@@ -165,7 +191,7 @@ Tree > .tree--cursor {
 #operation-title {
     height: auto;
     text-style: bold;
-    color: #f0c98e;
+    color: $dialog-text;
     padding-bottom: 1;
 }
 
@@ -173,7 +199,7 @@ Tree > .tree--cursor {
     height: auto;
     max-height: 16;
     overflow-y: auto;
-    color: #d5e5f3;
+    color: $text-primary;
     padding-bottom: 1;
 }
 
@@ -185,8 +211,8 @@ Tree > .tree--cursor {
 #diagnostics-title {
     height: 3;
     padding: 1 2;
-    background: #13283a;
-    color: #f0c98e;
+    background: $surface-overview;
+    color: $dialog-text;
     text-style: bold;
 }
 
@@ -198,5 +224,5 @@ Tree > .tree--cursor {
 #diagnostics-content {
     width: 1fr;
     height: auto;
-    color: #d5e5f3;
+    color: $text-primary;
 }
