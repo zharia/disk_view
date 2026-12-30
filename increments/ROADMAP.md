@@ -1,5 +1,9 @@
 # Disk View roadmap
 
+## 1.0 production-readiness target
+
+The [Disk View 1.0 Golden Path](../docs/RELEASE-1.0-PLAN.md) is the authoritative release plan. The increments below record feature delivery, not production acceptance. The 1.0 plan governs remaining work, release gates, live-host validation, installation/update support, licensing, packaging and release evidence.
+
 ## Product direction
 
 Evolve Disk View from a compact disk-and-partition TUI into a dependable **storage inspection and management console** for Linux. It should remain fast, legible over SSH, and useful without elevated privileges. The roadmap separates correcting today's implementation from adding new intelligence and management capabilities.
