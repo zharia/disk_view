@@ -350,14 +350,17 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 
 | Milestone | Status | Evidence / outstanding work |
 |---|---|---|
-| M1 — Visual system | Planned | Audit, semantic tokens, component consistency and layout hierarchy not started. |
+| M1 — Visual system | Active | Source-level screen/key-binding audit recorded; semantic stylesheet tokens implemented with a regression test. Full responsive/focus/monochrome matrix, exact-commit CI and host visual acceptance remain open. Evidence: [M1 interface audit](evidence/INC007-M1-interface-audit.md). |
 | M2 — Storage information | Planned | Topology identity, details architecture and capacity presentation refinements not started. |
 | M3 — Telemetry signal | Planned | Activity, freshness, health and change-awareness presentation refinements not started. |
 | M4 — Keyboard interaction | Planned | Shortcut audit, command palette, contextual actions, navigation history and help refinements not started. |
 | M5 — Resilience and finish | Planned | Responsive/terminal fallback, redraw profiling, degraded-state review and live-host acceptance not started. |
 
 ### Sprint status
-All sprints 1.1–5.5 are **Planned**. Creation of this plan is not implementation, test, screenshot or live-host acceptance evidence.
+- **1.1 — Interface inventory and design audit:** source audit recorded; terminal-profile fixture matrix and complete focus-order exercise remain outstanding. Not accepted.
+- **1.2 — Shared visual tokens and component consistency:** semantic tokens and a regression test implemented; exact-commit CI and rendered visual review pending. Not accepted.
+- **1.3–5.5:** Planned; implementation not yet started.
+
 
 ## 9. Evidence and acceptance discipline
 
