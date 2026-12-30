@@ -22,7 +22,10 @@ $positive-border: #46613f;
 $critical-border: #c85c54;
 $warning-border: #8b7d57;
 $dialog-accent: #c08a45;
-$dialog-text: #f0c98e;\n$text-on-accent: #ffffff;\n$text-disabled: #71808d;\n$focus-border: #64a6f7;
+$dialog-text: #f0c98e;
+$text-on-accent: #ffffff;
+$text-disabled: #71808d;
+$focus-border: #64a6f7;
 
 Screen {
     background: $surface-root;
