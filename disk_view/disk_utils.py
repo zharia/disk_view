@@ -626,7 +626,8 @@ class DeviceManager:
         """Read cumulative block counters from sysfs without issuing device I/O.
 
         Linux sector counters use fixed 512-byte units. The returned tuple is
-        (read_bytes, write_bytes, read_ops, write_ops, busy_ms). Missing,
+        (read_bytes, write_bytes, read_ops, write_ops, read_ms, write_ms,
+        busy_ms, weighted_io_ms). Missing,
         malformed or disappearing devices are omitted, never treated as zero.
         """
         metrics = {}
@@ -641,15 +642,20 @@ class DeviceManager:
                 if len(fields) < 11:
                     continue
                 read_ops, sectors_read = int(fields[0]), int(fields[2])
+                read_ms = int(fields[3])
                 write_ops, sectors_written = int(fields[4]), int(fields[6])
-                busy_ms = int(fields[9])
-                if min(read_ops, sectors_read, write_ops, sectors_written, busy_ms) < 0:
+                write_ms = int(fields[7])
+                busy_ms, weighted_io_ms = int(fields[9]), int(fields[10])
+                if min(
+                    read_ops, sectors_read, read_ms, write_ops, sectors_written,
+                    write_ms, busy_ms, weighted_io_ms,
+                ) < 0:
                     continue
             except (OSError, ValueError):
                 continue
             metrics[identity] = (
                 sectors_read * 512, sectors_written * 512,
-                read_ops, write_ops, busy_ms,
+                read_ops, write_ops, read_ms, write_ms, busy_ms, weighted_io_ms,
             )
         return metrics
 
