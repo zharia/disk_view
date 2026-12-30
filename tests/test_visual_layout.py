@@ -65,6 +65,20 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Screen {\n    background: $surface-root;", stylesheet)
         self.assertIn("#topology {\n    width: 62%;\n    height: 1fr;\n    border: round $accent;", stylesheet)
 
+    async def test_topology_focus_order_is_keyboard_reachable(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("/")
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "search")
+            await pilot.press("tab")
+            self.assertEqual(app.focused.id, "sort")
+            await pilot.press("tab")
+            self.assertEqual(app.focused.id, "topology")
+            await pilot.press("tab")
+            self.assertEqual(app.focused.id, "details")
+
     async def test_command_palette_filters_and_dispatches_existing_action(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
