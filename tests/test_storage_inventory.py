@@ -88,6 +88,20 @@ class StructuredInventoryTests(unittest.TestCase):
         self.assertIsNone(DeviceManager._optional_percent("100.1%"))
         self.assertEqual(DeviceManager._optional_percent("73.5%"), 73.5)
 
+    def test_missing_block_capacity_remains_unknown_and_zero_remains_zero(self):
+        manager = DeviceManager()
+        payload = {
+            "blockdevices": [
+                {"name": "sda", "path": "/dev/sda", "type": "disk", "maj:min": "8:0"},
+                {"name": "sdb", "path": "/dev/sdb", "type": "disk", "size": 0, "maj:min": "8:16"},
+            ]
+        }
+        with patch.object(manager, "_read_sysfs_edges"):
+            nodes = manager._parse_nodes(payload, {})
+        self.assertIsNone(nodes["dev:8:0"].size)
+        self.assertEqual(nodes["dev:8:16"].size, 0)
+        self.assertEqual(manager._human_bytes(nodes["dev:8:0"].size), "N/A")
+
     def test_structured_inventory_preserves_nested_and_non_partition_nodes(self):
         manager = self.manager()
         self.assertTrue(manager.refresh(), manager.last_error)
