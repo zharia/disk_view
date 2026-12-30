@@ -226,3 +226,57 @@ Tree > .tree--cursor {
     height: auto;
     color: $text-primary;
 }
+
+
+#command-palette {
+    width: 76;
+    max-width: 92%;
+    height: auto;
+    max-height: 80%;
+    padding: 1 2;
+    border: round $accent;
+    background: $surface-details;
+}
+
+#palette-title {
+    height: 2;
+    color: $text-high;
+    text-style: bold;
+}
+
+#palette-search {
+    margin-bottom: 1;
+}
+
+#palette-results {
+    height: auto;
+    max-height: 18;
+    color: $text-primary;
+    padding: 1;
+    border: round $guide;
+}
+
+#palette-hint {
+    height: 1;
+    color: $text-secondary;
+    text-style: dim;
+}
+
+#help-heading {
+    height: 3;
+    padding: 1 2;
+    background: $surface-overview;
+    color: $text-overview;
+    text-style: bold;
+}
+
+#help-scroll {
+    height: 1fr;
+    padding: 1 2;
+}
+
+#help-content {
+    width: 1fr;
+    height: auto;
+    color: $text-primary;
+}
