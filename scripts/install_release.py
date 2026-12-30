@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import re
 import shutil
 import subprocess
@@ -14,11 +13,11 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlparse
 from typing import Callable
+from urllib.parse import unquote, urlparse
 
 REPOSITORY = "zharia/disk_view"
-LATEST_RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+LATEST_RELEASE_URL = f"https://github.com/{REPOSITORY}/releases/latest"
 USER_AGENT = "Disk-View-Release-Installer"
 REQUEST_TIMEOUT = 20
 MAX_WHEEL_BYTES = 128 * 1024 * 1024
@@ -32,7 +31,7 @@ class InstallerError(RuntimeError):
 def _read_url(url: str, *, limit: int) -> bytes:
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
+        headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"},
     )
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
@@ -44,52 +43,58 @@ def _read_url(url: str, *, limit: int) -> bytes:
     return data
 
 
-def _asset_url(value: object, name: str) -> str:
-    if not isinstance(value, str):
-        raise InstallerError(f"Release is missing the download URL for {name}.")
-    parsed = urlparse(value)
-    if parsed.scheme != "https" or parsed.hostname != "github.com":
-        raise InstallerError(f"Refusing non-GitHub or non-HTTPS URL for {name}.")
-    return value
-
-
-def latest_release(read_url: Callable[..., bytes] = _read_url) -> tuple[str, str, str, str]:
-    """Return (version, wheel name, wheel URL, checksum URL) for the stable release."""
+def _latest_tag() -> str:
+    """Resolve GitHub's latest-stable redirect without consuming API rate limits."""
+    request = urllib.request.Request(
+        LATEST_RELEASE_URL,
+        headers={"User-Agent": USER_AGENT},
+        method="GET",
+    )
     try:
-        payload = json.loads(read_url(LATEST_RELEASE_API, limit=MAX_CHECKSUM_BYTES))
-    except (json.JSONDecodeError, UnicodeDecodeError) as error:
-        raise InstallerError("GitHub returned an invalid release response.") from error
-    if not isinstance(payload, dict) or payload.get("draft") or payload.get("prerelease"):
-        raise InstallerError("GitHub did not return a published stable release.")
-    tag = payload.get("tag_name")
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            final_url = response.geturl()
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise InstallerError(f"Could not resolve the latest GitHub release: {error}") from error
+    parsed = urlparse(final_url)
+    if parsed.scheme != "https" or parsed.hostname != "github.com":
+        raise InstallerError("GitHub latest-release redirect left github.com.")
+    path = parsed.path.rstrip("/")
+    prefix = f"/{REPOSITORY}/releases/tag/"
+    if not path.startswith(prefix):
+        raise InstallerError("GitHub did not redirect to a stable release tag.")
+    return unquote(path[len(prefix):])
+
+
+def latest_release(latest_tag: Callable[[], str] = _latest_tag) -> tuple[str, str, str]:
+    """Return (version, tag, checksum-manifest URL) for the latest stable release."""
+    tag = latest_tag()
     if not isinstance(tag, str) or not re.fullmatch(
-        r"v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag
+        r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag
     ):
         raise InstallerError("The latest release has no supported stable version tag.")
-    version = tag[1:] if tag.startswith("v") else tag
-    assets = payload.get("assets")
-    if not isinstance(assets, list):
-        raise InstallerError("The release does not contain an asset list.")
+    version = tag[1:]
+    checksums_url = (
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/SHA256SUMS"
+    )
+    return version, tag, checksums_url
+
+
+def _wheel_name_from_manifest(manifest: bytes, version: str) -> str:
+    try:
+        content = manifest.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise InstallerError("The checksum manifest is not valid UTF-8.") from error
     prefix = f"disk_view-{version}-"
-    wheel = next(
-        (asset for asset in assets if isinstance(asset, dict)
-         and isinstance(asset.get("name"), str)
-         and asset["name"].startswith(prefix) and asset["name"].endswith(".whl")),
-        None,
-    )
-    checksums = next(
-        (asset for asset in assets if isinstance(asset, dict)
-         and asset.get("name") == "SHA256SUMS"),
-        None,
-    )
-    if wheel is None or checksums is None:
-        raise InstallerError("The release is missing its version-matched wheel or SHA256SUMS.")
-    return (
-        version,
-        wheel["name"],
-        _asset_url(wheel.get("browser_download_url"), wheel["name"]),
-        _asset_url(checksums.get("browser_download_url"), "SHA256SUMS"),
-    )
+    wheels = []
+    for line in content.splitlines():
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(.+)", line.strip())
+        if match and match.group(2).startswith(prefix) and match.group(2).endswith(".whl"):
+            wheels.append(match.group(2))
+    if len(wheels) != 1:
+        raise InstallerError(
+            f"Expected exactly one version-matched wheel in SHA256SUMS; found {len(wheels)}."
+        )
+    return wheels[0]
 
 
 def _expected_checksum(manifest: bytes, filename: str) -> str:
@@ -107,6 +112,7 @@ def _expected_checksum(manifest: bytes, filename: str) -> str:
 def install_latest(
     *,
     read_url: Callable[..., bytes] = _read_url,
+    latest_tag: Callable[[], str] = _latest_tag,
     which: Callable[[str], str | None] = shutil.which,
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> str:
@@ -118,9 +124,13 @@ def install_latest(
             "Linux distribution's package manager, then run this installer again."
         )
 
-    version, wheel_name, wheel_url, checksums_url = latest_release(read_url)
+    version, tag, checksums_url = latest_release(latest_tag)
     manifest = read_url(checksums_url, limit=MAX_CHECKSUM_BYTES)
+    wheel_name = _wheel_name_from_manifest(manifest, version)
     expected = _expected_checksum(manifest, wheel_name)
+    wheel_url = (
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/{wheel_name}"
+    )
     wheel_data = read_url(wheel_url, limit=MAX_WHEEL_BYTES)
     actual = hashlib.sha256(wheel_data).hexdigest()
     if actual != expected:
