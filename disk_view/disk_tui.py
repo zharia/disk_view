@@ -1094,6 +1094,7 @@ class DiskTuiApp(App):
             forecast_text = f"approximately {days}d {hours}h ({summary['forecast_quality']} confidence)"
         ratio = summary.get("write_to_net_growth_ratio")
         write_growth = "—" if ratio is None else f"{ratio:.2f}x device writes / net filesystem growth"
+        workload_signal = summary.get("write_activity_change") or "No sustained change / insufficient baseline"
         capacity_series = self._analytics.series(identity, "fs_used", window_seconds)
         capacity_values = [value for _, value in capacity_series]
         if len(capacity_values) < 2:
@@ -1118,7 +1119,8 @@ class DiskTuiApp(App):
             f"  Read operations       {count_rate('read_iops')}\n"
             f"  Write operations      {count_rate('write_iops')}\n"
             f"  Device busy           {busy_text}\n"
-            f"  Read/write mix        {ratio_text}\n\n"
+            f"  Read/write mix        {ratio_text}\n"
+            f"  Workload signal       {workload_signal}\n\n"
             "FILESYSTEM CAPACITY DYNAMICS\n"
             f"  Capacity              {format_bytes(node.filesystem_size)}\n"
             f"  Used                  {format_bytes(node.filesystem_used)}\n"
