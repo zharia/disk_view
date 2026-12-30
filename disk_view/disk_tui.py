@@ -872,7 +872,10 @@ class DiskTuiApp(App):
             tree.root.collapse_all()
 
     def action_command_palette(self):
-        """Open a searchable list of existing application commands."""
+        """Open a searchable list of existing topology-screen commands."""
+        if self.screen is not self._topology_screen:
+            self.notify("Open the command palette from the topology screen.", severity="warning")
+            return
         commands = [
             ("Refresh inventory", "refresh", "r"),
             ("Search inventory", "focus_search", "/"),
