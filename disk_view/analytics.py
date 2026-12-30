@@ -296,5 +296,17 @@ class AnalyticsEngine:
             if value is not None
         )
 
+    def rate_series(self, identity: str, counter: str, window_seconds: float) -> tuple[tuple[float, float], ...]:
+        """Return per-interval rates for a cumulative counter."""
+        if counter not in {"read_bytes", "write_bytes", "read_ops", "write_ops"}:
+            raise ValueError("unsupported cumulative counter")
+        values = self.series(identity, counter, window_seconds)
+        rates = []
+        for (first_time, first_value), (last_time, last_value) in zip(values, values[1:]):
+            elapsed = last_time - first_time
+            if elapsed > 0 and last_value >= first_value:
+                rates.append((last_time, (last_value - first_value) / elapsed))
+        return tuple(rates)
+
     def memory_sample_count(self) -> int:
         return sum(len(samples) for samples in self._samples.values())
