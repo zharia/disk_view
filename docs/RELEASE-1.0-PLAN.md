@@ -52,7 +52,7 @@ The following are not to be treated as complete merely because related code exis
 
 - Live terminal acceptance of the topology and visualisation screens at narrow, medium and wide sizes.
 - Live observation of filesystem polling, block-I/O rates, health telemetry and device disappearance/reappearance on representative Linux hosts.
-- A supported installation and upgrade path that works with current Arch/CachyOS PEP 668 policy and does not require `--break-system-packages`.
+- End-to-end clean installation, upgrade and removal through the new checksum-verifying pipx release installer on a PEP 668 distribution; the CI pipx smoke test is being added, but real CachyOS host acceptance remains outstanding.
 - End-to-end validation of the self-update contract for virtual environments and pipx, plus a clean bootstrap/recovery path for the already-published 0.4.1 updater on PEP 668 systems.
 - A complete licence decision and repository licence file.
 - A declared and tested Linux distribution/support matrix.
@@ -114,11 +114,11 @@ Supported installation methods must be chosen deliberately and tested end to end
 
 Required work:
 
-- [ ] Define the official 1.0 installation methods and designate one recommended path.
-- [ ] Test clean installation on supported distributions, including Arch/CachyOS with PEP 668 enforcement.
+- [x] Define the recommended standalone path: the repository's checksum-verifying pipx release installer. The source/virtual-environment route remains for developers and advanced users; no distro package is claimed.
+- [ ] Test clean installation on supported distributions, including Arch/CachyOS with PEP 668 enforcement. A CI pipx wheel-install/launch/uninstall smoke test is now wired into the Python 3.12 job; real PEP 668 host acceptance remains open.
 - [ ] Ensure installation does not require system-wide pip writes, `sudo pip`, or `--break-system-packages`.
 - [ ] Decide the updater contract. A pipx install must be upgraded by pipx (or a deliberately implemented and tested pipx-aware updater); a venv install must update that venv. Never assume `sys.executable -m pip` is writable.
-- [ ] If safe multi-environment self-update cannot be guaranteed, remove or narrow `--update` and provide accurate package-manager-specific upgrade instructions. Do not ship an updater that predictably fails on a supported installation.
+- [x] Narrow `--update` to writable virtual environments and add a separate pipx bootstrap/upgrade installer for GitHub Release assets. The installer verifies SHA256SUMS and never writes to system Python. Do not ship an updater that predictably fails on a supported installation.
 - [ ] Verify update discovery, stable/pre-release filtering, version comparison, asset selection, SHA-256 validation, canonical wheel filename handling, interrupted downloads, pip failure and temporary-file cleanup.
 - [ ] Verify upgrade from the previous supported release, clean reinstall, uninstall and recovery after a failed upgrade.
 - [ ] Ensure `disk-view`, `python -m disk_view`, `--help`, `--version`, manual-page installation and package metadata behave consistently for each supported method.
@@ -240,6 +240,15 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 - Commit [2b1fa93](https://github.com/zharia/disk_view/commit/2b1fa93480d904ee30d7c9e6f73ccc4de93bae9a) now maps only recognised true/false tokens, retains unrecognised booleans as unknown, rejects non-finite floats, and rejects usage percentages outside 0–100.
 - Commit [278343f](https://github.com/zharia/disk_view/commit/278343f36a1ff7769b6db6b082d80ca58f5fe6de) adds regression coverage for those cases.
 - CI run [52677169337](https://github.com/zharia/disk_view/actions/runs/52677169337) (#394) passed all four Python versions. Run [52677183760](https://github.com/zharia/disk_view/actions/runs/52677183760) (#395) also passed all four Python versions.
+
+
+### pipx bootstrap installer and CI integration
+
+- Commit [79b78de](https://github.com/zharia/disk_view/commit/79b78ded52a6613cc48f6b21f45920614719a936) adds `scripts/install_release.py`. It resolves the latest stable release, selects the version-matched wheel, downloads the SHA256SUMS manifest, verifies the wheel digest, and delegates installation to `pipx install --force` using a temporary canonical wheel filename. It does not invoke pip against the system interpreter.
+- Commit [47e6749](https://github.com/zharia/disk_view/commit/47e67491cb3af22a353f35ffc809c2faed6fd192) adds tests for asset selection, checksum enforcement, canonical filename, temporary cleanup, pipx absence and rejection of non-GitHub asset URLs.
+- CI now builds a wheel, installs it into a pipx-managed virtual environment, runs `disk-view --version`, and uninstalls it. This smoke test runs in the Python 3.12 matrix job because current pipx releases require Python 3.11 or newer. Private `PIPX_HOME`, `PIPX_BIN_DIR` and `PIPX_MAN_DIR` are set for hosted-runner isolation.
+- First pipx CI attempt failed because pipx defaulted to shared `/opt/pipx`; this was a runner configuration issue, not an application failure. Workflow commits [06733d5](https://github.com/zharia/disk_view/commit/06733d58a8aa9a18e7750e248224d98e21a0c92b) and [d02ae2a](https://github.com/zharia/disk_view/commit/d02ae2aee2e62acab0cd29086d883e2c43b88f70) now use private runner directories. Runs [52677853355](https://github.com/zharia/disk_view/actions/runs/52677853355) (#407) and [52677859259](https://github.com/zharia/disk_view/actions/runs/52677859259) (#408) were queued when recorded.
+- The installer does not install pipx itself. Users must install pipx using their distribution's package manager, then run the installer from a repository checkout. `~/.local/bin` must precede an older system-wide `disk-view` on PATH.
 
 ## 8. Definition of done
 
