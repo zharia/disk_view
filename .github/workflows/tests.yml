@@ -50,5 +50,11 @@ jobs:
           python -m pipx install --force dist/*.whl
           PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
           python -m pipx uninstall disk_view
+      - name: Audit runtime dependencies
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m venv "$RUNNER_TEMP/disk-view-audit"
+          "$RUNNER_TEMP/disk-view-audit/bin/pip" install pip-audit .
+          "$RUNNER_TEMP/disk-view-audit/bin/pip-audit" --strict
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
