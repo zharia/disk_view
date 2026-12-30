@@ -35,6 +35,18 @@ class AnalyticsEngineTests(unittest.TestCase):
         self.assertEqual(result["write_iops"], 30)
         self.assertAlmostEqual(result["read_write_ratio"], 0.25)
 
+    def test_missing_io_interval_breaks_rate_without_losing_capacity_sample(self):
+        engine = AnalyticsEngine()
+        engine.record("fs", 0, read_bytes=0, fs_total=10_000, fs_used=5_000)
+        engine.record(
+            "fs", 5, fs_total=10_000, fs_used=5_100, io_discontinuity=True
+        )
+        engine.record("fs", 10, read_bytes=100, fs_total=10_000, fs_used=5_200)
+        engine.record("fs", 15, read_bytes=200, fs_total=10_000, fs_used=5_300)
+        result = engine.summary("fs", 60)
+        self.assertEqual(result["read_bytes_per_second"], 20)
+        self.assertEqual(result["filesystem_growth_bytes_per_second"], 20)
+
     def test_counter_reset_starts_a_new_valid_interval(self):
         engine = AnalyticsEngine()
         engine.record("disk", 0, read_bytes=10_000, write_bytes=20_000)
