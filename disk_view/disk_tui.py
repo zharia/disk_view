@@ -93,6 +93,7 @@ class DiskVisualisationScreen(Screen):
     def on_mount(self) -> None:
         self.set_focus(None)
         self.refresh_visualisation()
+        self.call_after_refresh(self.set_focus, None)
 
     def on_key(self, event) -> None:
         if event.key == "r":
