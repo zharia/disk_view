@@ -172,3 +172,11 @@ This is an implementation-side adversarial review, not an independent second-par
 ## Final secondary-screen verification
 
 CI #633 confirms the visualisation filter/sort shortcuts, unfocused initial visualisation state, and usage-tree keyboard focus/expansion regressions across all four supported Python versions. The implementation-side adversarial review remains distinct from independent second-party approval.
+
+## Additional secondary-screen and confirmation keyboard regressions
+
+- Test commit: `9bdc9720f691ff5d5a3b50d536b66ac4ac1142ae`.
+- `test_diagnostics_screen_scrolls_and_returns_to_topology` exercises a long diagnostic payload, verifies the diagnostics viewport is scrollable, checks PageDown movement and verifies Escape returns to the topology screen.
+- `test_confirmation_dialog_focus_and_escape_are_non_affirmative` verifies Cancel receives initial focus, Tab reaches Confirm, Shift+Tab returns to Cancel, and Escape resolves the dialog as `False` without affirmative dispatch.
+- These close two previously identified automated keyboard-path gaps. They do not constitute the complete binding-collision matrix, host acceptance or independent review.
+- CI for this test commit and the subsequent documentation head is pending at the time of this evidence update; no CI pass is claimed until the exact-head run is inspected.
