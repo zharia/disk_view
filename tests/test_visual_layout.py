@@ -528,3 +528,42 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    async def test_diagnostics_screen_scrolls_and_returns_to_topology(self):
+        app = disk_tui.DiskTuiApp()
+        content = "\\n".join(f"kernel diagnostic line {index}" for index in range(120))
+        async with app.run_test(size=(80, 20)) as pilot:
+            await pilot.pause()
+            app._show_diagnostics(content, "fixture")
+            await pilot.pause()
+            self.assertEqual(app.screen.__class__.__name__, "DiagnosticsScreen")
+            scroll = app.screen.query_one("#diagnostics-scroll", VerticalScroll)
+            self.assertGreater(scroll.max_scroll_y, 0)
+            await pilot.press("pagedown")
+            await pilot.pause()
+            self.assertGreater(scroll.scroll_y, 0)
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
+
+    async def test_confirmation_dialog_focus_and_escape_are_non_affirmative(self):
+        app = disk_tui.DiskTuiApp()
+        results = []
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app.push_screen(
+                disk_tui.ConfirmOperationScreen("Confirm fixture action", "No operation is run."),
+                results.append,
+            )
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "cancel")
+            await pilot.press("tab")
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "confirm")
+            await pilot.press("shift+tab")
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "cancel")
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(results, [False])
+            self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
