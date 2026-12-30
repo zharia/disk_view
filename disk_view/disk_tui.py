@@ -19,6 +19,7 @@ import time
 from datetime import datetime
 
 from .disk_utils import DeviceManager
+from .analytics import AnalyticsEngine
 from .usage_tui import UsageScreen
 from .operation_screens import (
     CommandPaletteScreen, ConfirmOperationScreen, DiagnosticsScreen, HelpScreen,
@@ -169,6 +170,37 @@ class DiskVisualisationScreen(Screen):
         if event.select.id == "visual-sort" and event.value is not Select.BLANK:
             self.sort_mode = str(event.value)
             self.refresh_visualisation()
+
+
+class AnalyticsScreen(Screen):
+    """Read-only analytics for one selected storage identity."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Back"),
+        Binding("q", "app.pop_screen", "Back"),
+        Binding("r", "refresh_analytics", "Refresh"),
+    ]
+
+    def __init__(self, identity):
+        super().__init__()
+        self.identity = identity
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static("STORAGE ANALYTICS  ·  passive, in-memory observation", id="analytics-heading")
+        yield Static("", id="analytics-content", markup=False)
+        yield Footer()
+
+    def on_mount(self):
+        self.refresh_analytics()
+
+    def refresh_analytics(self):
+        self.query_one("#analytics-content", Static).update(
+            self.app._render_analytics(self.identity)
+        )
+
+    def action_refresh_analytics(self):
+        self.refresh_analytics()
 
 
 def terminal_uses_ascii(encoding=None, term=None):
@@ -341,6 +373,7 @@ class DiskTuiApp(App):
         ("H", "check_health", "Device health"),
         ("u", "usage_analysis", "Filesystem usage"),
         ("v", "show_visualisation", "Disk visualisation"),
+        ("a", "show_analytics", "Storage analytics"),
         ("c", "copy_identifier", "Copy identifiers"),
         ("o", "open_mount_point", "Open mount point"),
         ("d", "show_diagnostics", "Kernel diagnostics"),
@@ -373,7 +406,7 @@ class DiskTuiApp(App):
         self._last_filesystem_refresh_at = None
         self._refresh_in_flight = False
         self._refresh_interval_seconds = 30.0
-        self._filesystem_refresh_interval_seconds = 2.0
+        self._filesystem_refresh_interval_seconds = 15.0
         self._io_refresh_interval_seconds = 1.0
         self._filesystem_refresh_in_flight = False
         self._io_poll_in_flight = False
@@ -381,6 +414,7 @@ class DiskTuiApp(App):
         self._io_previous_at = None
         self._io_rates = {}
         self._io_history = {}
+        self._analytics = AnalyticsEngine(max_samples=900)
         self._health_poll_in_flight = False
         self._last_health_refresh_at = None
         self._topology_screen = None
@@ -959,6 +993,7 @@ class DiskTuiApp(App):
             ("Search inventory", "focus_search", "/"),
             ("Change sort order", "focus_sort", "s"),
             ("Disk visualisation", "show_visualisation", "v"),
+            ("Storage analytics", "show_analytics", "a"),
             ("Kernel diagnostics", "show_diagnostics", "d"),
             ("Keyboard help", "show_help", "?"),
         ]
@@ -993,6 +1028,79 @@ class DiskTuiApp(App):
     def action_show_visualisation(self):
         """Open the disk visualisation as a separate screen."""
         self.push_screen(DiskVisualisationScreen(self.search_query, self.sort_mode))
+
+    @staticmethod
+    def _analytics_identity(node):
+        """Bind history to kernel identity plus durable hardware/filesystem hints."""
+        return f"{node.id}|{node.serial or node.path or node.name}|{node.filesystem_uuid or ''}"
+
+    def action_show_analytics(self):
+        """Open passive analytics for the currently selected storage node."""
+        node = device_manager.storage_nodes.get(self.selected_node_id)
+        if node is None:
+            self.notify("Select a storage node before opening analytics.", severity="warning")
+            return
+        self.push_screen(AnalyticsScreen(self._analytics_identity(node)))
+
+    def _render_analytics(self, identity):
+        node = next((item for item in device_manager.storage_nodes.values()
+                     if self._analytics_identity(item) == identity), None)
+        if node is None:
+            return "The selected storage identity is no longer present. Return to topology and select it again."
+        summary = self._analytics.summary(identity, 300)
+        if summary["sample_count"] < 2:
+            return (
+                f"{node.name}  ·  {node.path or 'unknown path'}\\n\\n"
+                "PASSIVE STORAGE ANALYTICS\\n"
+                "Collecting the first valid telemetry interval…\\n"
+                "History is volatile and retained in memory only."
+            )
+        def rate(key):
+            return format_rate(summary.get(key))
+        def count_rate(key):
+            value = summary.get(key)
+            return "—" if value is None else f"{value:,.1f} ops/s"
+        read_ratio = summary.get("read_write_ratio")
+        ratio_text = "—" if read_ratio is None else f"{read_ratio * 100:.1f}% read / {(1-read_ratio) * 100:.1f}% write"
+        busy = summary.get("device_busy_percent")
+        busy_text = "—" if busy is None else f"{busy:.1f}%"
+        acceleration = summary.get("filesystem_acceleration_bytes_per_second_squared")
+        acceleration_text = "—" if acceleration is None else f"{acceleration * 3600 * 3600 / (1024 * 1024):+.3f} MiB/hour²"
+        growth = summary.get("filesystem_growth_bytes_per_second")
+        growth_text = rate("filesystem_growth_bytes_per_second")
+        seconds = summary.get("time_to_full_seconds")
+        if seconds is None:
+            forecast_text = "Unavailable — insufficient or non-positive growth"
+        else:
+            days, remainder = divmod(int(seconds), 86400)
+            hours = remainder // 3600
+            forecast_text = f"approximately {days}d {hours}h ({summary['forecast_quality']} confidence)"
+        ratio = summary.get("write_to_net_growth_ratio")
+        write_growth = "—" if ratio is None else f"{ratio:.2f}x device writes / net filesystem growth"
+        return (
+            f"{node.name}  ·  {node.path or 'unknown path'}\\n"
+            f"OBSERVATION  5 minutes  ·  {summary['sample_count']} in-memory samples\\n\\n"
+            "BLOCK I/O ACTIVITY\\n"
+            f"  Read throughput       {rate('read_bytes_per_second')}\\n"
+            f"  Write throughput      {rate('write_bytes_per_second')}\\n"
+            f"  Read operations       {count_rate('read_iops')}\\n"
+            f"  Write operations      {count_rate('write_iops')}\\n"
+            f"  Device busy           {busy_text}\\n"
+            f"  Read/write mix        {ratio_text}\\n\\n"
+            "FILESYSTEM CAPACITY DYNAMICS\\n"
+            f"  Capacity              {format_bytes(node.filesystem_size)}\\n"
+            f"  Used                  {format_bytes(node.filesystem_used)}\\n"
+            f"  Available to user     {format_bytes(node.filesystem_available)}\\n"
+            f"  Growth rate           {growth_text}\\n"
+            f"  Growth acceleration   {acceleration_text}\\n"
+            f"  Conditional time-full {forecast_text}\\n"
+            f"  Write/net-growth      {write_growth}\\n\\n"
+            "METHOD & LIMITATIONS\\n"
+            "  Read-only kernel counters and statvfs metadata; no directory crawl.\\n"
+            "  Rates are measured over the retained window; acceleration needs >=120s.\\n"
+            "  Forecast assumes recent positive growth continues; history resets on restart.\\n"
+            "  Analytics performs no persistent writes, benchmarks or SMART/NVMe queries."
+        )
 
     def action_focus_search(self):
         self.query_one("#search", Input).focus()
@@ -1272,14 +1380,15 @@ class DiskTuiApp(App):
             return
         self._io_poll_in_flight = True
         def work():
-            counters = device_manager.read_io_counters()
+            metrics = device_manager.read_io_metrics()
             sampled_at = time.monotonic()
-            self.call_from_thread(self._complete_io_sample, counters, sampled_at)
+            self.call_from_thread(self._complete_io_sample, metrics, sampled_at)
         self.run_worker(work, name="block-io-sample", group="block-io",
                         exclusive=True, thread=True, exit_on_error=False)
 
-    def _complete_io_sample(self, counters, sampled_at):
+    def _complete_io_sample(self, metrics, sampled_at):
         self._io_poll_in_flight = False
+        counters = {identity: (values[0], values[1]) for identity, values in metrics.items()}
         elapsed = sampled_at - self._io_previous_at if self._io_previous_at is not None else 0
         self._io_rates = calculate_io_rates(self._io_previous, counters, elapsed)
         for identity, (read_rate, write_rate) in self._io_rates.items():
@@ -1290,6 +1399,22 @@ class DiskTuiApp(App):
             )
             del history[:-300]
         active = set(counters)
+        nodes_by_id = device_manager.storage_nodes
+        for node_id, values in metrics.items():
+            node = nodes_by_id.get(node_id)
+            if node is None:
+                continue
+            self._analytics.record(
+                self._analytics_identity(node), sampled_at,
+                read_bytes=values[0], write_bytes=values[1],
+                read_ops=values[2], write_ops=values[3], busy_ms=values[4],
+                fs_total=node.filesystem_size if node.mount_points else None,
+                fs_used=node.filesystem_used if node.mount_points else None,
+                fs_available=node.filesystem_available if node.mount_points else None,
+            )
+        self._analytics.retain(
+            self._analytics_identity(node) for node in nodes_by_id.values()
+        )
         self._io_previous = dict(counters)
         self._io_previous_at = sampled_at
         for identity in list(self._io_history):
@@ -1298,6 +1423,8 @@ class DiskTuiApp(App):
                 self._io_rates.pop(identity, None)
         if isinstance(self.screen, DiskVisualisationScreen):
             self.screen.refresh_visualisation()
+        elif isinstance(self.screen, AnalyticsScreen):
+            self.screen.refresh_analytics()
         elif self.screen is self._topology_screen and self.selected_node_id:
             self._show_node_details(self.selected_node_id)
 
@@ -1350,6 +1477,9 @@ class DiskTuiApp(App):
             return
         self._last_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
         current_snapshot = inventory_snapshot(device_manager.storage_nodes)
+        self._analytics.retain(
+            self._analytics_identity(node) for node in device_manager.storage_nodes.values()
+        )
         changes = compare_inventory_snapshots(self._inventory_before_refresh, current_snapshot)
         self._last_inventory_changes = changes
         if self._inventory_before_refresh and any(changes.values()):
