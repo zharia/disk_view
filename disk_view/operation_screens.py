@@ -128,7 +128,7 @@ class HelpScreen(Screen):
                 "  p              Expand / collapse all\n"
                 "  Enter          Select the highlighted node\n"
                 "  Space          Expand / collapse the highlighted node\n"
-                "  i              Focus selected-object details\n"
+                "  i              Focus selected-object details\n"\n                "  b              Return to the previous visible selection\n"
                 "\nINSPECTION\n"
                 "  /              Search inventory\n"
                 "  s              Change sort order\n"
