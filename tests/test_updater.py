@@ -11,6 +11,17 @@ class ReleaseVersionTests(unittest.TestCase):
         self.assertGreater(updater._version_key("0.10.0"), updater._version_key("0.9.9"))
         self.assertEqual(updater._version_key("v1.2.3"), (1, 2, 3))
 
+    def test_interrupted_release_download_fails_closed(self):
+        with patch(
+            "disk_view.updater.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("connection reset"),
+        ):
+            with self.assertRaisesRegex(updater.UpdateError, "Could not retrieve release data"):
+                updater._read_url(
+                    "https://github.com/zharia/disk_view/releases/download/v0.4.1/SHA256SUMS",
+                    limit=1024,
+                )
+
     def test_missing_release_is_reported_clearly(self):
         error = __import__("urllib.error", fromlist=["HTTPError"]).HTTPError(
             updater.LATEST_RELEASE_URL, 404, "Not Found", None, None
