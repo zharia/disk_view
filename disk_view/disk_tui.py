@@ -327,6 +327,7 @@ class DiskTuiApp(App):
         self.b_idx = 0  # retained as harmless compatibility state for callers
         self.p_idx = 0
         self.selected_node_id = None
+        self._selection_history = []
         self.search_query = ""
         self.sort_mode = "name"
         self._node_tree = {}
