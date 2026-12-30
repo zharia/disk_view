@@ -19,7 +19,7 @@ The two update options are mutually exclusive. Neither is automatic.
 
 ## Update behaviour
 
-`--check-update` queries the GitHub Releases API for `zharia/disk_view` and compares the release tag with the installed package version.
+`--check-update` follows GitHub's latest-stable release redirect for `zharia/disk_view`, validates the release tag and checksum manifest, and compares the release version with the installed package version.
 
 `--update` performs these steps:
 
@@ -38,7 +38,7 @@ The updater does not use `sudo`, alter shell configuration, change the active Py
 
 The repository's **Publish Release** workflow runs the release-gating tests, builds a wheel and source distribution, generates `SHA256SUMS`, and publishes those assets as a GitHub Release.
 
-For the first release or a later manually selected version, run **Actions → Publish Release → Run workflow** and provide a stable `MAJOR.MINOR.PATCH` version without the `v` prefix. The workflow validates the version, commits the matching `pyproject.toml` version change to `master` when needed, and creates the release tag against that updated source. This keeps the tagged source distribution and the wheel metadata on the same version. It refuses an existing release tag.
+For the first release or a later manually selected version, run **Actions → Publish Release → Run workflow** and provide a stable `MAJOR.MINOR.PATCH` version without the `v` prefix. The workflow validates the version, commits matching `pyproject.toml` and man-page version changes to `master` when needed, and creates the release tag against that updated source. This keeps the tagged source distribution and the wheel metadata on the same version. It refuses an existing release tag.
 
 For a release prepared manually, update and commit `pyproject.toml` first, then push a matching `vMAJOR.MINOR.PATCH` tag. A pushed tag whose version differs from `pyproject.toml` is rejected before publication.
 
