@@ -53,7 +53,7 @@ The following are not to be treated as complete merely because related code exis
 - Live terminal acceptance of the topology and visualisation screens at narrow, medium and wide sizes.
 - Live observation of filesystem polling, block-I/O rates, health telemetry and device disappearance/reappearance on representative Linux hosts.
 - A supported installation and upgrade path that works with current Arch/CachyOS PEP 668 policy and does not require `--break-system-packages`.
-- A self-update design that behaves correctly for each supported installation method, including pipx-managed installations—or a clear decision to delegate upgrades to the package manager and remove unsupported self-update behaviour.
+- End-to-end validation of the self-update contract for virtual environments and pipx, plus a clean bootstrap/recovery path for the already-published 0.4.1 updater on PEP 668 systems.
 - A complete licence decision and repository licence file.
 - A declared and tested Linux distribution/support matrix.
 - End-to-end release rehearsal, clean-environment installation, upgrade, rollback/recovery guidance and uninstall verification.
@@ -207,10 +207,10 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 | W0 — Release control plane | **Complete** | Plan and cross-document links committed; current release workflow inspected; documentation commit `7576b37d9082d626e65e85668e651e9401149d77` passed CI run [52675983799](https://github.com/zharia/disk_view/actions/runs/52675983799), with all four Python 3.10–3.13 jobs successful. Published 0.4.1 asset bytes were not independently re-downloaded in this audit. |
 | W1 — Correctness and safety | In progress | INC-001–005 audit records and automated regressions exist; conduct a fresh 1.0-focused review. |
 | W2 — TUI polish/live acceptance | In progress | INC-006 automated work exists; live host/terminal acceptance and screenshot refresh remain. |
-| W3 — Install/update/removal | Blocked on design and implementation | 0.4.1 updater invokes pip in the running interpreter; PEP 668 failure has been reported on CachyOS. Correct installation-method-aware behaviour and test it. |
+| W3 — Install/update/removal | **Implementation in progress; acceptance blocked** | Development updater now detects a PEP 668-managed base interpreter and refuses before asset download or pip execution; regression tests added in commits `44c70f1` and `7c71916`. README, CLI reference and man page now state the guard and the 0.4.1 limitation. CI run 389 is pending. Still required: test the new code on a real PEP 668 host, verify pipx/venv install-upgrade-uninstall, and provide a safe bootstrap path for users still running 0.4.1. |
 | W4 — Packaging/compatibility/security | Planned | Existing wheel/sdist and import smoke tests; support matrix and dependency/security review remain. |
 | W5 — Documentation/licence/support | In progress | Existing README/CLI/man docs; licence decision, installation/troubleshooting guidance and final reconciliation remain. |
-| W6 — Release engineering | In progress | Release workflow and 0.4.1 exist; exact tagged-source verification, rehearsal and 1.0 candidate gates remain. |
+| W6 — Release engineering | **Implementation in progress** | Release workflow now prepares the versioned source first, runs release-gating tests against that exact source commit, records its SHA, and targets the release tag at that SHA (`a552a82`). CI run 389 is pending. Still required: successful workflow validation, clean-room release rehearsal, published-asset checksum verification and upgrade/rollback test. |
 
 ## 7. Verification record
 
@@ -222,6 +222,16 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 - Verified job steps: dependency installation, application/test compilation, Ruff checks, wheel and source-distribution build plus smoke test, and regression suite.
 - Scope of this evidence: it verifies the repository's automated software checks at this commit. It does **not** validate the accuracy of every prose statement, live terminal behaviour, physical storage operations, installation on CachyOS, or the published 0.4.1 asset contents.
 - Cross-document retrieval check: the README, development index, roadmap, INC-006 and CLI reference were fetched from the default branch after the edits; their intended 1.0 references and PEP 668 policy text are present.
+
+
+### Updater safety and release-source integrity changes
+
+- Updater guard: commit [44c70f1](https://github.com/zharia/disk_view/commit/44c70f1d4fcca82c5716399f8ece4d0c924613a5) checks the PEP 668 marker in the base interpreter and refuses a self-update before downloading assets or invoking pip. Virtual environments, including pipx environments, are not rejected by this check.
+- Regression coverage: commit [7c71916](https://github.com/zharia/disk_view/commit/7c7191641bd176931172ff7f2e398efc0521689d) tests the PEP 668 refusal path and verifies that a virtual environment is not misclassified.
+- Release-source integrity: commit [a552a82](https://github.com/zharia/disk_view/commit/a552a828eba052bfdbcca0bb83bd7dc696d631c8) moves release-gating tests after version preparation, captures the exact source commit SHA, and directs the release tag to that SHA. The build therefore runs against the source commit intended to be tagged rather than relying on the moving `master` ref.
+- User documentation: commits [edf649a](https://github.com/zharia/disk_view/commit/edf649a482485d1ce8776da75d23027559e2f9bd), [27e61da](https://github.com/zharia/disk_view/commit/27e61daef260661e8776bbb4f3a51f94b0f74e12), [044cd3e](https://github.com/zharia/disk_view/commit/044cd3e7beb663d0482e7577804dbbd0a316f448) and [00544af](https://github.com/zharia/disk_view/commit/00544af58ea036d93f3aeff460381d515aa5ae59) reconcile the README, CLI reference and manual with the new behaviour and its legacy 0.4.1 limitation.
+- CI: [run 52676861554](https://github.com/zharia/disk_view/actions/runs/52676861554), workflow run #389, was queued when this record was prepared. Do not treat these changes as verified until that run completes successfully.
+- Important limitation: this code change does not alter the already-published 0.4.1 wheel. A user whose only installed copy is 0.4.1 on a PEP 668-managed base interpreter still needs a separate supported bootstrap route; that route has not yet been proven.
 
 ## 8. Definition of done
 
