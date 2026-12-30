@@ -63,7 +63,10 @@ class ReleaseInstallTests(unittest.TestCase):
 
         def run_and_capture(args, **kwargs):
             observed_path.append(args[-1])
-            self.assertTrue(__import__("pathlib").Path(args[-1]).is_file())
+            from pathlib import Path
+            candidate = Path(args[-1])
+            self.assertTrue(candidate.is_file())
+            self.assertEqual(candidate.name, self.release.wheel_name)
             return Mock(returncode=0)
 
         with patch.object(updater, "check_for_update", return_value=(self.release, True)), patch.object(
