@@ -1,6 +1,6 @@
 # Disk View 1.0 — Golden Path to Production
 
-**Status:** Active release programme  
+**Status:** Active release programme — W0 documentation/control-plane audit complete; W1–W6 remain open  
 **Current published baseline:** 0.4.1  
 **Target:** First production-quality 1.0 release  
 **Governing rule:** Ship a trustworthy, installable, supportable storage application before adding further storage-management scope.
@@ -69,9 +69,9 @@ Workstreams may proceed in parallel when dependencies permit. The numbered order
 **Objective:** Make the 1.0 target, status and evidence unambiguous.
 
 - [x] Create this authoritative 1.0 plan.
-- [ ] Reconcile every project index and roadmap with this plan.
-- [ ] Audit the current default-branch state, release workflow, published 0.4.1 assets and latest CI evidence.
-- [ ] Create a single release checklist and ensure every remaining item has an owner/workstream, acceptance criterion and evidence location.
+- [x] Reconcile the README, development index, roadmap, INC-006 record and CLI reference with this plan.
+- [x] Audit the current `master` documentation state, release workflow and latest CI evidence. The published 0.4.1 asset contents have not been independently re-downloaded in this audit.
+- [x] Establish this single release checklist/status ledger with workstreams, acceptance criteria and evidence requirements.
 
 **Exit:** There is one coherent, current account of what remains before 1.0; no stale status or contradictory release claim remains in primary documentation.
 
@@ -204,7 +204,7 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 
 | Workstream | Status | Current evidence / outstanding work |
 |---|---|---|
-| W0 — Release control plane | Active | This plan created; cross-document reconciliation and current-state audit remain. |
+| W0 — Release control plane | **Complete** | Plan and cross-document links committed; current release workflow inspected; documentation commit `7576b37d9082d626e65e85668e651e9401149d77` passed CI run [52675983799](https://github.com/zharia/disk_view/actions/runs/52675983799), with all four Python 3.10–3.13 jobs successful. Published 0.4.1 asset bytes were not independently re-downloaded in this audit. |
 | W1 — Correctness and safety | In progress | INC-001–005 audit records and automated regressions exist; conduct a fresh 1.0-focused review. |
 | W2 — TUI polish/live acceptance | In progress | INC-006 automated work exists; live host/terminal acceptance and screenshot refresh remain. |
 | W3 — Install/update/removal | Blocked on design and implementation | 0.4.1 updater invokes pip in the running interpreter; PEP 668 failure has been reported on CachyOS. Correct installation-method-aware behaviour and test it. |
@@ -212,12 +212,23 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 | W5 — Documentation/licence/support | In progress | Existing README/CLI/man docs; licence decision, installation/troubleshooting guidance and final reconciliation remain. |
 | W6 — Release engineering | In progress | Release workflow and 0.4.1 exist; exact tagged-source verification, rehearsal and 1.0 candidate gates remain. |
 
-## 7. Definition of done
+## 7. Verification record
+
+### Documentation/control-plane change
+
+- Latest documentation commit: `7576b37d9082d626e65e85668e651e9401149d77`.
+- CI: [run 52675983799](https://github.com/zharia/disk_view/actions/runs/52675983799), workflow run #381.
+- Result: **success**; Python 3.10, 3.11, 3.12 and 3.13 jobs all completed successfully.
+- Verified job steps: dependency installation, application/test compilation, Ruff checks, wheel and source-distribution build plus smoke test, and regression suite.
+- Scope of this evidence: it verifies the repository's automated software checks at this commit. It does **not** validate the accuracy of every prose statement, live terminal behaviour, physical storage operations, installation on CachyOS, or the published 0.4.1 asset contents.
+- Cross-document retrieval check: the README, development index, roadmap, INC-006 and CLI reference were fetched from the default branch after the edits; their intended 1.0 references and PEP 668 policy text are present.
+
+## 8. Definition of done
 
 Disk View 1.0 is done when every mandatory gate in section 5 is closed with evidence; all workstreams have an accepted exit record; the release candidate is built from the exact tagged commit; published artefacts pass independent checksum and clean-install verification; and the user-facing documentation describes the actual release.
 
 Until then, describe the application as a pre-1.0 release. Do not substitute a date, a feature count, a green unit-test run or a successful GitHub publication for production readiness.
 
-## 8. Change control
+## 9. Change control
 
 Any proposal to add scope before 1.0 must state which release gate it satisfies, what it displaces, and why it is necessary for the 1.0 product promise. New storage mutation capabilities are deferred by default. Changes to the release gates require an explicit documented decision, not silent omission.
