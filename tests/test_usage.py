@@ -169,6 +169,9 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory:
             for index in range(30):
                 (Path(directory) / f"fixture-file-{index}").write_text("usage fixture")
+            nested = Path(directory) / "nested"
+            nested.mkdir()
+            (nested / "large-file").write_bytes(b"x" * 1000)
             for size in ((55, 15), (140, 40)):
                 app = DiskTuiApp()
                 async with app.run_test(size=size) as pilot:
@@ -178,8 +181,17 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsInstance(screen.query_one("#usage-tree", Tree), Tree)
                     tree = screen.query_one("#usage-tree", Tree)
                     self.assertGreater(tree.size.height, 0)
+                    self.assertEqual(app.focused.id, "usage-tree")
                     if size[0] < 60:
                         self.assertGreater(tree.max_scroll_y, 0)
+                    await pilot.press("j")
+                    await pilot.pause()
+                    selected = tree.cursor_node
+                    if selected.children:
+                        self.assertTrue(selected.is_collapsed)
+                        await pilot.press("enter")
+                        await pilot.pause()
+                        self.assertTrue(selected.is_expanded)
                     self.assertIn(directory, str(screen.query_one("#usage-heading").render()))
 
 
