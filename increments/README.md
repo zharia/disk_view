@@ -33,7 +33,7 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-004 | Filesystem usage analysis | **Complete — M3 passed** |
 | INC-005 | Safe, advanced storage operations | **Complete — M4 passed** |
 | INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual review outstanding** |
-| INC-007 | Terminal-native product polish | **Planned — five milestones and fifteen sprints defined; implementation not started** |
+| INC-007 | Terminal-native product polish | **Planned — five milestones and eighteen sprints defined; implementation not started** |
 
 See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory. INC-006 restores the original visual disk layout on the hardened storage model. [INC-007 — Terminal-native product polish](INC-007-terminal-product-polish.md) is the next scoped product-quality programme: five milestones covering visual consistency, storage information architecture, telemetry presentation, keyboard discoverability, and resilience/accessibility/live acceptance. INC-007 is planned, not implemented; it contributes directly to 1.0 workstream W2.
 
