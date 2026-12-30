@@ -134,8 +134,9 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
         manager._health_cache = {}
         try:
             app = disk_tui.DiskTuiApp()
-            with patch.object(manager, "read_io_metrics", return_value={}), \\
-                    patch.object(manager, "refresh_filesystem_capacity", return_value=0):
+            with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
+                manager, "refresh_filesystem_capacity", return_value=0
+            ):
                 async with app.run_test() as pilot:
                     await pilot.pause()
                     app.selected_node_id = node.id
