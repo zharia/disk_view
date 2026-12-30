@@ -100,6 +100,14 @@ class ReleaseInstallTests(unittest.TestCase):
                 updater.install_latest_release("0.3.0", runner=Mock())
         read.assert_not_called()
 
+    def test_pep668_marker_in_base_interpreter_is_detected(self):
+        with patch.object(updater.sys, "prefix", "/usr"), patch.object(
+            updater.sys, "base_prefix", "/usr"
+        ), patch.object(updater.sysconfig, "get_path", return_value="/usr/lib/python3.13"), patch.object(
+            updater.Path, "is_file", return_value=True
+        ):
+            self.assertTrue(updater._is_externally_managed_environment())
+
     def test_virtual_environment_is_not_treated_as_pep668_managed(self):
         with patch.object(updater.sys, "prefix", "/venv"), patch.object(
             updater.sys, "base_prefix", "/usr"
