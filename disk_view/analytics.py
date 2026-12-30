@@ -239,7 +239,9 @@ class AnalyticsEngine:
         }
         if field not in allowed:
             raise ValueError("unsupported analytics series")
-        history = self._samples.get(identity, ())
+        history = self._valid_suffix(
+            list(self._samples.get(identity, ())), "capacity_discontinuity"
+        )
         if not history:
             return ()
         latest = history[-1].timestamp
