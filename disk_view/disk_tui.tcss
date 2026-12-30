@@ -280,3 +280,33 @@ Tree > .tree--cursor {
     height: auto;
     color: $text-primary;
 }
+
+
+#usage-heading {
+    height: auto;
+    min-height: 3;
+    max-height: 5;
+    padding: 1 2;
+    background: $surface-overview;
+    color: $text-overview;
+    text-style: bold;
+    overflow-x: auto;
+}
+
+#usage-status {
+    height: auto;
+    min-height: 2;
+    padding: 0 2;
+    color: $text-secondary;
+    background: $surface-toolbar;
+}
+
+#usage-tree {
+    height: 1fr;
+    margin: 1;
+    padding: 0 1;
+    border: round $accent;
+    background: $surface-panel;
+    color: $text-primary;
+    overflow: auto;
+}
