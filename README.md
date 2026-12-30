@@ -163,6 +163,7 @@ disk-view
 | `v` | Open the dedicated disk visualisation screen |
 | `a` | Open passive storage analytics for the selected node |
 | `Esc` (visualisation screen) | Return to the topology screen |
+| `Esc` (analytics screen) | Return to the topology screen |
 | `c` | Copy selected device and filesystem identifiers |
 | `o` | Open the selected mount point in the desktop file manager |
 | `d` | View recent kernel warnings and errors |
@@ -170,7 +171,7 @@ disk-view
 | `Ctrl+P` | Open the searchable command palette (uses existing action handlers) |
 | `?` | Open keyboard help |\n| `q` | Quit / return from secondary screens |
 
-The topology explorer is the primary screen. Press `Ctrl+P` to search the command palette or `?` for keyboard help. Palette actions dispatch through the same handlers as the keyboard shortcuts, so guarded mount, unmount and eject confirmations remain in force. Press `v` to open a separate, full-screen disk visualisation; the two views are never squeezed into the same workspace. The visualisation has its own filter and sort controls and shows each physical disk with its partition/filesystem cards. Each filesystem card includes a used-capacity graph and a distinct free-space graph based on available-to-user capacity; any reserved or unavailable remainder is distinguished rather than mislabelled as free. Missing or contradictory measurements are reported as unavailable instead of being fabricated. Press `Esc` or `q` on the visualisation screen to return to the topology tree. The topology screen retains its existing `j`, `k`, `h`, `l`, `Enter`, `Space` and `p` navigation semantics. Press `u` on a mounted filesystem node to launch a read-only directory scan. The usage view reports apparent and allocated sizes separately, skips nested mounts and symlinks, and supports `c` to cancel, `r` to rescan, and `Esc` to return.
+The topology explorer is the primary screen. Press `Ctrl+P` to search the command palette or `?` for keyboard help. Palette actions dispatch through the same handlers as the keyboard shortcuts, so guarded mount, unmount and eject confirmations remain in force. Press `v` to open a separate, full-screen disk visualisation; press `a` on a selected storage node to open passive analytics. Analytics offers 5-minute, 15-minute and 1-hour in-memory windows; its history is discarded when Disk View exits. The two views are never squeezed into the same workspace. The visualisation has its own filter and sort controls and shows each physical disk with its partition/filesystem cards. Each filesystem card includes a used-capacity graph and a distinct free-space graph based on available-to-user capacity; any reserved or unavailable remainder is distinguished rather than mislabelled as free. Missing or contradictory measurements are reported as unavailable instead of being fabricated. Press `Esc` or `q` on the visualisation screen to return to the topology tree. The topology screen retains its existing `j`, `k`, `h`, `l`, `Enter`, `Space` and `p` navigation semantics. Press `u` on a mounted filesystem node to launch a read-only directory scan. The usage view reports apparent and allocated sizes separately, skips nested mounts and symlinks, and supports `c` to cancel, `r` to rescan, and `Esc` to return.
 
 ## Safety and operational notes
 
