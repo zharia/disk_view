@@ -43,7 +43,7 @@ class IOTelemetryTests(unittest.TestCase):
         from disk_view.disk_tui import DiskTuiApp
 
         app = DiskTuiApp()
-        app._io_history["disk"] = [(10.0, 20.0), None] * 150
+        app._io_history["disk"] = [(10.0, 20.0)] * 10 + [None] * 290
         with patch("disk_view.disk_tui.terminal_uses_ascii", return_value=True):
             trace = app._io_sparkline("disk", 0)
         self.assertEqual(len(trace), 30)
