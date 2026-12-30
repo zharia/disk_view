@@ -9,7 +9,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         manual = Path("man/disk-view.1").read_text(encoding="utf-8")
         project_version = re.search(r'(?m)^version = "([^"]+)"$', project)
         manual_version = re.search(
-            r'(?m)^\\.TH DISK-VIEW 1 "[^"]+" "disk_view ([^"]+)" "User Commands"$',
+            r'(?m)^\.TH DISK-VIEW 1 "[^"]+" "disk_view ([^"]+)" "User Commands"$',
             manual,
         )
         self.assertIsNotNone(project_version, "pyproject.toml version is missing")
