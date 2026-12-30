@@ -239,8 +239,9 @@ class AnalyticsEngine:
         }
         if field not in allowed:
             raise ValueError("unsupported analytics series")
+        discontinuity = "capacity_discontinuity" if field.startswith("fs_") else "io_discontinuity"
         history = self._valid_suffix(
-            list(self._samples.get(identity, ())), "capacity_discontinuity"
+            list(self._samples.get(identity, ())), discontinuity
         )
         if not history:
             return ()
