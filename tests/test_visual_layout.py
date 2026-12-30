@@ -1,6 +1,7 @@
 """Regression coverage for the restored, additive visual disk overview."""
 import unittest
-from pathlib import Path\nfrom unittest.mock import patch
+from pathlib import Path
+from unittest.mock import patch
 
 from rich.console import Console
 from textual.widgets import Tree
