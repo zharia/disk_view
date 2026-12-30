@@ -7,7 +7,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from disk_view.usage import scan_directory
-from disk_view.usage_tui import UsageScreen
+from disk_view.usage_tui import UsageScreen\nfrom disk_view.disk_tui import DiskTuiApp\nfrom textual.widgets import Tree
 
 
 class UsageScannerTests(unittest.TestCase):
@@ -160,6 +160,22 @@ class UsageScannerTests(unittest.TestCase):
         finally:
             import shutil
             shutil.rmtree(outside)
+
+
+class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_usage_screen_remains_scrollable_at_narrow_and_wide_sizes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "fixture-file").write_text("usage fixture")
+            for size in ((55, 15), (140, 40)):
+                app = DiskTuiApp()
+                async with app.run_test(size=size) as pilot:
+                    app.push_screen(UsageScreen(directory))
+                    await pilot.pause(0.1)
+                    screen = app.screen
+                    self.assertIsInstance(screen.query_one("#usage-tree", Tree), Tree)
+                    self.assertGreater(screen.query_one("#usage-tree", Tree).size.height, 0)
+                    self.assertEqual(screen.query_one("#usage-tree", Tree).styles.overflow_y, "auto")
+                    self.assertIn(directory, str(screen.query_one("#usage-heading").render()))
 
 
 
