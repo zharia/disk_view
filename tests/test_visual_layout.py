@@ -215,6 +215,24 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertGreater(len(tree.root.children), 0)
 
+    async def test_details_preserve_multiple_mounts_layer_links_and_unknown_types(self):
+        node = self.manager._storage_nodes["part:8:1"]
+        node.filesystem_type = "vendor_fs_unknown"
+        node.mount_points = ["/", "/srv/data"]
+        node.backing_devices = ["/dev/sda1", "/dev/dm-0"]
+        node.holders = ["/dev/mapper/crypt-root"]
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._show_node_details(node.id)
+            rendered = str(app.query_one("#details").render())
+            self.assertIn("vendor_fs_unknown", rendered)
+            self.assertIn("/, /srv/data", rendered)
+            self.assertIn("/dev/sda1, /dev/dm-0", rendered)
+            self.assertIn("/dev/mapper/crypt-root", rendered)
+            self.assertIn("BLOCK CAPACITY", rendered)
+            self.assertIn("FILESYSTEM CAPACITY", rendered)
+
     async def test_long_device_path_and_uuid_remain_inspectable_in_details(self):
         node = self.manager._storage_nodes["part:8:1"]
         node.path = "/dev/mapper/" + "storage-layer-" * 8
