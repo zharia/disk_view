@@ -156,7 +156,7 @@ disk-view
 | `M` | Unmount the selected filesystem-bearing node |
 | `r` | Refresh the storage inventory |
 | `p` | Expand or collapse all top-level branches |
-| `i` | Focus the selected-node details panel |
+| `i` | Focus the selected-node details panel |\n| `b` | Return to the previous visible storage selection |
 | `u` | Open filesystem usage analysis for the selected mounted node |
 | `v` | Open the dedicated disk visualisation screen |
 | `Esc` (visualisation screen) | Return to the topology screen |
