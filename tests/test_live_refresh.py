@@ -57,6 +57,16 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(changes["capacity"], ["part:a1"])
         self.assertEqual(changes["mounts"], ["part:a1"])
         self.assertFalse(any(disk_tui.compare_inventory_snapshots(after, after).values()))
+        ordinary_write = dict(before)
+        ordinary_write["part:a1"] = (
+            "/dev/sda1", "part", 900, 100 * 1024**3,
+            40 * 1024**3 + 1024**2, 50 * 1024**3 - 1024**2,
+            "ext4", ("/",),
+        )
+        self.assertEqual(
+            disk_tui.compare_inventory_snapshots(before, ordinary_write)["capacity"],
+            [],
+        )
 
     async def test_health_status_changes_are_reported_only_on_transitions(self):
         changes = disk_tui.compare_health_statuses(
