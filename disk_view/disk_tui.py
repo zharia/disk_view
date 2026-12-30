@@ -1483,20 +1483,23 @@ class DiskTuiApp(App):
         )
         capacity_recorded = False
         if analytics_due:
-            for node_id, values in metrics.items():
-                node = nodes_by_id.get(node_id)
-                if node is None:
-                    continue
+            for node_id, node in nodes_by_id.items():
+                values = metrics.get(node_id)
                 sample_capacity = capacity_due and bool(node.mount_points)
                 self._analytics.record(
                     self._analytics_identity(node), sampled_at,
-                    read_bytes=values[0], write_bytes=values[1],
-                    read_ops=values[2], write_ops=values[3],
-                    read_ms=values[4], write_ms=values[5],
-                    busy_ms=values[6], weighted_io_ms=values[7],
+                    read_bytes=values[0] if values is not None else None,
+                    write_bytes=values[1] if values is not None else None,
+                    read_ops=values[2] if values is not None else None,
+                    write_ops=values[3] if values is not None else None,
+                    read_ms=values[4] if values is not None else None,
+                    write_ms=values[5] if values is not None else None,
+                    busy_ms=values[6] if values is not None else None,
+                    weighted_io_ms=values[7] if values is not None else None,
                     fs_total=node.filesystem_size if sample_capacity else None,
                     fs_used=node.filesystem_used if sample_capacity else None,
                     fs_available=node.filesystem_available if sample_capacity else None,
+                    io_discontinuity=values is None,
                 )
                 capacity_recorded = capacity_recorded or sample_capacity
             self._analytics_sample_at = sampled_at
