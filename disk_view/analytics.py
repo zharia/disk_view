@@ -16,7 +16,10 @@ class AnalyticsSample:
     write_bytes: int | None = None
     read_ops: int | None = None
     write_ops: int | None = None
+    read_ms: int | None = None
+    write_ms: int | None = None
     busy_ms: int | None = None
+    weighted_io_ms: int | None = None
     fs_total: int | None = None
     fs_used: int | None = None
     fs_available: int | None = None
@@ -53,7 +56,9 @@ class AnalyticsEngine:
         self, identity: str, timestamp: float, *,
         read_bytes: int | None = None, write_bytes: int | None = None,
         read_ops: int | None = None, write_ops: int | None = None,
-        busy_ms: int | None = None, fs_total: int | None = None,
+        read_ms: int | None = None, write_ms: int | None = None,
+        busy_ms: int | None = None, weighted_io_ms: int | None = None,
+        fs_total: int | None = None,
         fs_used: int | None = None, fs_available: int | None = None,
     ) -> bool:
         """Append a monotonic sample; return False for invalid time ordering."""
@@ -70,7 +75,10 @@ class AnalyticsEngine:
                 (previous.write_bytes, write_bytes),
                 (previous.read_ops, read_ops),
                 (previous.write_ops, write_ops),
+                (previous.read_ms, read_ms),
+                (previous.write_ms, write_ms),
                 (previous.busy_ms, busy_ms),
+                (previous.weighted_io_ms, weighted_io_ms),
             )
         ))
         previous_capacity = next(
@@ -83,7 +91,9 @@ class AnalyticsEngine:
         )
         history.append(AnalyticsSample(
             timestamp=timestamp, read_bytes=read_bytes, write_bytes=write_bytes,
-            read_ops=read_ops, write_ops=write_ops, busy_ms=busy_ms,
+            read_ops=read_ops, write_ops=write_ops,
+            read_ms=read_ms, write_ms=write_ms,
+            busy_ms=busy_ms, weighted_io_ms=weighted_io_ms,
             fs_total=fs_total, fs_used=fs_used, fs_available=fs_available,
             io_discontinuity=io_discontinuity,
             capacity_discontinuity=capacity_discontinuity,
@@ -167,6 +177,9 @@ class AnalyticsEngine:
             "read_iops": self._rate(io_points, "read_ops", window_seconds),
             "write_iops": self._rate(io_points, "write_ops", window_seconds),
             "device_busy_percent": None,
+            "average_queue_depth": None,
+            "average_read_latency_ms": None,
+            "average_write_latency_ms": None,
             "read_write_ratio": None,
             "write_to_net_growth_ratio": None,
             "filesystem_growth_bytes_per_second": self._rate(
@@ -203,6 +216,35 @@ class AnalyticsEngine:
                 result["read_write_ratio"] = read_rate / total
         if len(io_points) >= 2:
             elapsed = io_points[-1].timestamp - io_points[0].timestamp
+            first_io, last_io = io_points[0], io_points[-1]
+            if elapsed > 0 and first_io.weighted_io_ms is not None and last_io.weighted_io_ms is not None:
+                weighted_delta = last_io.weighted_io_ms - first_io.weighted_io_ms
+                if weighted_delta >= 0:
+                    result["average_queue_depth"] = weighted_delta / (elapsed * 1000)
+            read_ops_delta = (
+                last_io.read_ops - first_io.read_ops
+                if last_io.read_ops is not None and first_io.read_ops is not None
+                and last_io.read_ops >= first_io.read_ops else None
+            )
+            write_ops_delta = (
+                last_io.write_ops - first_io.write_ops
+                if last_io.write_ops is not None and first_io.write_ops is not None
+                and last_io.write_ops >= first_io.write_ops else None
+            )
+            read_ms_delta = (
+                last_io.read_ms - first_io.read_ms
+                if last_io.read_ms is not None and first_io.read_ms is not None
+                and last_io.read_ms >= first_io.read_ms else None
+            )
+            write_ms_delta = (
+                last_io.write_ms - first_io.write_ms
+                if last_io.write_ms is not None and first_io.write_ms is not None
+                and last_io.write_ms >= first_io.write_ms else None
+            )
+            if read_ops_delta and read_ms_delta is not None:
+                result["average_read_latency_ms"] = read_ms_delta / read_ops_delta
+            if write_ops_delta and write_ms_delta is not None:
+                result["average_write_latency_ms"] = write_ms_delta / write_ops_delta
             busy_delta = (
                 io_points[-1].busy_ms - io_points[0].busy_ms
                 if io_points[-1].busy_ms is not None and io_points[0].busy_ms is not None
