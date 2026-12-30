@@ -347,7 +347,9 @@ class DiskTuiApp(App):
         self._io_history = {}
         self._health_poll_in_flight = False
         self._last_health_refresh_at = None
-        self._topology_screen = None\n        self._inventory_before_refresh = {}\n        self._last_inventory_changes = {"added": [], "removed": [], "capacity": [], "mounts": []}
+        self._topology_screen = None
+        self._inventory_before_refresh = {}
+        self._last_inventory_changes = {"added": [], "removed": [], "capacity": [], "mounts": []}
 
     def compose(self) -> ComposeResult:
         yield Header()
