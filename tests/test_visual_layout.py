@@ -169,6 +169,21 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
 
+    async def test_no_search_matches_are_explicit_and_reversible(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            search = app.query_one("#search")
+            search.value = "no-such-storage-object"
+            await pilot.pause()
+            tree = app.query_one("#topology", Tree)
+            self.assertIn("0 matching", str(tree.root.label))
+            self.assertEqual(len(tree.root.children), 0)
+            self.assertIn("no matches", str(app.query_one("#details").render()).casefold())
+            search.value = ""
+            await pilot.pause()
+            self.assertGreater(len(tree.root.children), 0)
+
     async def test_long_device_path_and_uuid_remain_inspectable_in_details(self):
         node = self.manager._storage_nodes["part:8:1"]
         node.path = "/dev/mapper/" + "storage-layer-" * 8
