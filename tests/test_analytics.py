@@ -104,6 +104,22 @@ class AnalyticsEngineTests(unittest.TestCase):
                       fs_used=6_000, fs_available=4_000)
         self.assertEqual(engine.summary("fs", 60)["write_to_net_growth_ratio"], 4.0)
 
+    def test_average_latency_and_queue_depth(self):
+        engine = AnalyticsEngine()
+        engine.record(
+            "disk", 0, read_ops=0, write_ops=0, read_ms=0, write_ms=0,
+            busy_ms=0, weighted_io_ms=0,
+        )
+        engine.record(
+            "disk", 10, read_ops=10, write_ops=20, read_ms=100,
+            write_ms=400, busy_ms=5_000, weighted_io_ms=20_000,
+        )
+        result = engine.summary("disk", 60)
+        self.assertEqual(result["average_read_latency_ms"], 10)
+        self.assertEqual(result["average_write_latency_ms"], 20)
+        self.assertEqual(result["average_queue_depth"], 2)
+        self.assertEqual(result["device_busy_percent"], 50)
+
     def test_device_busy_percentage_is_clamped_and_finite(self):
         engine = AnalyticsEngine()
         engine.record("disk", 0, busy_ms=0)
