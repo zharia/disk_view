@@ -413,11 +413,11 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 ### Delivered source changes
 
 - `disk_view/analytics.py`: bounded per-identity in-memory history (900 samples maximum), monotonic timestamp validation, counter-reset and filesystem-capacity discontinuity handling, median-smoothed throughput/IOPS and filesystem growth rates, read/write byte mix, device busy percentage, capacity acceleration, descriptive device-write/net-growth ratio, and qualified time-to-full estimates.
-- `disk_view/disk_utils.py`: added `read_io_metrics()` using existing Linux sysfs block-stat counters (bytes, operations and busy milliseconds); retained `read_io_counters()` as a compatibility projection. This reads kernel-exported counters and does not issue block-device I/O.
+- `disk_view/disk_utils.py`: added `read_io_metrics()` using existing Linux sysfs block-stat counters (bytes, operations, cumulative read/write milliseconds, busy milliseconds and weighted I/O milliseconds); retained `read_io_counters()` as a compatibility projection. This reads kernel-exported counters and does not issue block-device I/O.
 - `disk_view/disk_tui.py`: integrated analytics into the existing one-second block-counter sampling path; no second block-polling loop. Filesystem metadata sampling is set to 15 seconds. Analytics identities incorporate kernel node identity plus serial/path and filesystem UUID hints; histories for removed identities are discarded. Added the dedicated analytics screen, `a` shortcut and command-palette action.
 - `disk_view/disk_tui.tcss` and `disk_view/operation_screens.py`: added screen styling and keyboard/help guidance.
 - `tests/test_analytics.py`: deterministic coverage for bounded history, monotonicity, throughput, IOPS, ratios, counter resets, growth, time-to-full, acceleration, smoothing/outliers, capacity changes across sparse samples, identity eviction and analytics-screen navigation.
-- `tests/test_io_telemetry.py`: added sysfs operation-count and busy-time parsing coverage.
+- `tests/test_io_telemetry.py`: added sysfs operation-count, latency, busy-time and weighted-queue parsing coverage.
 - `README.md`: documented the feature as in progress, its shortcut, sampling cadence and passive-observer limits.
 
 ### Startup and shutdown behaviour
@@ -438,7 +438,7 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 | 1.3 — Counter continuity and data quality | Reset, monotonicity, capacity-change and identity-retention handling implemented | Deterministic tests authored; CI pending |
 | 2.1 — Delta and rate engine | Median-smoothed byte rates and IOPS implemented | Deterministic tests authored; CI pending |
 | 2.2 — Rolling windows and smoothing | Five-minute window and median interval aggregation implemented | Outlier and bounded-history tests authored; CI pending |
-| 2.3 — Ratios and workload characterisation | Read/write byte mix, device busy and descriptive write/net-growth ratio implemented | Ratio and busy-time tests authored; CI pending |
+| 2.3 — Ratios and workload characterisation | Read/write byte mix, device busy, average read/write latency, average queue depth and descriptive write/net-growth ratio implemented | Ratio, latency, queue-depth and busy-time tests authored; CI pending |
 | 3.1 — Derivatives and acceleration | Median-smoothed two-half capacity acceleration with 120-second minimum history | Synthetic acceleration test authored; CI pending |
 | 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative tests authored; CI pending |
 | 3.3 — Trend quality primitives | Data-quality gating and a sustained write-intensity classifier implemented; it is descriptive only and never changes sampling or triggers actions | Synthetic baseline/burst tests authored; CI pending |
@@ -452,6 +452,8 @@ The first CI attempts exposed a test-fixture interaction: eagerly sampling `stat
 
 **Verified intermediate baseline:** GitHub Actions run [#52722674336](https://github.com/zharia/disk_view/actions/runs/52722674336), exact head `6e346bb723922892461c1e2c6390dd7d244d1a97`, passed all **188 tests** on Python 3.10, 3.11, 3.12 and 3.13. This run includes the initial analytics engine, TUI screen, sampling cadence, and time-window/trace presentation before the subsequent workload-signal and window-boundary refinements.
 
-**Current source checkpoint:** `6012ea43c3042693dedc0aff465aa415281764b1`. Its exact-head GitHub Actions run is [#52723233033](https://github.com/zharia/disk_view/actions/runs/52723233033), queued when this record was updated. Later commits add the sustained-write classifier, series discontinuity handling and full-window graph downsampling; these are not yet represented by the intermediate green run. Do not mark the increment complete until the latest exact-head CI matrix passes and the remaining live-host/resource checks are completed.
+**Verified analytical baseline:** run [#52723467148](https://github.com/zharia/disk_view/actions/runs/52723467148), exact head `2aec7aeab8d59d3fdb1edd53d8643aa310872683`, passed **190 tests** on Python 3.10–3.13, including the workload classifier, time-window selection and corrected window-boundary tests. This run predates the final latency/queue-depth additions.
+
+**Current source checkpoint:** `42c7416ca4a185fc4297254e632a4e85f424d35d`. Its exact-head GitHub Actions run is [#52723839907](https://github.com/zharia/disk_view/actions/runs/52723839907), queued when this record was updated. The latest additions expose read/write latency and average queue depth from existing cumulative kernel counters. Do not mark the increment complete until this exact-head CI matrix passes and the remaining live-host/resource checks are completed.
 
 **Remaining acceptance work:** verify the latest exact-head CI result; profile CPU/memory over a sustained session; review responsive analytics presentation; capture genuine host evidence using naturally occurring activity only. No synthetic disk workload is permitted.
