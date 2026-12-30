@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import subprocess
 import sys
@@ -13,10 +12,11 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 from typing import Callable
 
 REPOSITORY = "zharia/disk_view"
-LATEST_RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+LATEST_RELEASE_URL = f"https://github.com/{REPOSITORY}/releases/latest"
 USER_AGENT = "Disk-View-Updater"
 REQUEST_TIMEOUT = 20
 MAX_ASSET_BYTES = 128 * 1024 * 1024
@@ -47,16 +47,12 @@ def _version_key(value: str) -> tuple[int, int, int]:
 def _read_url(url: str, *, limit: int) -> bytes:
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
+        headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"},
     )
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
             data = response.read(limit + 1)
     except urllib.error.HTTPError as exc:
-        if exc.code == 404 and url == LATEST_RELEASE_API:
-            raise UpdateError(
-                f"No published stable release exists yet for {REPOSITORY}."
-            ) from exc
         raise UpdateError(f"Could not retrieve release data: {exc}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise UpdateError(f"Could not retrieve release data: {exc}") from exc
@@ -65,66 +61,76 @@ def _read_url(url: str, *, limit: int) -> bytes:
     return data
 
 
-def _github_asset_url(value: object, name: str) -> str:
-    if not isinstance(value, str):
-        raise UpdateError(f"Release is missing the download URL for {name}.")
-    from urllib.parse import urlparse
-
-    parsed = urlparse(value)
-    if parsed.scheme != "https" or parsed.hostname != "github.com":
-        raise UpdateError(f"Refusing non-GitHub or non-HTTPS release asset URL for {name}.")
-    return value
-
-
-def fetch_latest_release() -> Release:
-    """Fetch and validate the latest stable release and its required assets."""
+def _latest_release_tag() -> str:
+    """Resolve GitHub's latest-stable redirect without consuming API rate limits."""
+    request = urllib.request.Request(
+        LATEST_RELEASE_URL,
+        headers={"User-Agent": USER_AGENT},
+    )
     try:
-        payload = json.loads(_read_url(LATEST_RELEASE_API, limit=MAX_CHECKSUM_BYTES))
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise UpdateError("GitHub returned an invalid release response.") from exc
-    if not isinstance(payload, dict) or payload.get("draft") or payload.get("prerelease"):
-        raise UpdateError("GitHub did not return a published stable release.")
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            final_url = response.geturl()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise UpdateError(
+                f"No published stable release exists yet for {REPOSITORY}."
+            ) from exc
+        raise UpdateError(f"Could not resolve the latest GitHub release: {exc}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise UpdateError(f"Could not resolve the latest GitHub release: {exc}") from exc
+    parsed = urlparse(final_url)
+    if parsed.scheme != "https" or parsed.hostname != "github.com":
+        raise UpdateError("GitHub latest-release redirect left github.com.")
+    path = parsed.path.rstrip("/")
+    prefix = f"/{REPOSITORY}/releases/tag/"
+    if not path.startswith(prefix):
+        raise UpdateError("GitHub did not redirect to a stable release tag.")
+    return unquote(path[len(prefix):])
 
-    tag = payload.get("tag_name")
-    if not isinstance(tag, str):
-        raise UpdateError("The latest release has no valid tag.")
-    release_version = tag[1:] if tag.startswith("v") else tag
-    _version_key(release_version)
 
-    assets = payload.get("assets")
-    if not isinstance(assets, list):
-        raise UpdateError("The latest release does not contain an asset list.")
-    expected_prefix = f"disk_view-{release_version.replace('-', '_')}-"
-    wheel = next(
-        (
-            asset for asset in assets
-            if isinstance(asset, dict)
-            and isinstance(asset.get("name"), str)
-            and asset["name"].startswith(expected_prefix)
-            and asset["name"].endswith(".whl")
-        ),
-        None,
-    )
-    checksums = next(
-        (
-            asset for asset in assets
-            if isinstance(asset, dict) and asset.get("name") == "SHA256SUMS"
-        ),
-        None,
-    )
-    if wheel is None or checksums is None:
+def _wheel_name_from_manifest(manifest: bytes, version: str) -> str:
+    try:
+        content = manifest.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise UpdateError("The release checksum manifest is not valid UTF-8.") from exc
+    prefix = f"disk_view-{version}-"
+    wheels = []
+    for line in content.splitlines():
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\\s+\\*?(.+)", line.strip())
+        if match and match.group(2).startswith(prefix) and match.group(2).endswith(".whl"):
+            wheels.append(match.group(2))
+    if len(wheels) != 1:
         raise UpdateError(
-            f"Release {tag} is incomplete: expected a version-matched wheel and SHA256SUMS."
+            f"Expected exactly one version-matched wheel in SHA256SUMS; found {len(wheels)}."
         )
+    return wheels[0]
+
+
+def fetch_latest_release(
+    latest_tag: Callable[[], str] = _latest_release_tag,
+    *,
+    read_url: Callable[..., bytes] = _read_url,
+) -> Release:
+    """Fetch the latest stable tag and validate its wheel/checksum assets."""
+    tag = latest_tag()
+    release_version = tag[1:] if isinstance(tag, str) and tag.startswith("v") else tag
+    _version_key(release_version)
+    if not isinstance(tag, str) or not tag.startswith("v"):
+        raise UpdateError("The latest release tag must use the vMAJOR.MINOR.PATCH form.")
+    checksums_url = (
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/SHA256SUMS"
+    )
+    manifest = read_url(checksums_url, limit=MAX_CHECKSUM_BYTES)
+    wheel_name = _wheel_name_from_manifest(manifest, release_version)
+    wheel_url = (
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/{wheel_name}"
+    )
     return Release(
         version=release_version,
         tag=tag,
-        wheel_name=wheel["name"],
-        wheel_url=_github_asset_url(wheel.get("browser_download_url"), wheel["name"]),
-        checksums_url=_github_asset_url(
-            checksums.get("browser_download_url"), "SHA256SUMS"
-        ),
-        published_at=payload.get("published_at"),
+        wheel_name=wheel_name,
+        wheel_url=wheel_url,
+        checksums_url=checksums_url,
     )
 
 
