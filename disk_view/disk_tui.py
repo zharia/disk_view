@@ -236,13 +236,31 @@ def inventory_snapshot(nodes):
     }
 
 
+def _material_capacity_change(previous, current):
+    """Ignore ordinary small write churn; report topology or material capacity shifts."""
+    if previous[2:4] != current[2:4]:
+        return True
+    old_total, new_total = previous[3], current[3]
+    total = new_total if new_total is not None else old_total
+    if total is None:
+        return previous[4:6] != current[4:6]
+    threshold = max(64 * 1024 * 1024, int(total * 0.01))
+    for old_value, new_value in zip(previous[4:6], current[4:6]):
+        if old_value is None or new_value is None:
+            if old_value != new_value:
+                return True
+        elif abs(old_value - new_value) >= threshold:
+            return True
+    return False
+
+
 def compare_inventory_snapshots(previous, current):
     """Summarise material inventory changes without generating per-poll noise."""
     added = sorted(current.keys() - previous.keys())
     removed = sorted(previous.keys() - current.keys())
     capacity = sorted(
         identity for identity in previous.keys() & current.keys()
-        if previous[identity][2:6] != current[identity][2:6]
+        if _material_capacity_change(previous[identity], current[identity])
     )
     mounts = sorted(
         identity for identity in previous.keys() & current.keys()
