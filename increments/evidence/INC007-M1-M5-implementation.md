@@ -80,3 +80,13 @@
 8. Close each criterion only with exact commit, test output, matching CI head SHA, and host evidence where the criterion requires it.
 
 **Acceptance decision:** INC-007 remains open. This packet records implemented work and outstanding gates; it is not a completion certificate.
+
+
+## Follow-on implementation update
+
+- Palette availability is now scoped to the topology screen and to the selected node. Health and eject commands are offered only for physical disks with the required removable/USB classification; usage/open-mount commands require observed mount targets; mount/unmount commands require a resolved partition and use the existing mounted-state checks.
+- Keyboard help now includes Enter/Space and the visualisation/usage screen navigation bindings.
+- CLI reference and manual page now document Ctrl+P, contextual help, Enter and Space. README describes the read/write trace and terminal fallback.
+- ASCII activity traces now render unknown gaps with ASCII punctuation as well as ASCII bars and borders.
+- Additional regressions cover contextual palette availability, ASCII graph rendering, ASCII trace gaps and small terminal height.
+- These additions are implementation/test work only; exact-commit CI and host acceptance remain required.
