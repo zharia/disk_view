@@ -433,18 +433,18 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 
 | Sprint | Implementation status | Verification status |
 |---|---|---|
-| 1.1 — Source and semantics audit | Complete at source level; existing sysfs and `statvfs` paths reused | Review recorded; CI pending |
-| 1.2 — Bounded in-memory sampling | Integrated into existing sampling lifecycle; 900-sample per-identity bound | Automated tests authored; CI pending |
-| 1.3 — Counter continuity and data quality | Reset, monotonicity, capacity-change and identity-retention handling implemented | Deterministic tests authored; CI pending |
-| 2.1 — Delta and rate engine | Median-smoothed byte rates and IOPS implemented | Deterministic tests authored; CI pending |
-| 2.2 — Rolling windows and smoothing | Five-minute window and median interval aggregation implemented | Outlier and bounded-history tests authored; CI pending |
-| 2.3 — Ratios and workload characterisation | Read/write byte mix, device busy, average read/write latency, average queue depth and descriptive write/net-growth ratio implemented | Ratio, latency, queue-depth and busy-time tests authored; CI pending |
-| 3.1 — Derivatives and acceleration | Median-smoothed two-half capacity acceleration with 120-second minimum history | Synthetic acceleration test authored; CI pending |
-| 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative tests authored; CI pending |
-| 3.3 — Trend quality primitives | Data-quality gating and a sustained write-intensity classifier implemented; it is descriptive only and never changes sampling or triggers actions | Synthetic baseline/burst tests authored; CI pending |
-| 4.1 — Analytics view and navigation | Dedicated screen, `a` shortcut and command palette entry implemented | Textual navigation test authored; CI pending |
-| 4.2 — Graphs, summaries and explanation | Capacity and read/write throughput traces follow the 5m/15m/1h selection; labelled summaries and uncertainty text implemented | Series-window and screen-selection tests authored; CI pending |
-| 4.3 — Performance, observer effect and live host | Single sampler path and bounded buffers implemented; no persistent analytics store | Resource profiling and genuine live-host acceptance outstanding |
+| 1.1 — Source and semantics audit | Complete at source level; existing sysfs and `statvfs` paths reused | Automated CI verified; live-host source/semantics review open |
+| 1.2 — Bounded in-memory sampling | Integrated into existing sampling lifecycle; 900 samples × 64 identities maximum | Cadence, identity and lifecycle tests passed CI; sustained resource profiling open |
+| 1.3 — Counter continuity and data quality | Reset, monotonicity, missing-interval, capacity-change and identity-retention handling implemented | Deterministic tests passed CI |
+| 2.1 — Delta and rate engine | Median-smoothed byte rates and IOPS implemented | Deterministic tests passed CI |
+| 2.2 — Rolling windows and smoothing | 5m/15m/1h windows and median interval aggregation implemented | Window-boundary, outlier and series tests passed CI |
+| 2.3 — Ratios and workload characterisation | Read/write byte mix, device busy, average read/write latency, average queue depth and descriptive write/net-growth ratio implemented | Ratio, latency, queue-depth and busy-time tests passed CI |
+| 3.1 — Derivatives and acceleration | Median-smoothed two-half capacity acceleration with 120-second minimum history | Synthetic acceleration and insufficient-history tests passed CI |
+| 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative and data-quality tests passed CI |
+| 3.3 — Trend quality primitives | Data-quality gating and sustained write-intensity classifier implemented; descriptive only, never changes sampling or triggers actions | Synthetic baseline/change tests passed CI |
+| 4.1 — Analytics view and navigation | Dedicated screen, `a` shortcut, command-palette entry, time selector and return navigation implemented | Textual screen/navigation tests passed CI |
+| 4.2 — Graphs, summaries and explanation | Capacity and read/write throughput traces follow the 5m/15m/1h selection; labelled summaries and uncertainty text implemented | Series-window and screen-selection tests passed CI; live terminal visual review open |
+| 4.3 — Performance, observer effect and live host | Single sampler path, bounded buffers and no-persistent-store design implemented | CI no-file/no-subprocess checks passed; sustained CPU/memory profiling and genuine live-host acceptance outstanding |
 
 ### CI and acceptance evidence
 
@@ -456,6 +456,8 @@ The first CI attempts exposed a test-fixture interaction: eagerly sampling `stat
 
 **Verified sampling integration:** run [#52725918003](https://github.com/zharia/disk_view/actions/runs/52725918003), exact head `df3c1aba165176fce22184e6d357d937fadb3454`, passed **195 tests** on Python 3.10–3.13. This includes the analytics UI navigation/time-window test, independent filesystem-growth sampling when block counters are unavailable, and the explicit 1s/5s/15s cadence assertions.
 
-**Current source checkpoint:** `6b9ec413c6f29e47540a608ba2dbe1acac55b218`. Its exact-head GitHub Actions run is [#52726056936](https://github.com/zharia/disk_view/actions/runs/52726056936), in progress when this record was updated. This final source refinement prioritises the selected identity when the global 64-identity history ceiling is reached. Do not mark the increment complete until this exact-head CI matrix passes and the remaining live-host/resource checks are completed.
+**Verified source checkpoint:** `6b9ec413c6f29e47540a608ba2dbe1acac55b218`. Exact-head GitHub Actions run [#52726056936](https://github.com/zharia/disk_view/actions/runs/52726056936) passed all four Python jobs and **195 tests per job**. It also passed compileall, Ruff (`E4,E7,E9,F`), wheel build and wheel-import smoke test. The selected-identity LRU refinement is included in this verified commit.
+
+The implementation evidence packet is [INC-008 M1–M4 implementation evidence](evidence/INC008-M1-M4-implementation.md). A documentation-only follow-on commit records this evidence; its exact-head CI run is [#52726670627](https://github.com/zharia/disk_view/actions/runs/52726670627) and was running when the packet was added. The feature implementation is automated-CI verified; do not mark the increment complete until the remaining sustained-resource and genuine live-host checks are completed.
 
 **Remaining acceptance work:** verify the latest exact-head CI result; profile CPU/memory over a sustained session; review responsive analytics presentation; capture genuine host evidence using naturally occurring activity only. No synthetic disk workload is permitted.
