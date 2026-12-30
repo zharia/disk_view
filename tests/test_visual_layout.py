@@ -131,6 +131,19 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
 
+    async def test_previous_selection_uses_stable_node_identity(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            tree = app.query_one("#topology", Tree)
+            await pilot.press("j")
+            await pilot.pause()
+            self.assertEqual(app.selected_node_id, "part:8:1")
+            await pilot.press("b")
+            await pilot.pause()
+            self.assertEqual(app.selected_node_id, "disk:8:0")
+            self.assertEqual(tree.cursor_node.data, "disk:8:0")
+
     async def test_search_root_reports_match_count(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
