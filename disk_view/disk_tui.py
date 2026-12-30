@@ -1084,6 +1084,8 @@ class DiskTuiApp(App):
         window_label = {
             300: "5 minutes", 900: "15 minutes", 3600: "1 hour",
         }.get(window_seconds, f"{window_seconds} seconds")
+        sample_age = max(0.0, time.monotonic() - summary["latest_sample_timestamp"])
+        freshness = "stale" if sample_age > 30 else f"fresh, {sample_age:.0f}s ago"
         if summary["sample_count"] < 2:
             return (
                 f"{node.name}  ·  {node.path or 'unknown path'}\n\n"
@@ -1142,7 +1144,7 @@ class DiskTuiApp(App):
         write_trace = self._analytics_rate_trace(identity, "write_bytes", window_seconds)
         return (
             f"{node.name}  ·  {node.path or 'unknown path'}\n"
-            f"OBSERVATION  {window_label}  ·  {summary['window_sample_count']} in-memory samples\n\n"
+            f"OBSERVATION  {window_label}  ·  {summary['window_sample_count']} samples  ·  {freshness}\n\n"
             "BLOCK I/O ACTIVITY\n"
             f"  Read throughput       {rate('read_bytes_per_second')}\n"
             f"  Write throughput      {rate('write_bytes_per_second')}\n"
