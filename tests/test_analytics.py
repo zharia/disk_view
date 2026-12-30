@@ -464,6 +464,8 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Unique mounted filesystems", output)
                 self.assertIn("1 identities", output)
                 self.assertIn("No universal drive score", output)
+                self.assertIn("IOPS means completed operations per second", output)
+                self.assertIn("average number of outstanding requests", output)
                 self.assertNotIn("loop0", output)
                 self.assertLessEqual(
                     max(len(line) for line in output.splitlines()), width,

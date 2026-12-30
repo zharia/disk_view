@@ -1480,7 +1480,7 @@ class DiskTuiApp(App):
             )
             body.add_row(
                 Text("RESPONSE", style="#a9bfd1"),
-                Text(f"busy {metric(busy, '%')}  q {metric(queue)}", style="#d5e5f3"),
+                Text(f"busy {metric(busy, '%')}  queue {metric(queue)}", style="#d5e5f3"),
                 Text(f"latency R {metric(read_latency, 'ms')} / W {metric(write_latency, 'ms')}", style="#91a7b8"),
             )
             model = node.model or node.vendor or "model not reported"
@@ -1576,7 +1576,10 @@ class DiskTuiApp(App):
         reference_note = Text(
             "No universal drive score: throughput is summed across disk-class nodes; "
             "device response and performance references remain device-specific. "
-            "Partitions and mapper layers are excluded from disk totals to avoid parent/child double-counting.",
+            "Partitions and mapper layers are excluded from disk totals to avoid parent/child double-counting. "
+            "IOPS means completed operations per second; busy is the percentage of elapsed time with I/O in progress; "
+            "queue depth is the average number of outstanding requests; latency is milliseconds per completed operation. "
+            "Traffic share uses measured read + write throughput only where both counters are available.",
             style="#a9bfd1",
         )
         capacity_note = Text(
@@ -1587,7 +1590,7 @@ class DiskTuiApp(App):
         return Group(
             panel("SYSTEM I/O  ·  SUM OF DISK-CLASS DEVICES", io_overview, "#285276"),
             panel(f"AGGREGATE TREND  ·  {window_label}", trend, "#42627d"),
-            Text("PER-DEVICE CONTRIBUTION  ·  BARS SHARE ONE ABSOLUTE RATE SCALE", style="bold #9eb7ca"),
+            Text("PER-DEVICE THROUGHPUT  ·  MiB/s  ·  SHARED ABSOLUTE BAR SCALE", style="bold #9eb7ca"),
             *device_panels,
             panel("FILESYSTEM FOOTPRINT  ·  UNIQUE MOUNTED IDENTITIES", Group(capacity, filesystem_table, capacity_note), "#285276"),
             panel("INTERPRETATION", reference_note, "#46613f"),
