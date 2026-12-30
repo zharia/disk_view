@@ -128,6 +128,15 @@ class AnalyticsEngineTests(unittest.TestCase):
         self.assertEqual(result["device_busy_percent"], 50.0)
         self.assertTrue(math.isfinite(result["device_busy_percent"]))
 
+    def test_total_identity_history_is_bounded_with_recent_use_eviction(self):
+        engine = AnalyticsEngine(max_samples=3, max_identities=2)
+        engine.record("one", 0, read_bytes=0)
+        engine.record("two", 0, read_bytes=0)
+        engine.record("one", 1, read_bytes=1)
+        engine.record("three", 0, read_bytes=0)
+        self.assertEqual(engine.identities(), ("one", "three"))
+        self.assertEqual(engine.memory_sample_count(), 3)
+
     def test_identity_retention_discards_removed_devices(self):
         engine = AnalyticsEngine()
         engine.record("one", 0, read_bytes=0)
