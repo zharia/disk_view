@@ -490,3 +490,8 @@ A second analytics level has been added. Press **A** on the topology screen for 
 The disk subtotal includes Linux nodes whose `lsblk` type is `disk`; partitions and mapper layers are not added to their parent disk totals. The filesystem subtotal is explicitly a sum of unique mounted filesystem identities, not raw physical-media capacity. Missing device data is reflected in coverage rather than silently treated as zero. No overall score is calculated; performance interpretation remains per device.
 
 The overview reuses the existing 1-second block-counter poll and 5-second analytics admission. It creates no sampler, persistent history, benchmark, directory crawl or device interrogation. Screen refreshes are attached to the existing telemetry, `statvfs` and inventory completion paths.
+
+
+### Device-local historical reference — 30 December 2026
+
+The per-device detail view now compares the selected-window median read/write rate with the preceding available retained-history window for that same device. It shows the prior-window median, observed 95th percentile and percentage deviation. Comparison history is bounded by the existing in-memory 900-sample limit; for long selected windows the available preceding comparison window may be shorter and is labelled with its actual duration. At least 12 valid prior intervals are required. Until then the view says that the reference is warming up. These values describe observed behaviour, not advertised hardware capability. The aggregate device cards also show each disk's deviation from its own preceding median; they never compare one drive's quality against another's.

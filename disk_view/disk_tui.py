@@ -1198,6 +1198,85 @@ class DiskTuiApp(App):
             if node.mount_points else node.path
         ))
 
+
+    def _analytics_local_reference(self, identity, counter, window_seconds):
+        """Compare a device's selected-window median with its preceding retained history.
+
+        The reference is deliberately device-local. Its median and 95th percentile
+        describe observed rates, not a hardware capability or vendor specification.
+        """
+        if counter not in {"read_bytes", "write_bytes"}:
+            raise ValueError("unsupported reference counter")
+        summary = self._analytics.summary(identity, window_seconds)
+        latest = summary.get("latest_sample_timestamp")
+        if latest is None:
+            return {"available": False, "reason": "waiting for samples"}
+
+        current_key = f"{counter}_per_second"
+        current = summary.get(current_key)
+        history_window = (
+            self._analytics.max_samples * self._analytics_sample_interval_seconds
+        )
+        observed = self._analytics.rate_series(identity, counter, history_window)
+        if len(observed) < 2:
+            return {"available": False, "reason": "insufficient retained history"}
+
+        first_timestamp = observed[0][0]
+        preceding_end = latest - window_seconds
+        preceding_span = preceding_end - first_timestamp
+        baseline_window = min(window_seconds, preceding_span)
+        if baseline_window < 60:
+            return {"available": False, "reason": "waiting for a preceding comparison window"}
+
+        baseline_start = preceding_end - baseline_window
+        baseline_values = [
+            value for timestamp, value in observed
+            if baseline_start < timestamp <= preceding_end
+        ]
+        if len(baseline_values) < 12:
+            return {
+                "available": False,
+                "reason": "need at least 12 valid prior intervals",
+                "sample_count": len(baseline_values),
+                "window_seconds": baseline_window,
+                "current": current,
+            }
+
+        ordered = sorted(baseline_values)
+        count = len(ordered)
+        middle = count // 2
+        baseline_median = (
+            ordered[middle] if count % 2
+            else (ordered[middle - 1] + ordered[middle]) / 2
+        )
+        p95 = ordered[round((count - 1) * 0.95)]
+        change_percent = (
+            ((current / baseline_median) - 1) * 100
+            if current is not None and baseline_median > 0 else None
+        )
+        return {
+            "available": True,
+            "current": current,
+            "median": baseline_median,
+            "p95": p95,
+            "change_percent": change_percent,
+            "window_seconds": baseline_window,
+            "sample_count": count,
+        }
+
+    @staticmethod
+    def _format_reference_change(reference):
+        if not reference.get("available"):
+            return "warming"
+        current = reference.get("current")
+        baseline = reference.get("median")
+        if current is None:
+            return "current unavailable"
+        if baseline == 0:
+            return "new activity" if current > 0 else "idle"
+        change = reference.get("change_percent")
+        return "—" if change is None else f"{change:+.0f}%"
+
     def _aggregate_rate_trace(self, identities, counter, window_seconds):
         """Sum only timestamps for which every included disk has a valid rate."""
         series = [
@@ -1386,8 +1465,19 @@ class DiskTuiApp(App):
             body.add_row(Text("WRITE", style="#e4ad71"), Text(format_rate(write_rate), style="#e4ad71"), rate_bar(write_rate))
             body.add_row(
                 Text("IOPS", style="#a9bfd1"),
-                Text(f"R {metric(summary.get('read_iops'), '/s')}  W {metric(summary.get('write_iops'), '/s')}", style="#d5e5f3"),
+                Text(f"R {metric(summary.get('read_iops'), ' ops/s')}  W {metric(summary.get('write_iops'), ' ops/s')}", style="#d5e5f3"),
                 Text(share, style="#91a7b8"),
+            )
+            read_reference = self._analytics_local_reference(item["identity"], "read_bytes", window_seconds)
+            write_reference = self._analytics_local_reference(item["identity"], "write_bytes", window_seconds)
+            body.add_row(
+                Text("VS OWN", style="#a9bfd1"),
+                Text(
+                    f"Read {self._format_reference_change(read_reference)}  /  "
+                    f"Write {self._format_reference_change(write_reference)}",
+                    style="#d8cfad",
+                ),
+                Text("versus prior device history", style="#91a7b8"),
             )
             body.add_row(
                 Text("RESPONSE", style="#a9bfd1"),
@@ -1845,6 +1935,38 @@ class DiskTuiApp(App):
         outlook.add_row(Text(forecast_note, style="#718b9f"), Text(""))
         outlook.add_row(Text("Write / net-growth ratio", style="#a9bfd1"), Text(write_growth_text, style="#e6f1ff"))
 
+        reference_table = Table.grid(padding=(0, 1), expand=True)
+        reference_table.add_column(width=7)
+        reference_table.add_column(ratio=1)
+        for label, counter, accent in (
+            ("READ", "read_bytes", "#86b9ff"),
+            ("WRITE", "write_bytes", "#e4ad71"),
+        ):
+            reference = self._analytics_local_reference(identity, counter, window_seconds)
+            if reference.get("available"):
+                duration = reference["window_seconds"]
+                duration_label = f"previous {duration / 60:.0f} min"
+                change = self._format_reference_change(reference)
+                explanation = (
+                    f"Current {format_rate(reference['current'])}  ·  "
+                    f"{duration_label} median {format_rate(reference['median'])}  ·  "
+                    f"prior P95 {format_rate(reference['p95'])}  ·  {change}"
+                )
+            else:
+                explanation = (
+                    f"Reference warming up: {reference.get('reason', 'insufficient history')}. "
+                    "Unknown is not zero."
+                )
+            reference_table.add_row(Text(label, style=f"bold {accent}"), Text(explanation, style="#d5e5f3"))
+        reference_table.add_row(
+            Text("NOTE", style="bold #a9bfd1"),
+            Text(
+                "The reference is this device's preceding retained history, not a hardware maximum. "
+                "The 95th percentile is an observed envelope, not a performance rating.",
+                style="#91a7b8",
+            ),
+        )
+
         return Group(
             hero_panel,
             Columns(
@@ -1865,6 +1987,7 @@ class DiskTuiApp(App):
                 ],
                 equal=True, expand=True, padding=(0, 1),
             ),
+            panel("DEVICE-LOCAL PERFORMANCE REFERENCE", reference_table, "#8b7d57"),
             method_panel(),
         )
 

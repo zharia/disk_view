@@ -107,3 +107,8 @@ Aggregation safeguards:
 - No universal performance score is calculated. Throughput contributions can be summed; quality and performance comparisons remain device-specific.
 
 The system overview refreshes through the existing I/O, filesystem-capacity and inventory callbacks. Sampling cadence and the read-only observer contract are unchanged. Dedicated regression tests exercise parent/partition non-double-counting, duplicate filesystem identities, aggregate arithmetic, terminal widths and navigation from system overview to device detail.
+
+
+## 8. Device-local historical references — 30 December 2026
+
+Each device detail view now presents its current selected-window median read/write rate against its own preceding retained-history window. The reference shows prior median, observed P95 and percentage deviation. The comparison requires at least 12 valid prior intervals and reports warming/insufficient history until the gate is met. The available preceding window is bounded by the 900-sample in-memory history and its actual duration is shown. The P95 is an observed historical envelope, not a hardware maximum or rating. Aggregate device cards show the same per-device deviation labels; no cross-device performance score or shared baseline is calculated.
