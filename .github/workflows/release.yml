@@ -44,30 +44,58 @@ jobs:
             VERSION="${GITHUB_REF_NAME#v}"
           fi
           python - "$VERSION" <<'PY'
+          import os
           import re
           import sys
+          from datetime import datetime, timezone
           from pathlib import Path
 
           version = sys.argv[1]
           if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
               raise SystemExit(f"Invalid stable release version: {version}")
           path = Path("pyproject.toml")
-          text = path.read_text(encoding="utf-8")
-          current = re.search(r'(?m)^version = "([^"]+)"$', text)
+          project_text = path.read_text(encoding="utf-8")
+          current = re.search(r'(?m)^version = "([^"]+)"$', project_text)
           if current is None:
               raise SystemExit("Could not read the project version from pyproject.toml")
-          if version != current.group(1):
-              if __import__("os").environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
-                  raise SystemExit(
-                      f"Tag v{version} does not match pyproject.toml version {current.group(1)}"
-                  )
-              updated = re.sub(
+          dispatch = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+          if not dispatch and version != current.group(1):
+              raise SystemExit(
+                  f"Tag v{version} does not match pyproject.toml version {current.group(1)}"
+              )
+          if dispatch and version != current.group(1):
+              project_text = re.sub(
                   r'(?m)^version = "[^"]+"$',
                   f'version = "{version}"',
-                  text,
+                  project_text,
                   count=1,
               )
-              path.write_text(updated, encoding="utf-8")
+              path.write_text(project_text, encoding="utf-8")
+
+          manual_path = Path("man/disk-view.1")
+          manual_text = manual_path.read_text(encoding="utf-8")
+          manual = re.search(
+              r'(?m)^\.TH DISK-VIEW 1 "([^"]+)" "disk_view ([^"]+)" "User Commands"$',
+              manual_text,
+          )
+          if manual is None:
+              raise SystemExit("Could not read the version header from man/disk-view.1")
+          if not dispatch and manual.group(2) != version:
+              raise SystemExit(
+                  f"Tag v{version} does not match man page version {manual.group(2)}"
+              )
+          if dispatch:
+              release_date = datetime.now(timezone.utc).strftime("%d %B %Y")
+              header = (
+                  f'.TH DISK-VIEW 1 "{release_date}" "disk_view {version}" "User Commands"'
+              )
+              manual_text = re.sub(
+                  r'(?m)^\.TH DISK-VIEW 1 "[^"]+" "disk_view [^"]+" "User Commands"$',
+                  lambda _: header,
+                  manual_text,
+                  count=1,
+              )
+              manual_path.write_text(manual_text, encoding="utf-8")
           PY
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
@@ -76,7 +104,7 @@ jobs:
             fi
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pyproject.toml
+            git add pyproject.toml man/disk-view.1
             if ! git diff --cached --quiet; then
               git commit -m "Set package version for v${VERSION}"
               git push origin HEAD:master
