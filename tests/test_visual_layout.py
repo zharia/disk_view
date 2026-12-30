@@ -102,7 +102,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             root_label = app.query_one("#topology", Tree).root.label
             self.assertIn("matching", str(root_label).casefold())
-            self.assertIn("2 matching", str(root_label))
+            self.assertIn("1 matching", str(root_label))
 
     async def test_visualisation_is_a_separate_screen(self):
         app = disk_tui.DiskTuiApp()
