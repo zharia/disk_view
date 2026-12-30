@@ -13,11 +13,35 @@ class ReleaseVersionTests(unittest.TestCase):
 
     def test_missing_release_is_reported_clearly(self):
         error = __import__("urllib.error", fromlist=["HTTPError"]).HTTPError(
-            updater.LATEST_RELEASE_API, 404, "Not Found", None, None
+            updater.LATEST_RELEASE_URL, 404, "Not Found", None, None
         )
         with patch("disk_view.updater.urllib.request.urlopen", side_effect=error):
             with self.assertRaisesRegex(updater.UpdateError, "No published stable release exists yet"):
                 updater.fetch_latest_release()
+
+    def test_latest_release_redirect_is_parsed(self):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return None
+            def geturl(self):
+                return "https://github.com/zharia/disk_view/releases/tag/v0.4.1"
+        with patch("disk_view.updater.urllib.request.urlopen", return_value=Response()):
+            self.assertEqual(updater._latest_release_tag(), "v0.4.1")
+
+    def test_latest_release_uses_manifest_for_wheel_selection(self):
+        wheel_name = "disk_view-0.4.1-py3-none-any.whl"
+        manifest = f"{'a' * 64}  {wheel_name}\\n".encode()
+        read_url = Mock(return_value=manifest)
+        release = updater.fetch_latest_release(lambda: "v0.4.1", read_url=read_url)
+        self.assertEqual(release.version, "0.4.1")
+        self.assertEqual(release.wheel_name, wheel_name)
+        self.assertEqual(
+            release.wheel_url,
+            "https://github.com/zharia/disk_view/releases/download/v0.4.1/" + wheel_name,
+        )
+        read_url.assert_called_once_with(release.checksums_url, limit=updater.MAX_CHECKSUM_BYTES)
 
     def test_non_semantic_release_versions_are_rejected(self):
         with self.assertRaises(updater.UpdateError):
