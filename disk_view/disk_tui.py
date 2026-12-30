@@ -441,7 +441,11 @@ class DiskTuiApp(App):
         self._build_relationships()
         nodes = self._node_tree
         tree.clear()
-        match_count = len(visible)\n        tree.root.label = Text(\n            f"Storage topology · {len(nodes)} nodes · {match_count} matching"\n            if query else f"Storage topology · {len(nodes)} nodes"\n        )
+        match_count = len(visible)
+        tree.root.label = Text(
+            f"Storage topology · {len(nodes)} nodes · {match_count} matching"
+            if query else f"Storage topology · {len(nodes)} nodes"
+        )
         tree.root.expand()
         if not nodes:
             tree.root.add_leaf("No block devices detected", data=None)
