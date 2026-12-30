@@ -24,6 +24,10 @@ class ConfirmOperationScreen(ModalScreen[bool]):
                 yield Button("Cancel", id="cancel")
         yield Footer()
 
+    def on_mount(self):
+        # A destructive confirmation must never default to the affirmative action.
+        self.query_one("#cancel", Button).focus()
+
     def on_button_pressed(self, event: Button.Pressed):
         self.dismiss(event.button.id == "confirm")
 
