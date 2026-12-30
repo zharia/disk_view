@@ -98,7 +98,11 @@ jobs:
               manual_path.write_text(manual_text, encoding="utf-8")
           PY
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            if ! EXISTING_TAGS="$(git ls-remote --tags origin "refs/tags/v${VERSION}")"; then
+              echo "Could not verify whether release tag v${VERSION} already exists."
+              exit 1
+            fi
+            if [[ -n "$EXISTING_TAGS" ]]; then
               echo "Release tag v${VERSION} already exists."
               exit 1
             fi
