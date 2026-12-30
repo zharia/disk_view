@@ -94,6 +94,10 @@ class CommandPaletteScreen(ModalScreen[str | None]):
             lines = ["No matching commands."]
         self.query_one("#palette-results", Static).update("\n".join(lines))
 
+    def on_input_submitted(self, event: Input.Submitted):
+        if event.input.id == "palette-search":
+            self.action_execute()
+
     def action_execute(self):
         if self.filtered:
             self.dismiss(self.filtered[0][1])
