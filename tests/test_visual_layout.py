@@ -1,5 +1,6 @@
 """Regression coverage for the restored, additive visual disk overview."""
 import unittest
+from pathlib import Path
 
 from rich.console import Console
 from textual.widgets import Tree
@@ -42,6 +43,24 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.manager._mounts, self.manager._health_cache,
             self.manager._partitions,
         ) = self.original
+
+    def test_shared_visual_tokens_are_defined_and_used(self):
+        stylesheet = Path(disk_tui.__file__).with_name("disk_tui.tcss").read_text(
+            encoding="utf-8"
+        )
+        required_tokens = (
+            "$surface-root", "$surface-header", "$surface-overview",
+            "$surface-toolbar", "$surface-panel", "$surface-details",
+            "$text-primary", "$text-secondary", "$accent",
+            "$critical-border", "$warning-border",
+        )
+        for token in required_tokens:
+            with self.subTest(token=token):
+                self.assertGreaterEqual(stylesheet.count(token), 2)
+        # Widget rules consume semantic tokens rather than duplicating raw
+        # palette values; the literal values live only in the token block.
+        self.assertIn("Screen {\\n    background: $surface-root;", stylesheet)
+        self.assertIn("#topology {\\n    width: 62%;\\n    height: 1fr;\\n    border: round $accent;", stylesheet)
 
     async def test_visualisation_is_a_separate_screen(self):
         app = disk_tui.DiskTuiApp()
