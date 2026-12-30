@@ -19,6 +19,10 @@ This directory is the working plan for Disk View. It records the agreed sequence
 
 Sprint labels indicate order, not fixed calendar duration. Split oversized work rather than weakening acceptance criteria.
 
+## 1.0 release target
+
+The authoritative production-readiness programme is [Disk View 1.0 — Golden Path to Production](../docs/RELEASE-1.0-PLAN.md). It supersedes this increment index as the source of release gates and acceptance status. Increment completion records feature delivery; it does not by itself establish 1.0 readiness.
+
 ## Current status
 
 | Increment | Theme | Status |
