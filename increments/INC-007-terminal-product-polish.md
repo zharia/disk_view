@@ -361,7 +361,7 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 ### Sprint status
 - **1.1 — Interface inventory and design audit:** source audit recorded; responsive fixture matrix and complete focus-order exercise remain outstanding. Partial; not accepted.
 - **1.2 — Shared visual tokens and component consistency:** semantic tokens and regression guard implemented; exact-commit CI and live visual review pending. Partial; not accepted.
-- **1.3 — Layout rhythm and typographic hierarchy:** existing detail grouping audited; full cross-screen long-value and spacing acceptance outstanding.
+- **1.3 — Layout rhythm and typographic hierarchy:** details reorganised into explicit identity, capacity/activity, filesystem/partition and topology groups; shared text/focus tokens and long-value regressions added. Cross-screen spacing/typography review and live acceptance remain open.
 - **2.1 — Storage topology and identity:** existing node labels/relationship fields audited; details now expose serial, partition UUID/type/table and backing/holder relationships; full physical/layer identity review outstanding.
 - **2.2 — Details panel:** grouped Device Identity, Block Capacity & Activity, Filesystem & Partition, and Topology sections implemented; long path/serial/filesystem UUID/partition UUID regression added; full missing-value and stale-selection matrix outstanding.
 - **2.3 — Capacity visualisation:** existing used/available/reserved graph semantics retained; ASCII rendering fallback added; precision/terminal acceptance outstanding.
@@ -371,7 +371,7 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 - **4.1 — Keyboard model and persistent affordances:** existing bindings documented in the in-app help; primary topology focus traversal (search → sort → tree → details) and previous-selection binding covered by tests; full cross-screen focus/collision matrix outstanding; guarded-operation confirmations now default focus to Cancel with Enter/Tab regression coverage.
 - **4.2 — Command palette:** searchable Ctrl+P palette dispatches to existing application handlers, including guarded operation paths; automated UI regression added.
 - **4.3 — Search, sorting and navigation history:** exact matching-node count appears in the topology root label; `b` returns to the previous still-visible node by stable identity, with regression coverage. Large-inventory search/sort acceptance remains open.
-- **4.4 — Help and discoverability:** contextual keyboard help and README shortcut documentation updated; man-page/troubleshooting alignment remains outstanding.
+- **4.4 — Help and discoverability:** contextual help, README, CLI reference and manual page now document palette, navigation, secondary screens and Cancel-first confirmations; troubleshooting alignment remains outstanding.
 - **5.1 — Responsive terminal behaviour:** existing topology/visualisation resize logic retained; directory-usage styles and narrow/wide scroll-layout regression added; small-height and long-identifier regressions added. Full screen/modal size matrix outstanding.
 - **5.2 — Terminal capability and accessibility:** ASCII detection, ASCII capacity graph/trace glyphs and ASCII Rich panel borders implemented; monochrome/light-theme and real-emulator acceptance outstanding.
 - **5.3 — Redraw performance and stability:** added a 410-node topology rebuild/search regression with a two-second budget; repeated refresh/resize/screen-switch and long-session profiling remain outstanding.
