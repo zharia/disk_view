@@ -72,6 +72,8 @@ The project is working toward a production-quality **1.0** release. The [1.0 gol
 - `lsblk` from util-linux (required); `findmnt` is required for mount-state verification and guarded mount/unmount/eject; `blkid` is an optional identity enrichment
 - The Python dependencies declared in `pyproject.toml`
 
+**Current compatibility evidence:** automated CI exercises Ubuntu with Python 3.10–3.13. Disk View targets Linux, but Arch/CachyOS, Fedora and other distributions have not yet completed live-host acceptance; do not infer distro support from the Ubuntu CI matrix alone.
+
 The application currently uses:
 
 - Linux `lsblk`, `findmnt`, and `blkid` from util-linux for read-only storage discovery.
