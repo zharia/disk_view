@@ -42,6 +42,21 @@ For the first release or a later manually selected version, run **Actions → Pu
 
 For a release prepared manually, update and commit `pyproject.toml` first, then push a matching `vMAJOR.MINOR.PATCH` tag. A pushed tag whose version differs from `pyproject.toml` is rejected before publication.
 
+## Recommended pipx installation and recovery
+
+Install pipx with the operating-system package manager. Then clone the repository and run the release installer:
+
+```sh
+git clone https://github.com/zharia/disk_view.git
+cd disk_view
+python3 scripts/install_release.py
+pipx ensurepath
+```
+
+The installer retrieves the latest stable GitHub release, checks the exact wheel against SHA256SUMS, and invokes `pipx install --force` with the verified local wheel. It never invokes pip against the system interpreter. Run the same installer again to install/upgrade to the latest stable release; remove Disk View with `pipx uninstall disk_view`. Ensure `~/.local/bin` is on PATH and precedes an older system-wide `disk-view` executable.
+
+This is also the recovery route for users whose published 0.4.1 installation is running from a PEP 668-managed system interpreter: 0.4.1 predates the PEP 668 guard and cannot update itself there. The bootstrap script is maintained on the repository's default branch and can install the published release into pipx without relying on the broken in-application update path.
+
 ## Supported installation policy for 1.0
 
 The 1.0 release must explicitly support and test each documented installation method. In particular, PEP 668 externally managed system Python environments must not be modified by system-wide pip. Do not use `sudo pip` or `--break-system-packages` to install or update Disk View.
