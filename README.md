@@ -54,10 +54,11 @@ Better visibility is a modest but meaningful contribution to better computing: i
 - **Safe removable-device power-off** — refresh and verify disk identity, require complete sysfs relationship discovery and `findmnt`, traverse child/holder/backing edges with cycle protection, reject mounted or unresolved layers, and verify disappearance from refreshed inventory.
 - **Operational convenience** — copy device/filesystem identifiers, open a mounted filesystem in the desktop file manager, and inspect recent kernel warnings/errors without automatically elevating privileges.
 - **Dedicated disk visualisation screen** — inspect physical disks and their partitions separately from the topology explorer, with distinct used-space and free-filesystem-space graphs, independent read/write activity traces over a five-minute window, and conservative ASCII rendering on limited terminals.
+- **Read-only storage analytics (INC-008 implementation in progress)** — a dedicated analytics view derives throughput, IOPS, device busy time, read/write mix, filesystem growth rate, smoothed acceleration and conditional time-to-full from existing kernel counters and `statvfs` observations. Samples are bounded and volatile; analytics does not create telemetry files, benchmark devices, crawl directories or invoke SMART/NVMe queries.
 
 ### On the roadmap
 
-The correctness, structured-inventory, storage-console and on-demand filesystem-usage capabilities are implemented. Planned work includes:
+The correctness, structured-inventory, storage-console and on-demand filesystem-usage capabilities are implemented. INC-008 read-only analytics is being implemented and remains subject to its full test and acceptance gates. Other planned work includes:
 
 - Filesystem-specific maintenance integrations, subject to a separate safety and approval gate. On-demand directory-usage analysis is implemented in INC-004, not planned work.
 
@@ -160,6 +161,7 @@ disk-view
 | `b` | Return to the previous visible storage selection |
 | `u` | Open filesystem usage analysis for the selected mounted node |
 | `v` | Open the dedicated disk visualisation screen |
+| `a` | Open passive storage analytics for the selected node |
 | `Esc` (visualisation screen) | Return to the topology screen |
 | `c` | Copy selected device and filesystem identifiers |
 | `o` | Open the selected mount point in the desktop file manager |
@@ -208,7 +210,7 @@ Each increment is divided into sprints with deliverables and testable acceptance
 
 ### Running the tests
 
-Storage telemetry uses separate polling paths to keep the interface responsive: mounted filesystem capacity is refreshed with lightweight `statvfs` calls every 2 seconds; Linux block read/write counters are sampled from sysfs every second and displayed as per-device throughput with a rolling activity trace; full block topology, partition and mount discovery runs every 30 seconds. Optional SMART/NVMe health telemetry is polled independently every 60 seconds. Press `r` on either the topology or visualisation screen to trigger an immediate full inventory refresh. First I/O samples, counter resets and disappearing devices are shown as unknown rather than fabricated as zero activity. Failed full inventory refreshes retain the last good snapshot and mark it stale.
+Storage telemetry uses separate polling paths to keep the interface responsive: mounted filesystem capacity is refreshed with lightweight `statvfs` calls every 15 seconds; Linux block counters are sampled from sysfs every second; full block topology, partition and mount discovery runs every 30 seconds. INC-008 analytics reuses the existing block-counter sampling path, retains at most 900 in-memory samples per stable device/filesystem identity, and records filesystem capacity at the slower 15-second cadence. Its history is discarded at exit; no persistent telemetry store is created. Optional SMART/NVMe health telemetry is polled independently every 60 seconds. Press `r` on either the topology or visualisation screen to trigger an immediate full inventory refresh. First I/O samples, counter resets and disappearing devices are shown as unknown rather than fabricated as zero activity. Failed full inventory refreshes retain the last good snapshot and mark it stale.
 
 The regression suite uses Python's standard library and mocks system-command boundaries; it does not mount, unmount, or power off real devices. CI additionally runs Ruff and builds/import-tests both wheel and source distributions:
 
