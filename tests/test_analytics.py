@@ -128,6 +128,20 @@ class AnalyticsEngineTests(unittest.TestCase):
             engine.record("disk", 10, read_bytes=100, write_bytes=200)
             self.assertEqual(engine.summary("disk", 60)["read_bytes_per_second"], 10)
 
+    def test_sustained_write_intensity_change_is_classified_without_action(self):
+        engine = AnalyticsEngine()
+        written = 0
+        for index in range(9):
+            if index <= 5:
+                written += 5_000
+            else:
+                written += 50_000
+            engine.record("disk", float(index * 5), write_bytes=written)
+        self.assertEqual(
+            engine.summary("disk", 300)["write_activity_change"],
+            "sustained increase",
+        )
+
     def test_series_respects_requested_window(self):
         engine = AnalyticsEngine()
         engine.record("fs", 0, fs_total=10_000, fs_used=1_000)
