@@ -366,8 +366,8 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 - **2.2 — Details panel:** existing identity, filesystem, capacity, mount and topology sections retained; long path/UUID inspectability regression added; full missing-value and stale-selection matrix outstanding.
 - **2.3 — Capacity visualisation:** existing used/available/reserved graph semantics retained; ASCII rendering fallback added; precision/terminal acceptance outstanding.
 - **3.1 — Activity and performance:** distinct read/write five-minute traces implemented (30 ten-second buckets each); automated regression added.
-- **3.2 — Health, freshness and source confidence:** independent inventory/filesystem/I/O/health refresh status already exposed; full source/error taxonomy review outstanding.
-- **3.3 — Change awareness:** added/removed devices, capacity changes and mount changes are classified and reported once per material successful inventory refresh; regression added.
+- **3.2 — Health, freshness and source confidence:** independent inventory/filesystem/I/O/health refresh status remains exposed; material health-status transitions are now detected and reported once; full source/error taxonomy review outstanding.
+- **3.3 — Change awareness:** added/removed devices, capacity changes, mount changes and health-status transitions are classified and reported once per material successful sample; regressions added.
 - **4.1 — Keyboard model and persistent affordances:** existing bindings documented in the in-app help; primary topology focus traversal (search → sort → tree → details) and previous-selection binding covered by tests; full cross-screen focus/collision matrix outstanding.
 - **4.2 — Command palette:** searchable Ctrl+P palette dispatches to existing application handlers, including guarded operation paths; automated UI regression added.
 - **4.3 — Search, sorting and navigation history:** exact matching-node count appears in the topology root label; `b` returns to the previous still-visible node by stable identity, with regression coverage. Large-inventory search/sort acceptance remains open.
