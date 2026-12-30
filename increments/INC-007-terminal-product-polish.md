@@ -368,7 +368,7 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 - **3.1 — Activity and performance:** distinct read/write five-minute traces implemented (30 ten-second buckets each); automated regression added.
 - **3.2 — Health, freshness and source confidence:** independent inventory/filesystem/I/O/health refresh status already exposed; full source/error taxonomy review outstanding.
 - **3.3 — Change awareness:** added/removed devices, capacity changes and mount changes are classified and reported once per material successful inventory refresh; regression added.
-- **4.1 — Keyboard model and persistent affordances:** existing bindings documented in the in-app help; full focus traversal/collision matrix outstanding.
+- **4.1 — Keyboard model and persistent affordances:** existing bindings documented in the in-app help; primary topology focus traversal (search → sort → tree → details) and previous-selection binding covered by tests; full cross-screen focus/collision matrix outstanding.
 - **4.2 — Command palette:** searchable Ctrl+P palette dispatches to existing application handlers, including guarded operation paths; automated UI regression added.
 - **4.3 — Search, sorting and navigation history:** exact matching-node count appears in the topology root label; `b` returns to the previous still-visible node by stable identity, with regression coverage. Large-inventory search/sort acceptance remains open.
 - **4.4 — Help and discoverability:** contextual keyboard help and README shortcut documentation updated; man-page/troubleshooting alignment remains outstanding.
