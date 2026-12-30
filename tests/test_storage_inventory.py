@@ -94,12 +94,14 @@ class StructuredInventoryTests(unittest.TestCase):
             "blockdevices": [
                 {"name": "sda", "path": "/dev/sda", "type": "disk", "maj:min": "8:0"},
                 {"name": "sdb", "path": "/dev/sdb", "type": "disk", "size": 0, "maj:min": "8:16"},
+                {"name": "sdc", "path": "/dev/sdc", "type": "disk", "size": -1, "maj:min": "8:32"},
             ]
         }
         with patch.object(manager, "_read_sysfs_edges"):
             nodes = manager._parse_nodes(payload, {})
         self.assertIsNone(nodes["dev:8:0"].size)
         self.assertEqual(nodes["dev:8:16"].size, 0)
+        self.assertIsNone(nodes["dev:8:32"].size)
         self.assertEqual(manager._human_bytes(nodes["dev:8:0"].size), "N/A")
 
     def test_structured_inventory_preserves_nested_and_non_partition_nodes(self):
