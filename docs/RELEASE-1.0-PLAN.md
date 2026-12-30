@@ -1,0 +1,223 @@
+# Disk View 1.0 — Golden Path to Production
+
+**Status:** Active release programme  
+**Current published baseline:** 0.4.1  
+**Target:** First production-quality 1.0 release  
+**Governing rule:** Ship a trustworthy, installable, supportable storage application before adding further storage-management scope.
+
+This document is the authoritative 1.0 delivery plan. The increment roadmap remains useful for feature history and implementation detail, but work is considered 1.0 work only when it advances an acceptance gate in this plan. Update this document as evidence changes. Do not mark a gate complete on the strength of intention, code inspection alone, or an unverified verbal assertion.
+
+## 1. Product definition
+
+Disk View 1.0 is a polished, dependable, keyboard-first Linux terminal application for understanding storage topology, filesystem capacity and activity, and performing a deliberately limited set of guarded storage operations.
+
+The 1.0 product promise:
+
+1. **Trustworthy information:** represent the storage stack faithfully; distinguish physical-device capacity from filesystem capacity; never invent values when telemetry is absent, contradictory or stale.
+2. **Safe operation:** discovery and inspection are read-only. State-changing operations are explicit, narrowly scoped, confirmed, revalidated immediately before execution, and checked against observed post-operation state.
+3. **Useful visualisation:** topology and disk visualisation are coherent, legible, responsive and navigable on real terminals, including over SSH.
+4. **Operational resilience:** device changes, missing utilities, permission failures, malformed command output, timeouts and partial telemetry do not crash the application or silently corrupt the displayed state.
+5. **Straightforward installation and maintenance:** a new user can install, launch, identify the installed version, upgrade and uninstall using a documented supported path without damaging or bypassing the operating system's Python package policy.
+6. **Supportable release:** versioned source and binary distributions, checksums, release notes, licence, user documentation and reproducible release evidence are published together.
+
+### Explicit 1.0 non-goals
+
+Do not add filesystem repair, formatting, partition editing, RAID/LVM mutation, encryption changes, data recovery, automatic optimisation or destructive cleanup to reach 1.0. These require separate product and safety design decisions. The existing limited mount, unmount and removable-device power-off workflows remain subject to the safety gates below.
+
+Do not broaden scope merely to make the application appear more feature-rich. Polish, correctness, installability and evidence take precedence.
+
+## 2. Release principles and execution rules
+
+- Work directly on the repository's existing default branch. Do not create branches or pull requests unless explicitly authorised.
+- Fix root causes and related failure modes together; do not serialise work into arbitrary one-test-at-a-time changes.
+- Keep a single authoritative status in this document and reconcile the README, roadmap, increment index, CLI reference and man page when facts change.
+- Every claimed fix must have a regression test or a clearly identified manual acceptance procedure.
+- Tests must not require root, real disks or destructive host changes. Host integration checks are separate, explicitly controlled acceptance activities.
+- Preserve last-known-good inventory on failed refreshes; visibly distinguish stale, unknown and unavailable data from valid zero values.
+- No silent update, privilege escalation, package-manager bypass or automatic storage mutation.
+- Record commit identifiers, CI run URLs, test counts, supported environments and unresolved limitations. A green CI run is evidence for that run and commit only.
+- Do not call a release gate complete until its evidence is linked here.
+
+## 3. Current baseline — what is known
+
+### Delivered capability
+
+The repository records INC-001 through INC-005 as delivered: correctness/reliability hardening, structured storage topology, the primary TUI, directory-usage analysis, and guarded advanced operations. INC-006 restores the separate disk visualisation screen and adds live filesystem and block-I/O telemetry.
+
+The project has a Python 3.10–3.13 automated test matrix, selected Ruff checks, compilation, wheel/source-distribution builds and package import smoke tests. Earlier engineering-audit records document 100-test and later 113-test baselines. The release workflow builds a wheel and source distribution, generates SHA-256 checksums and publishes a GitHub Release. Version 0.4.1 is the current published baseline recorded for this programme.
+
+### Not yet demonstrated as production-ready
+
+The following are not to be treated as complete merely because related code exists:
+
+- Live terminal acceptance of the topology and visualisation screens at narrow, medium and wide sizes.
+- Live observation of filesystem polling, block-I/O rates, health telemetry and device disappearance/reappearance on representative Linux hosts.
+- A supported installation and upgrade path that works with current Arch/CachyOS PEP 668 policy and does not require `--break-system-packages`.
+- A self-update design that behaves correctly for each supported installation method, including pipx-managed installations—or a clear decision to delegate upgrades to the package manager and remove unsupported self-update behaviour.
+- A complete licence decision and repository licence file.
+- A declared and tested Linux distribution/support matrix.
+- End-to-end release rehearsal, clean-environment installation, upgrade, rollback/recovery guidance and uninstall verification.
+- Final user-facing documentation, screenshots and release notes that match the shipped interface.
+- Dependency/security review and a documented policy for handling vulnerabilities and supported dependency ranges.
+
+## 4. Golden path — workstreams and exit criteria
+
+Workstreams may proceed in parallel when dependencies permit. The numbered order expresses the release path, not a requirement to complete one isolated task before starting another.
+
+### W0 — Establish the release control plane
+
+**Objective:** Make the 1.0 target, status and evidence unambiguous.
+
+- [x] Create this authoritative 1.0 plan.
+- [ ] Reconcile every project index and roadmap with this plan.
+- [ ] Audit the current default-branch state, release workflow, published 0.4.1 assets and latest CI evidence.
+- [ ] Create a single release checklist and ensure every remaining item has an owner/workstream, acceptance criterion and evidence location.
+
+**Exit:** There is one coherent, current account of what remains before 1.0; no stale status or contradictory release claim remains in primary documentation.
+
+### W1 — Product correctness and storage safety
+
+**Objective:** Prove that the information and actions can be trusted.
+
+- [ ] Re-audit core inventory parsing and reconciliation against representative `lsblk`, `findmnt`, `blkid`, sysfs and `statvfs` fixtures, including unfamiliar devices, layered storage, multiple mounts, namespaces, disappearing devices and malformed/partial command output.
+- [ ] Verify every capacity label, unit, denominator and percentage. Device capacity, filesystem total, used, free-to-user, reserved/unavailable and unknown values must remain distinct.
+- [ ] Verify refresh races, stale snapshots, cancellation, worker lifecycle, application shutdown and device replacement.
+- [ ] Re-audit mount/unmount/eject preconditions, exact target confirmation, identity revalidation, fail-closed behaviour and post-operation verification.
+- [ ] Confirm the application never requires root for ordinary inspection and never invokes privileged commands without explicit user intent.
+- [ ] Expand regression tests for any uncovered defect discovered by the audit.
+
+**Exit:** No known high-severity correctness or safety defect remains open; all identified defects have regression coverage; the safety invariants are documented and demonstrable. Physical mutation tests remain controlled manual acceptance, not ordinary CI.
+
+### W2 — TUI polish and live-host acceptance
+
+**Objective:** Make the application feel finished, not merely functional.
+
+- [ ] Review topology, details, disk visualisation, directory usage, dialogs, confirmations, empty states, error states and help on a real Linux terminal.
+- [ ] Verify narrow, medium and wide terminal layouts; long device names, deep topology, many disks/partitions, missing values and large inventories.
+- [ ] Verify keyboard focus, navigation consistency, shortcuts, scrolling, selection retention, filter/sort behaviour and return navigation.
+- [ ] Verify visual hierarchy, spacing, alignment, graph legends, units, contrast, stale indicators and status messages. Routine background refreshes must not generate noisy success announcements.
+- [ ] Observe live filesystem capacity polling, block read/write rates and rolling activity traces under real I/O; verify unknown/reset/disappearing-device behaviour.
+- [ ] Exercise optional SMART/NVMe telemetry on available compatible hardware; document unavailable hardware coverage rather than pretending it was tested.
+- [ ] Replace the README screenshot with current, genuine screenshots of the accepted interface.
+
+**Exit:** The live UI acceptance record contains terminal dimensions, host/environment, scenarios exercised, screenshots and defects resolved. No visual acceptance claim rests solely on snapshot tests.
+
+### W3 — Installation, update and removal
+
+**Objective:** Make installation dependable on modern Linux distributions.
+
+Supported installation methods must be chosen deliberately and tested end to end. Candidate paths:
+
+1. **pipx (recommended for standalone Python applications):** install into an isolated managed environment; document install, upgrade, run and uninstall commands.
+2. **Virtual environment / source install:** retain the developer and advanced-user path; document creation, installation, launch, upgrade and removal.
+3. **Distribution package:** pursue only if maintainership and packaging are practical; do not imply an official distro package exists until published.
+
+Required work:
+
+- [ ] Define the official 1.0 installation methods and designate one recommended path.
+- [ ] Test clean installation on supported distributions, including Arch/CachyOS with PEP 668 enforcement.
+- [ ] Ensure installation does not require system-wide pip writes, `sudo pip`, or `--break-system-packages`.
+- [ ] Decide the updater contract. A pipx install must be upgraded by pipx (or a deliberately implemented and tested pipx-aware updater); a venv install must update that venv. Never assume `sys.executable -m pip` is writable.
+- [ ] If safe multi-environment self-update cannot be guaranteed, remove or narrow `--update` and provide accurate package-manager-specific upgrade instructions. Do not ship an updater that predictably fails on a supported installation.
+- [ ] Verify update discovery, stable/pre-release filtering, version comparison, asset selection, SHA-256 validation, canonical wheel filename handling, interrupted downloads, pip failure and temporary-file cleanup.
+- [ ] Verify upgrade from the previous supported release, clean reinstall, uninstall and recovery after a failed upgrade.
+- [ ] Ensure `disk-view`, `python -m disk_view`, `--help`, `--version`, manual-page installation and package metadata behave consistently for each supported method.
+
+**Exit:** A clean machine can install, launch, update and uninstall using documented commands. PEP 668 systems are explicitly tested. No update path silently changes environments or bypasses OS package policy.
+
+### W4 — Packaging, compatibility and supply-chain hygiene
+
+**Objective:** Publish a clean, defensible Python/Linux application package.
+
+- [ ] Validate package metadata, dependency bounds, package data, entry points, source distribution and wheel contents.
+- [ ] Test built wheel installation in an isolated environment, not only imports from the repository checkout.
+- [ ] Review runtime and build dependencies for necessity, compatibility, maintenance health and known vulnerabilities.
+- [ ] Decide whether to add a constraints/lock strategy for CI and release reproducibility; distinguish reproducible test environments from runtime dependency policy.
+- [ ] Add an appropriate automated dependency/security audit and document its scope and limitations.
+- [ ] Decide the supported Python versions and Linux distributions; ensure CI and documentation agree.
+- [ ] Test terminal behaviour and external command compatibility against the declared util-linux baseline.
+- [ ] Ensure no credentials, local paths, user data or host-specific identifiers enter release assets or logs.
+
+**Exit:** Release artefacts install cleanly in isolated environments; compatibility claims match tested environments; dependency and security review has a recorded result.
+
+### W5 — Documentation, licence and support readiness
+
+**Objective:** Give users and maintainers the information needed to use and support 1.0.
+
+- [ ] Resolve project licensing with the project owner and add the selected licence file and metadata. Until this is done, do not imply open-source redistribution rights.
+- [ ] Finish the README: concise product description, accurate feature list, screenshots, requirements, recommended install, first launch, key reference, safety boundaries and support links.
+- [ ] Finish the CLI reference and man page, including update/install-method behaviour and all current keyboard controls.
+- [ ] Document supported distributions/Python versions and known limitations.
+- [ ] Add troubleshooting for missing utilities, permissions, PEP 668, pipx/venv installation, unavailable health telemetry, stale inventory and failed updates.
+- [ ] Add a concise security/safety reporting policy and contribution/development instructions.
+- [ ] Ensure release notes describe user-visible changes, migration considerations and known limitations.
+
+**Exit:** A new user can install and use the product without consulting development history; a maintainer can diagnose common failures; licence and support expectations are explicit.
+
+### W6 — Release engineering and 1.0 candidate
+
+**Objective:** Make the release repeatable and verifiable.
+
+- [ ] Verify release workflow permissions, tag/version consistency, duplicate-tag rejection, release asset naming and checksum generation.
+- [ ] Ensure the exact tagged source is what is built and published; avoid a release workflow whose source commit differs from the published tag.
+- [ ] Add a release-candidate checklist and a clean-room rehearsal from a fresh checkout/tag.
+- [ ] Run the full test matrix, static checks, package builds, installed-wheel smoke tests and dependency/security checks against the release candidate.
+- [ ] Verify GitHub Release contains the wheel, source archive, checksum manifest and complete release notes.
+- [ ] Verify checksums independently and test installation from the published assets.
+- [ ] Confirm upgrade from the last supported stable version and document rollback/recovery.
+- [ ] Tag and publish 1.0 only after all blocking gates are closed and the evidence is recorded here.
+
+**Exit:** A release candidate passes every mandatory gate and a release rehearsal proves that published artefacts can be installed and run.
+
+## 5. Mandatory 1.0 release gates
+
+A 1.0 release is **NO-GO** if any of the following is true:
+
+1. A known high-severity data-integrity, storage-safety or crash defect remains unresolved.
+2. The recommended installation path fails on any declared supported distribution.
+3. The updater can corrupt or bypass a managed Python environment, or documented upgrade instructions are absent.
+4. Live terminal acceptance of both primary screens has not been recorded.
+5. Core telemetry semantics or stale/unknown behaviour are misleading.
+6. The test matrix, package build or installed-artifact smoke test fails.
+7. The release tag, package version and artefact metadata disagree.
+8. Checksums are absent or fail verification.
+9. The licence decision is unresolved or repository licensing metadata contradicts the published licence.
+10. Primary documentation materially misrepresents shipped behaviour or supported platforms.
+
+### Required release evidence
+
+| Evidence | Required record |
+|---|---|
+| Source baseline | Exact commit SHA and release tag |
+| Automated quality | CI run URL, matrix, test count, static-check result |
+| Packaging | Wheel/sdist build and isolated install/import results |
+| Installation | Clean install, launch, upgrade and uninstall on each supported method/platform |
+| Live UI | Host/distribution, terminal dimensions, scenarios and screenshots |
+| Storage safety | Regression coverage and controlled manual acceptance record |
+| Release assets | Published asset links and independently verified SHA-256 results |
+| Documentation | README, CLI reference, man page, troubleshooting and release notes |
+| Licence | Selected licence and committed file |
+
+## 6. Status ledger
+
+Update this table as work is completed. A status of **Implemented** is not equivalent to **Accepted**; the evidence column must support the latter.
+
+| Workstream | Status | Current evidence / outstanding work |
+|---|---|---|
+| W0 — Release control plane | Active | This plan created; cross-document reconciliation and current-state audit remain. |
+| W1 — Correctness and safety | In progress | INC-001–005 audit records and automated regressions exist; conduct a fresh 1.0-focused review. |
+| W2 — TUI polish/live acceptance | In progress | INC-006 automated work exists; live host/terminal acceptance and screenshot refresh remain. |
+| W3 — Install/update/removal | Blocked on design and implementation | 0.4.1 updater invokes pip in the running interpreter; PEP 668 failure has been reported on CachyOS. Correct installation-method-aware behaviour and test it. |
+| W4 — Packaging/compatibility/security | Planned | Existing wheel/sdist and import smoke tests; support matrix and dependency/security review remain. |
+| W5 — Documentation/licence/support | In progress | Existing README/CLI/man docs; licence decision, installation/troubleshooting guidance and final reconciliation remain. |
+| W6 — Release engineering | In progress | Release workflow and 0.4.1 exist; exact tagged-source verification, rehearsal and 1.0 candidate gates remain. |
+
+## 7. Definition of done
+
+Disk View 1.0 is done when every mandatory gate in section 5 is closed with evidence; all workstreams have an accepted exit record; the release candidate is built from the exact tagged commit; published artefacts pass independent checksum and clean-install verification; and the user-facing documentation describes the actual release.
+
+Until then, describe the application as a pre-1.0 release. Do not substitute a date, a feature count, a green unit-test run or a successful GitHub publication for production readiness.
+
+## 8. Change control
+
+Any proposal to add scope before 1.0 must state which release gate it satisfies, what it displaces, and why it is necessary for the 1.0 product promise. New storage mutation capabilities are deferred by default. Changes to the release gates require an explicit documented decision, not silent omission.
