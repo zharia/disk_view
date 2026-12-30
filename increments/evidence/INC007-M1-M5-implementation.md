@@ -39,25 +39,26 @@
 
 ## Criterion-to-evidence map
 
-| Sprint / criterion group | Implementation evidence | Regression evidence | Disposition |
+| Stable criterion IDs | Implementation evidence | Regression / execution evidence | Disposition |
 |---|---|---|---|
-| 1.1 inventory | `INC007-M1-interface-audit.md` | Existing screen tests | Partial; focus and profile matrix open |
-| 1.2 tokens | `disk_view/disk_tui.tcss` | `test_shared_visual_tokens_are_defined_and_used` | Implemented; CI pending |
-| 1.3 hierarchy | Existing detail groups and audit findings | Existing visual/layout tests | Partial |
-| 2.1–2.2 identity/details | `_node_label`, `_show_node_details`, relationship model | Existing topology/details tests | Existing behaviour retained; complete review open |
-| 2.3 capacity | `_render_visual_overview`, `filesystem_capacity_validation_error` | Capacity contradiction and free-space tests; ASCII detection test | Implemented baseline plus fallback; full acceptance open |
-| 3.1 activity | `_io_sparkline`, `_complete_io_sample` | `test_read_and_write_traces_are_separate_five_minute_windows` | Implemented; exact CI pending |
-| 3.2 freshness | `_refresh_status_text`, refresh completion paths | `test_refresh_failure_marks_snapshot_stale_without_discarding_data` | Existing implementation retained; source taxonomy review open |
-| 3.3 change awareness | `inventory_snapshot`, `compare_inventory_snapshots`, `_complete_inventory_refresh` | `test_material_inventory_changes_are_classified_without_poll_noise` | Implemented; exact CI pending |
-| 4.1 keyboard | App/screen bindings and help screen | Existing keyboard tests plus help regression | Partial; complete focus matrix open |
-| 4.2 palette | `CommandPaletteScreen`, `action_command_palette`, `_run_palette_command` | `test_command_palette_filters_and_dispatches_existing_action` | Implemented; exact CI pending |
-| 4.3 search | `_rebuild_topology` actual match count | `test_search_root_reports_match_count` | Implemented; history feature open |
-| 4.4 help | `HelpScreen`, README | `test_help_screen_is_keyboard_accessible_and_describes_guarded_operations` | Partial; man/troubleshooting alignment open |
-| 5.1 responsive | Existing resize handlers; usage CSS | Existing topology/visualisation resize tests | Partial; full matrix open |
-| 5.2 fallback | `terminal_uses_ascii`, ASCII graph/trace and Rich panel selection | `test_ascii_terminal_detection_is_explicit_and_portable` | Implemented; real emulator/monochrome tests open |
-| 5.3 performance | No new performance claim | No profiling evidence yet | Outstanding |
-| 5.4 degraded states | Existing stale and failure presentation | Existing refresh-failure regression | Partial; complete matrix open |
-| 5.5 host acceptance | None | None | Outstanding; no screenshots or host claim |
+| `INC007-M1-S1.1-AC01–AC03` | `INC007-M1-interface-audit.md`; screen inventory, key-binding map and source audit | Existing screen/operation tests; `test_topology_focus_order_is_keyboard_reachable` | Partial; full modal and terminal-profile matrix remains open |
+| `INC007-M1-S1.2-AC01–AC04` | Semantic tokens and focus/disabled states in `disk_view/disk_tui.tcss` | `test_shared_visual_tokens_are_defined_and_used`; ASCII/label regressions | Implemented and CI verified; full monochrome/light-theme and host contrast acceptance open |
+| `INC007-M1-S1.3-AC01–AC03` | Grouped details and shared visual hierarchy | Long-value and small-terminal tests; topology/visualisation resize tests | Partial; full cross-screen spacing and live typography review open |
+| `INC007-M2-S2.1-AC01–AC04` | `_node_label`, `_show_node_details`, relationship model; serial, partition UUID/type/table, backing and holder fields | Existing topology tests; long-identifier/identity regression | Partial; layered topology, multiple-mount and unfamiliar-type acceptance open |
+| `INC007-M2-S2.2-AC01–AC04` | Grouped Device Identity, Block Capacity & Activity, Filesystem & Partition, and Topology details | Long path/serial/filesystem UUID/partition UUID regression; selection/detail tests | Implemented in source; complete missing/not-applicable/stale-field matrix open |
+| `INC007-M2-S2.3-AC01–AC05` | `_render_visual_overview`, capacity validation, independent visualisation state and ASCII graph fallback | Contradictory-capacity, available-space, whole-device and ASCII rendering tests | Implemented baseline; precision and real-terminal acceptance open |
+| `INC007-M3-S3.1-AC01–AC04` | `_io_sparkline` and I/O sampling; distinct 5-minute read/write traces | `test_read_and_write_traces_are_separate_five_minute_windows`; ASCII-gap and existing reset/missing-counter tests | Implemented and CI verified |
+| `INC007-M3-S3.2-AC01–AC04` | `_refresh_status_text`, source-specific timestamps, stale snapshot handling and `compare_health_statuses` | `test_refresh_failure_marks_snapshot_stale_without_discarding_data`; health-transition regression | Partial; complete source/error taxonomy and live hardware/tool acceptance open |
+| `INC007-M3-S3.3-AC01–AC03` | `inventory_snapshot`, `compare_inventory_snapshots`, material capacity threshold and health transitions | `test_material_inventory_changes_are_classified_without_poll_noise`; health-transition test | Implemented and CI verified; long-session notification behaviour open |
+| `INC007-M4-S4.1-AC01–AC04` | App/screen bindings, help, stable previous-selection navigation and Cancel-first confirmations | Focus-order, previous-selection, help, and `test_confirmation_defaults_to_cancel_for_keyboard_safety` | Partial; complete cross-screen/modal focus and collision matrix open |
+| `INC007-M4-S4.2-AC01–AC05` | `CommandPaletteScreen`, `action_command_palette`, contextual command availability and existing-handler dispatch | Palette filter/dispatch, cancellation, context-availability and guarded-operation tests | Implemented and CI verified; constrained-width/live focus acceptance open |
+| `INC007-M4-S4.3-AC01–AC04` | Actual search-match count, stable-ID previous-selection stack, independent visualisation state | Search/no-match recovery, previous-selection and 410-node two-second rebuild tests | Partial; full large-inventory navigation/search/sort budget and long-session acceptance open |
+| `INC007-M4-S4.4-AC01–AC03` | `HelpScreen`, README, CLI reference and manual page | Help accuracy, palette and Cancel-first documentation regressions | Partial; troubleshooting and first-use discovery review open |
+| `INC007-M5-S5.1-AC01–AC04` | Topology/visualisation resize handlers; usage-screen layout styles | Narrow/small-height topology, visualisation resize and narrow/wide usage-scroll tests | Partial; full dialog/secondary-screen minimum-size matrix open |
+| `INC007-M5-S5.2-AC01–AC03` | `terminal_uses_ascii`, ASCII graph/trace gaps and Rich panel borders; explicit text labels | ASCII detection, graph and trace fallback tests | Partial; monochrome, light-theme and genuine SSH/emulator acceptance open |
+| `INC007-M5-S5.3-AC01–AC04` | 410-node topology rebuild/search budget; existing worker/cancellation/shutdown controls | Two-second large-inventory regression plus existing refresh, cancellation and worker tests | Partial; flicker, repeated screen switching, long-session profiling and host measurements open |
+| `INC007-M5-S5.4-AC01–AC03` | No-match recovery, stale snapshot retention, usage scan failure/cancellation and bounded error presentation | No-match recovery; permission-denied, disappearing-entry, symlink-race, cancellation, entry-limit and refresh-failure tests | Partial; timeout and complete device-disappearance UI matrix open |
+| `INC007-M5-S5.5-AC01–AC04` | No live-host implementation evidence yet | No genuine host screenshots or distro/terminal evidence | Outstanding; cannot be claimed from hosted CI or Textual fixtures |
 
 ## Verification status
 
@@ -73,9 +74,9 @@
 ## Outstanding work (bounded by the approved INC-007 scope)
 
 1. Complete the M1 narrow/medium/wide and small-height fixture/focus matrix.
-2. Complete M2 long identifiers, layered topology, multiple mount and missing-field presentation review.
+2. Complete M2 layered topology, multiple-mount, unfamiliar-type and missing/not-applicable field presentation review.
 3. Complete M3 health-source taxonomy, stale-state and long-session interaction checks.
-4. Complete M4 cross-screen and dialog focus traversal, command collision review and remaining discoverability acceptance.
+4. Complete M4 cross-screen/dialog focus traversal, command-collision review and remaining discoverability acceptance.
 5. Complete M5 host performance profiling, repeated long-session refresh/resize/screen-switch/cancellation checks, and the remaining permission/timeout/device-disappearance acceptance matrix.
 6. Run live-host acceptance on a real Linux terminal at narrow, medium and wide sizes, including constrained/SSH-style and limited-colour/ASCII conditions. Capture genuine screenshots and record environment metadata.
 7. Reconcile README, CLI reference, manual page, troubleshooting guide and 1.0 plan against the accepted implementation.
