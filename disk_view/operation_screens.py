@@ -161,7 +161,7 @@ class HelpScreen(Screen):
                 "  a              Open from topology; Esc returns to topology\n"
                 "  Rates and ratios use kernel counters; capacity uses statvfs metadata.\n"
                 "  Acceleration and forecasts require sufficient continuous history.\n"
-                "  Select 5m, 15m or 1h; capacity trace follows that window, I/O traces show the last 5m.\n"
+                "  Select 5m, 15m or 1h; capacity and read/write throughput traces follow that window.\n"
                 "  Queue depth and average latency are derived from cumulative kernel counters.\n"
                 "  Sustained write changes are descriptive only and never trigger more polling or actions.\n"
                 "  History is bounded, volatile and resets when Disk View exits.\n"
