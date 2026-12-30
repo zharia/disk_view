@@ -13,6 +13,7 @@ from rich.console import Group
 from rich.panel import Panel
 from rich import box
 from rich.columns import Columns
+from rich.table import Table
 import os
 import sys
 import time
@@ -188,8 +189,9 @@ class AnalyticsScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Static("STORAGE ANALYTICS  ·  passive, in-memory observation", id="analytics-heading")
+        yield Static("STORAGE ANALYTICS  ·  LIVE STORAGE OBSERVATION", id="analytics-heading")
         with Horizontal(id="analytics-toolbar"):
+            yield Static("WINDOW", id="analytics-window-label")
             yield Select(
                 [("5 minutes", 300), ("15 minutes", 900), ("1 hour", 3600)],
                 value=300, allow_blank=False, id="analytics-window",
@@ -1076,103 +1078,349 @@ class DiskTuiApp(App):
         )
 
     def _render_analytics(self, identity, window_seconds=300):
+        """Build a structured, terminal-responsive analytics dashboard."""
         node = next((item for item in device_manager.storage_nodes.values()
                      if self._analytics_identity(item) == identity), None)
+        panel_box = box.ASCII if terminal_uses_ascii() else box.ROUNDED
+
+        def panel(title, body, accent="#42627d"):
+            return Panel(
+                body,
+                title=Text(title, style=f"bold {accent}"),
+                border_style=accent,
+                box=panel_box,
+                padding=(1, 2),
+                expand=True,
+            )
+
+        def grid():
+            table = Table.grid(padding=(0, 1), expand=True)
+            table.add_column(ratio=1)
+            table.add_column(justify="right")
+            return table
+
+        def metric_card(label, value, detail, accent):
+            body = Table.grid(padding=(0, 0), expand=True)
+            body.add_column()
+            body.add_row(Text(label.upper(), style="bold #9eb7ca"))
+            body.add_row(Text(value, style=f"bold {accent}"))
+            body.add_row(Text(detail, style="#91a7b8"))
+            return Panel(
+                body, border_style=accent, box=panel_box,
+                padding=(1, 2), expand=True,
+            )
+
+        def method_panel():
+            method = Table.grid(padding=(0, 1), expand=True)
+            method.add_column()
+            method.add_row(Text(
+                "READ-ONLY  ·  VOLATILE  ·  NO STORAGE WORKLOADS",
+                style="bold #9cd6ad",
+            ))
+            method.add_row(Text(
+                "I/O: existing Linux block counters. Capacity: statvfs metadata.",
+                style="#a9bfd1",
+            ))
+            method.add_row(Text(
+                "No directory crawl, benchmark, analytics file, cache flush or analytics-triggered SMART/NVMe query.",
+                style="#a9bfd1",
+            ))
+            method.add_row(Text(
+                "Time-to-full extrapolates qualified recent positive growth; acceleration requires at least 120 seconds.",
+                style="#a9bfd1",
+            ))
+            return panel("HOW TO READ THIS VIEW", method, "#46613f")
+
         if node is None:
-            return "The selected storage identity is no longer present. Return to topology and select it again."
+            return Group(
+                panel(
+                    "SELECTION UNAVAILABLE",
+                    Text(
+                        "This storage identity is no longer present in the live inventory. "
+                        "Return to the topology view and select the device again.",
+                        style="#f0b6ad",
+                    ),
+                    "#c85c54",
+                ),
+                method_panel(),
+            )
+
         summary = self._analytics.summary(identity, window_seconds)
         window_label = {
             300: "5 minutes", 900: "15 minutes", 3600: "1 hour",
         }.get(window_seconds, f"{window_seconds} seconds")
-        sample_age = max(0.0, time.monotonic() - summary["latest_sample_timestamp"])
-        freshness = "stale" if sample_age > 30 else f"fresh, {sample_age:.0f}s ago"
-        if summary["sample_count"] < 2:
-            return (
-                f"{node.name}  ·  {node.path or 'unknown path'}\n\n"
-                "PASSIVE STORAGE ANALYTICS\n"
-                "Collecting the first valid telemetry interval…\n"
-                "History is volatile and retained in memory only."
+        sample_count = summary.get("sample_count", 0)
+        latest_timestamp = summary.get("latest_sample_timestamp")
+        sample_age = (
+            max(0.0, time.monotonic() - latest_timestamp)
+            if latest_timestamp is not None else None
+        )
+        stale = sample_age is not None and sample_age > 30
+        freshness = (
+            "WAITING FOR FIRST SAMPLE" if sample_age is None
+            else f"STALE · {sample_age:.0f}s since sample" if stale
+            else f"LIVE · sampled {sample_age:.0f}s ago"
+        )
+        freshness_style = "#d8cfad" if stale else "#9cd6ad"
+        mounts = ", ".join(sorted(node.mount_points)) if node.mount_points else "not mounted"
+        if len(mounts) > 48:
+            mounts = mounts[:45] + "…"
+        filesystem = node.filesystem_type or "filesystem type unknown"
+
+        hero = grid()
+        hero.add_row(
+            Text(f"{node.name}  ·  {node.path or 'device path unavailable'}",
+                 style="bold #e6f1ff"),
+            Text(freshness, style=f"bold {freshness_style}"),
+        )
+        hero.add_row(
+            Text(f"{filesystem}  ·  {mounts}", style="#a9bfd1"),
+            Text(
+                f"OBSERVATION  {window_label}  ·  "
+                f"{summary.get('window_sample_count', 0)} valid samples",
+                style="#9eb7ca",
+            ),
+        )
+        hero_panel = panel("SELECTED STORAGE", hero, "#285276")
+
+        if sample_count < 2:
+            warmup = Table.grid(padding=(0, 1), expand=True)
+            warmup.add_column()
+            if sample_count == 0:
+                warmup.add_row(Text(
+                    "Waiting for the first valid telemetry sample.",
+                    style="bold #e6f1ff",
+                ))
+                warmup.add_row(Text(
+                    "The view will populate as the existing passive sampler observes the device.",
+                    style="#a9bfd1",
+                ))
+            else:
+                warmup.add_row(Text(
+                    "One sample received — an interval is needed before rates can be calculated.",
+                    style="bold #e6f1ff",
+                ))
+                warmup.add_row(Text(
+                    "Unknown values remain unknown; they are not presented as zero activity.",
+                    style="#a9bfd1",
+                ))
+            warmup.add_row(Text(
+                "History is held in memory only and begins afresh when Disk View restarts.",
+                style="#91a7b8",
+            ))
+            return Group(
+                hero_panel,
+                panel("OBSERVATION WARMING UP", warmup, "#8b7d57"),
+                method_panel(),
             )
+
         def rate(key):
             return format_rate(summary.get(key))
+
         def count_rate(key):
             value = summary.get(key)
             return "—" if value is None else f"{value:,.1f} ops/s"
+
+        def optional_ms(key):
+            value = summary.get(key)
+            return "—" if value is None else f"{value:.2f} ms/op"
+
         read_ratio = summary.get("read_write_ratio")
-        ratio_text = "—" if read_ratio is None else f"{read_ratio * 100:.1f}% read / {(1-read_ratio) * 100:.1f}% write"
+        ratio_text = (
+            "—" if read_ratio is None
+            else f"{read_ratio * 100:.1f}% read  /  {(1 - read_ratio) * 100:.1f}% write"
+        )
         busy = summary.get("device_busy_percent")
         busy_text = "—" if busy is None else f"{busy:.1f}%"
         queue_depth = summary.get("average_queue_depth")
         queue_text = "—" if queue_depth is None else f"{queue_depth:.2f}"
-        read_latency = summary.get("average_read_latency_ms")
-        write_latency = summary.get("average_write_latency_ms")
-        read_latency_text = "—" if read_latency is None else f"{read_latency:.2f} ms/op"
-        write_latency_text = "—" if write_latency is None else f"{write_latency:.2f} ms/op"
+
+        total = node.filesystem_size
+        used = node.filesystem_used
+        available = node.filesystem_available
+        capacity_percent = (
+            (used / total) * 100
+            if total is not None and total > 0 and used is not None
+            and 0 <= used <= total else None
+        )
+        capacity_card_value = (
+            f"{capacity_percent:.1f}%" if capacity_percent is not None else "Unknown"
+        )
+        capacity_detail = (
+            f"{format_bytes(used)} used of {format_bytes(total)}"
+            if used is not None and total is not None else "Capacity measurement unavailable"
+        )
+        read_card = metric_card(
+            "Read throughput", rate("read_bytes_per_second"),
+            f"{count_rate('read_iops')}  ·  {window_label}", "#86b9ff",
+        )
+        write_card = metric_card(
+            "Write throughput", rate("write_bytes_per_second"),
+            f"{count_rate('write_iops')}  ·  {window_label}", "#e4ad71",
+        )
+        capacity_card = metric_card(
+            "Filesystem used", capacity_card_value,
+            capacity_detail, "#64a6f7",
+        )
+        growth_card = metric_card(
+            "Net filesystem growth", rate("filesystem_growth_bytes_per_second"),
+            "Smoothed rate over the selected window", "#9cd6ad",
+        )
+
+        def compact_trace(values, ascii_mode=False):
+            if not values:
+                return "warming"
+            if max(values) == min(values):
+                return "flat"
+            levels = ".:-=+*#" if ascii_mode else "▁▂▃▄▅▆▇█"
+            if len(values) > 24:
+                last_index = len(values) - 1
+                values = [
+                    values[round(index * last_index / 23)]
+                    for index in range(24)
+                ]
+            low, high = min(values), max(values)
+            return "".join(
+                levels[min(
+                    len(levels) - 1,
+                    int((value - low) / (high - low) * (len(levels) - 1)),
+                )]
+                for value in values
+            )
+
+        ascii_mode = terminal_uses_ascii()
+        read_trace = self._analytics_rate_trace(
+            identity, "read_bytes", window_seconds
+        )[-24:]
+        write_trace = self._analytics_rate_trace(
+            identity, "write_bytes", window_seconds
+        )[-24:]
+        activity = grid()
+        activity.add_row(
+            Text("Read throughput", style="#86b9ff"),
+            Text(rate("read_bytes_per_second"), style="bold #86b9ff"),
+        )
+        activity.add_row(
+            Text(read_trace, style="#86b9ff"),
+            Text("recent intervals", style="#718b9f"),
+        )
+        activity.add_row(
+            Text("Write throughput", style="#e4ad71"),
+            Text(rate("write_bytes_per_second"), style="bold #e4ad71"),
+        )
+        activity.add_row(
+            Text(write_trace, style="#e4ad71"),
+            Text("recent intervals", style="#718b9f"),
+        )
+        activity.add_row(
+            Text("Read operations", style="#a9bfd1"),
+            Text(count_rate("read_iops"), style="#d5e5f3"),
+        )
+        activity.add_row(
+            Text("Write operations", style="#a9bfd1"),
+            Text(count_rate("write_iops"), style="#d5e5f3"),
+        )
+
+        response = grid()
+        response.add_row(Text("Device busy", style="#a9bfd1"), Text(busy_text, style="#e6f1ff"))
+        response.add_row(Text("Average queue depth", style="#a9bfd1"), Text(queue_text, style="#e6f1ff"))
+        response.add_row(Text("Average read latency", style="#a9bfd1"), Text(optional_ms("average_read_latency_ms"), style="#e6f1ff"))
+        response.add_row(Text("Average write latency", style="#a9bfd1"), Text(optional_ms("average_write_latency_ms"), style="#e6f1ff"))
+        response.add_row(Text("Read/write byte mix", style="#a9bfd1"), Text(ratio_text, style="#e6f1ff"))
+        response.add_row(
+            Text("Sustained write signal", style="#a9bfd1"),
+            Text(summary.get("write_activity_change") or "No sustained change detected",
+                 style="#d8cfad"),
+        )
+
+        capacity = grid()
+        bar_width = 24
+        capacity_bar = Text()
+        if (
+            total is not None and total > 0 and used is not None
+            and available is not None and 0 <= used <= total
+            and 0 <= available <= total - used
+        ):
+            used_slots = min(bar_width, round((used / total) * bar_width))
+            available_slots = min(
+                bar_width - used_slots,
+                round((available / total) * bar_width),
+            )
+            reserved_slots = bar_width - used_slots - available_slots
+            used_glyph, free_glyph, reserved_glyph = (
+                ("#", "-", ".") if ascii_mode else ("█", "░", "·")
+            )
+            capacity_bar.append(used_glyph * used_slots, style="#64a6f7")
+            capacity_bar.append(free_glyph * available_slots, style="#9cd6ad")
+            capacity_bar.append(reserved_glyph * reserved_slots, style="#718b9f")
+        else:
+            capacity_bar.append("Capacity allocation unavailable", style="#d8cfad")
+        capacity.add_row(capacity_bar, Text(
+            f"{capacity_percent:.1f}% used" if capacity_percent is not None else "Unknown",
+            style="#e6f1ff",
+        ))
+        capacity.add_row(Text("Total capacity", style="#a9bfd1"), Text(format_bytes(total), style="#e6f1ff"))
+        capacity.add_row(Text("Used", style="#a9bfd1"), Text(format_bytes(used), style="#86b9ff"))
+        capacity.add_row(Text("Available to user", style="#a9bfd1"), Text(format_bytes(available), style="#9cd6ad"))
+        reserved = (
+            total - used - available
+            if total is not None and used is not None and available is not None
+            and total >= used + available else None
+        )
+        capacity.add_row(Text("Reserved / unavailable", style="#a9bfd1"), Text(format_bytes(reserved), style="#91a7b8"))
+        capacity_series = self._analytics.series(identity, "fs_used", window_seconds)
+        capacity_values = [value for _, value in capacity_series]
+        capacity_trace = compact_trace(capacity_values, ascii_mode)
+        capacity.add_row(Text("Used-space trace", style="#a9bfd1"), Text(capacity_trace, style="#86b9ff"))
+
         acceleration = summary.get("filesystem_acceleration_bytes_per_second_squared")
-        acceleration_text = "—" if acceleration is None else f"{acceleration * 3600 * 3600 / (1024 * 1024):+.3f} MiB/hour²"
-        growth_text = rate("filesystem_growth_bytes_per_second")
+        acceleration_text = (
+            "—" if acceleration is None
+            else f"{acceleration * 3600 * 3600 / (1024 * 1024):+.3f} MiB/hour²"
+        )
         seconds = summary.get("time_to_full_seconds")
         if seconds is None:
-            forecast_text = "Unavailable — insufficient or non-positive growth"
+            forecast_text = "Not qualified"
+            forecast_note = "Requires sufficient, continuous positive net growth."
         else:
             days, remainder = divmod(int(seconds), 86400)
             hours = remainder // 3600
-            forecast_text = f"approximately {days}d {hours}h ({summary['forecast_quality']} confidence)"
-        ratio = summary.get("write_to_net_growth_ratio")
-        write_growth = "—" if ratio is None else f"{ratio:.2f}x device writes / net filesystem growth"
-        workload_signal = summary.get("write_activity_change") or "No sustained change / insufficient baseline"
-        capacity_series = self._analytics.series(identity, "fs_used", window_seconds)
-        capacity_values = [value for _, value in capacity_series]
-        if len(capacity_values) < 2:
-            capacity_trace = "warming"
-        elif max(capacity_values) == min(capacity_values):
-            capacity_trace = "flat"
-        else:
-            levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
-            low, high = min(capacity_values), max(capacity_values)
-            if len(capacity_values) > 60:
-                last_index = len(capacity_values) - 1
-                capacity_values = [
-                    capacity_values[round(index * last_index / 59)]
-                    for index in range(60)
-                ]
-            capacity_trace = "".join(
-                levels[min(len(levels) - 1, int((value - low) / (high - low) * (len(levels) - 1)))]
-                for value in capacity_values
-            )
-        read_trace = self._analytics_rate_trace(identity, "read_bytes", window_seconds)
-        write_trace = self._analytics_rate_trace(identity, "write_bytes", window_seconds)
-        return (
-            f"{node.name}  ·  {node.path or 'unknown path'}\n"
-            f"OBSERVATION  {window_label}  ·  {summary['window_sample_count']} samples  ·  {freshness}\n\n"
-            "BLOCK I/O ACTIVITY\n"
-            f"  Read throughput       {rate('read_bytes_per_second')}\n"
-            f"  Write throughput      {rate('write_bytes_per_second')}\n"
-            f"  Read operations       {count_rate('read_iops')}\n"
-            f"  Write operations      {count_rate('write_iops')}\n"
-            f"  Device busy           {busy_text}\n"
-            f"  Average queue depth   {queue_text}\n"
-            f"  Average read latency  {read_latency_text}\n"
-            f"  Average write latency {write_latency_text}\n"
-            f"  Read/write byte mix   {ratio_text}\n"
-            f"  Workload signal       {workload_signal}\n\n"
-            "FILESYSTEM CAPACITY DYNAMICS\n"
-            f"  Capacity              {format_bytes(node.filesystem_size)}\n"
-            f"  Used                  {format_bytes(node.filesystem_used)}\n"
-            f"  Available to user     {format_bytes(node.filesystem_available)}\n"
-            f"  Growth rate           {growth_text}\n"
-            f"  Growth acceleration   {acceleration_text}\n"
-            f"  Conditional time-full {forecast_text}\n"
-            f"  Write/net-growth      {write_growth}\n"
-            f"  Capacity trace        {capacity_trace}\n"
-            f"  Block I/O traces      {window_label}\n"
-            f"    Read                {read_trace}\n"
-            f"    Write               {write_trace}\n\n"
-            "METHOD & LIMITATIONS\\n"
-            "  Read-only kernel counters and statvfs metadata; no directory crawl.\n"
-            "  Rates are measured over the retained window; acceleration needs >=120s.\n"
-            "  Forecast assumes recent positive growth continues; history resets on restart.\n"
-            "  Analytics performs no persistent writes, benchmarks or SMART/NVMe queries."
+            duration = f"{days}d {hours}h" if days else f"{hours}h"
+            forecast_text = f"~{duration}"
+            forecast_note = f"{summary.get('forecast_quality', 'unknown')} confidence; extrapolates recent growth."
+        write_growth_ratio = summary.get("write_to_net_growth_ratio")
+        write_growth_text = (
+            "—" if write_growth_ratio is None
+            else f"{write_growth_ratio:.2f}x device writes / net filesystem growth"
+        )
+        outlook = grid()
+        outlook.add_row(Text("Growth rate", style="#a9bfd1"), Text(rate("filesystem_growth_bytes_per_second"), style="#9cd6ad"))
+        outlook.add_row(Text("Growth acceleration", style="#a9bfd1"), Text(acceleration_text, style="#e6f1ff"))
+        outlook.add_row(Text("Conditional time-to-full", style="#a9bfd1"), Text(forecast_text, style="bold #d8cfad"))
+        outlook.add_row(Text(forecast_note, style="#718b9f"), Text(""))
+        outlook.add_row(Text("Write / net-growth ratio", style="#a9bfd1"), Text(write_growth_text, style="#e6f1ff"))
+
+        return Group(
+            hero_panel,
+            Columns(
+                [capacity_card, read_card, write_card, growth_card],
+                equal=True, expand=True, padding=(0, 1),
+            ),
+            Columns(
+                [
+                    panel("I/O THROUGHPUT", activity, "#285276"),
+                    panel("DEVICE RESPONSE", response, "#42627d"),
+                ],
+                equal=True, expand=True, padding=(0, 1),
+            ),
+            Columns(
+                [
+                    panel("FILESYSTEM CAPACITY", capacity, "#285276"),
+                    panel("CAPACITY OUTLOOK", outlook, "#8b7d57"),
+                ],
+                equal=True, expand=True, padding=(0, 1),
+            ),
+            method_panel(),
         )
 
     def action_focus_search(self):

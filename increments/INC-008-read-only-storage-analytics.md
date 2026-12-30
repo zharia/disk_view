@@ -443,7 +443,7 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 | 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative and data-quality tests passed CI |
 | 3.3 — Trend quality primitives | Data-quality gating and sustained write-intensity classifier implemented; descriptive only, never changes sampling or triggers actions | Synthetic baseline/change tests passed CI |
 | 4.1 — Analytics view and navigation | Dedicated screen, `a` shortcut, command-palette entry, time selector and return navigation implemented | Textual screen/navigation tests passed CI |
-| 4.2 — Graphs, summaries and explanation | Capacity and read/write throughput traces follow the 5m/15m/1h selection; labelled summaries and uncertainty text implemented | Series-window and screen-selection tests passed CI; live terminal visual review open |
+| 4.2 — Graphs, summaries and explanation | Capacity and read/write throughput traces follow the 5m/15m/1h selection; labelled summaries and uncertainty text implemented | Series-window tests passed; the analytics view now uses a responsive metric/card hierarchy with 72/120-column render tests; real-terminal/SSH visual review remains open |
 | 4.3 — Performance, observer effect and live host | Single sampler path, bounded buffers and no-persistent-store design implemented | CI no-file/no-subprocess checks passed; sustained CPU/memory profiling and genuine live-host acceptance outstanding |
 
 ### CI and acceptance evidence
@@ -461,3 +461,17 @@ The first CI attempts exposed a test-fixture interaction: eagerly sampling `stat
 The latest verified source checkpoint is `6d66fa97581af05f4c45e60f8f1e0674195bec4c`; exact-head GitHub Actions run [#52727098927](https://github.com/zharia/disk_view/actions/runs/52727098927) passed all four Python jobs and **195 tests per job**, including sample-freshness reporting. The run also passed compileall, Ruff (`E4,E7,E9,F`), wheel build and wheel-import smoke test. The implementation evidence packet is [INC-008 M1–M4 implementation evidence](evidence/INC008-M1-M4-implementation.md). The feature implementation is automated-CI verified; do not mark the increment complete until the remaining sustained-resource and genuine live-host checks are completed.
 
 **Remaining acceptance work:** verify the latest exact-head CI result; profile CPU/memory over a sustained session; review responsive analytics presentation; capture genuine host evidence using naturally occurring activity only. No synthetic disk workload is permitted.
+
+
+### Analytics presentation rework — 30 December 2026
+
+The first analytics screen exposed correct measurements but presented them as a single undifferentiated text listing. That presentation was inadequate for comparing activity, device response and filesystem behaviour. The screen has been reworked into:
+
+- A selected-device identity and observation/freshness banner.
+- Distinct capacity, read-throughput, write-throughput and filesystem-growth headline metrics.
+- Paired I/O-throughput and device-response panels, separating rates/traces from latency, queue depth, busy time and workload signal.
+- A filesystem allocation panel distinguishing used, available-to-user and reserved/unavailable capacity.
+- A capacity-outlook panel that keeps growth, acceleration and conditional time-to-full together, with forecast qualification visible.
+- A read-only methodology panel describing sources and limits without competing with the operational metrics.
+
+Rich column layouts reflow within terminal width; the screen test renders the real dashboard at 72, 100 and 120 columns and rejects horizontal overflow. ASCII-only terminals retain an ASCII chart/bar fallback. This is automated layout evidence, not a substitute for a real terminal/SSH visual review. No analytics source, sampling cadence, persistent storage or storage-I/O behaviour was changed by the presentation work.

@@ -73,3 +73,21 @@ Automated CI does not establish real device/kernel behaviour or the physical obs
 - Queue depth and latency are derived from Linux cumulative block counters and may be unavailable for unsupported devices.
 - No SMART/NVMe temperature, wear or media-error trend is collected by this increment.
 - No file-level attribution or sequential/random workload classification is claimed.
+
+
+## 6. Analytics screen presentation rework — 30 December 2026
+
+The initial view placed all metrics in a single long text block. It exposed the numbers but did not establish a useful visual hierarchy between instantaneous device activity, device response, filesystem allocation and forecast interpretation. The screen has now been restructured into:
+
+- A device identity and sample-freshness header, with the selected observation window and valid sample count.
+- Headline metric cards for used capacity, read throughput, write throughput and net filesystem growth.
+- Separate throughput and device-response panels, so rates and traces are not interleaved with latency, queue depth, device busy percentage and workload signal.
+- A capacity composition bar and table that distinguish used, available-to-user and reserved/unavailable space.
+- A forecast panel that exposes its qualification and confidence alongside growth and acceleration.
+- A concise methodology panel that states the read-only sources and interpretation limits.
+
+The screen uses Rich panels, tables and adaptive columns; narrow terminals can stack the paired sections. ASCII-only terminals use ASCII chart and capacity-bar glyphs. The analytics screen test now renders the actual view at 72, 100 and 120 columns and verifies the content hierarchy and absence of horizontal overflow.
+
+**Scope invariant:** this was a presentation-only change. It does not add a sampler, change the 1-second/5-second/15-second cadence, persist history, initiate disk I/O, run benchmarks, crawl directories or add SMART/NVMe queries.
+
+**Still outstanding:** real terminal and SSH/ASCII visual acceptance, sustained CPU/memory profiling, and naturally occurring live-host comparison remain open. Automated rendering tests cannot establish the real-host acceptance criteria.

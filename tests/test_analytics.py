@@ -300,16 +300,33 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.press("a")
                     await pilot.pause()
                     self.assertEqual(app.screen.__class__.__name__, "AnalyticsScreen")
-                    rendered = str(app.screen.query_one("#analytics-content").render())
                     self.assertIn("STORAGE ANALYTICS", str(app.screen.query_one("#analytics-heading").render()))
-                    self.assertIn("Read throughput", rendered)
-                    self.assertIn("Write throughput", rendered)
-                    self.assertIn("Growth rate", rendered)
+                    from rich.console import Console
+                    content = app._render_analytics(identity, 300)
+                    for width in (72, 120):
+                        console = Console(
+                            width=width, record=True, color_system=None,
+                            force_terminal=False,
+                        )
+                        console.print(content)
+                        rendered = console.export_text()
+                        self.assertIn("Read throughput", rendered)
+                        self.assertIn("Write throughput", rendered)
+                        self.assertIn("FILESYSTEM CAPACITY", rendered)
+                        self.assertIn("DEVICE RESPONSE", rendered)
+                        self.assertIn("CAPACITY OUTLOOK", rendered)
+                        self.assertLessEqual(
+                            max(len(line) for line in rendered.splitlines()), width,
+                            f"analytics layout exceeded {width} columns",
+                        )
                     window_select = app.screen.query_one("#analytics-window")
                     window_select.value = 3600
                     await pilot.pause()
-                    rendered = str(app.screen.query_one("#analytics-content").render())
+                    console = Console(width=100, record=True, color_system=None)
+                    console.print(app._render_analytics(identity, 3600))
+                    rendered = console.export_text()
                     self.assertIn("OBSERVATION  1 hour", rendered)
+                    self.assertIn("Growth rate", rendered)
                     await pilot.press("escape")
                     await pilot.pause()
                     self.assertEqual(app.screen, app._topology_screen)

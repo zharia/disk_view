@@ -54,11 +54,11 @@ Better visibility is a modest but meaningful contribution to better computing: i
 - **Safe removable-device power-off** — refresh and verify disk identity, require complete sysfs relationship discovery and `findmnt`, traverse child/holder/backing edges with cycle protection, reject mounted or unresolved layers, and verify disappearance from refreshed inventory.
 - **Operational convenience** — copy device/filesystem identifiers, open a mounted filesystem in the desktop file manager, and inspect recent kernel warnings/errors without automatically elevating privileges.
 - **Dedicated disk visualisation screen** — inspect physical disks and their partitions separately from the topology explorer, with distinct used-space and free-filesystem-space graphs, independent read/write activity traces over a five-minute window, and conservative ASCII rendering on limited terminals.
-- **Read-only storage analytics (INC-008 implementation in progress)** — a dedicated analytics view derives throughput, IOPS, average queue depth, average read/write latency, device busy time, read/write mix, filesystem growth rate, smoothed acceleration and conditional time-to-full from existing kernel counters and `statvfs` observations. Samples are bounded and volatile; analytics does not create telemetry files, benchmark devices, crawl directories or invoke SMART/NVMe queries.
+- **Read-only storage analytics (INC-008 implementation delivered; acceptance in progress)** — a dedicated analytics view derives throughput, IOPS, average queue depth, average read/write latency, device busy time, read/write mix, filesystem growth rate, smoothed acceleration and conditional time-to-full from existing kernel counters and `statvfs` observations. Samples are bounded and volatile; analytics does not create telemetry files, benchmark devices, crawl directories or invoke SMART/NVMe queries.
 
 ### On the roadmap
 
-The correctness, structured-inventory, storage-console and on-demand filesystem-usage capabilities are implemented. INC-008 read-only analytics is being implemented and remains subject to its full test and acceptance gates. Other planned work includes:
+The correctness, structured-inventory, storage-console, on-demand filesystem-usage and INC-008 analytics implementations are delivered. Analytics has a structured, responsive terminal dashboard for throughput, device response, filesystem allocation and qualified capacity outlook. Sustained resource profiling and genuine live-host/terminal acceptance remain open. Other planned work includes:
 
 - Filesystem-specific maintenance integrations, subject to a separate safety and approval gate. On-demand directory-usage analysis is implemented in INC-004, not planned work.
 

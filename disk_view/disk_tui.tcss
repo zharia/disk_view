@@ -343,19 +343,27 @@ Button:disabled {
     align-horizontal: right;
 }
 
+#analytics-window-label {
+    width: auto;
+    padding: 0 1;
+    color: $text-secondary;
+    text-style: bold;
+}
+
 #analytics-window {
-    width: 24;
+    width: 22;
 }
 
 #analytics-scroll {
     height: 1fr;
-    padding: 1;
+    padding: 1 2;
     overflow: auto;
     background: $surface-panel;
 }
 
 #analytics-content {
+    width: 100%;
     height: auto;
-    padding: 1 2;
+    padding: 0;
     color: $text-primary;
 }
