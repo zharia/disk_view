@@ -114,3 +114,11 @@
 - The command palette hides previous-selection navigation when there is no history, in addition to the existing selection-specific availability rules.
 - Added a pure regression for health transition classification and expanded keyboard focus/palette cancellation tests.
 - Source-level health transitions do not establish SMART/NVMe hardware acceptance; unavailable utilities and devices remain outside the tested hardware evidence.
+
+
+## Storage detail and usage-layout follow-up
+
+- The details panel now separates Device Identity, Block Capacity & Activity, Filesystem & Partition, and Topology groups. It exposes device serial, partition UUID/type/table metadata alongside filesystem identity and capacity, with unknown values stated explicitly.
+- Added a regression ensuring long paths, serials, filesystem UUIDs and partition UUIDs remain present in the rendered details.
+- Added a narrow/wide directory-usage screen fixture with a populated inventory and a scroll assertion at narrow width.
+- These are source/test acceptance improvements; live terminal typography and clipping review remain open.
