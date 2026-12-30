@@ -1364,18 +1364,17 @@ class DiskTuiApp(App):
             Text("AGGREGATE WRITE", style="bold #e4ad71"),
             Text(format_coverage(write_total, write_coverage, total_disks), style="bold #e4ad71"),
         )
-        combined_iops = (
-            (read_iops_total or 0) + (write_iops_total or 0)
-            if read_iops_total is not None or write_iops_total is not None else None
+        read_iops_label = (
+            "—" if read_iops_total is None
+            else f"{read_iops_total:,.1f} ops/s  ({read_iops_coverage}/{total_disks} disks)"
         )
-        iops_coverage = min(read_iops_coverage, write_iops_coverage)
+        write_iops_label = (
+            "—" if write_iops_total is None
+            else f"{write_iops_total:,.1f} ops/s  ({write_iops_coverage}/{total_disks} disks)"
+        )
         io_overview.add_row(
-            Text("Combined read + write IOPS", style="#a9bfd1"),
-            Text(
-                "—" if combined_iops is None
-                else f"{combined_iops:,.1f} ops/s  ·  {iops_coverage}/{total_disks} disks reporting",
-                style="#e6f1ff",
-            ),
+            Text("Read / write IOPS", style="#a9bfd1"),
+            Text(f"R {read_iops_label}  ·  W {write_iops_label}", style="#e6f1ff"),
         )
         io_overview.add_row(
             Text("Observation window", style="#a9bfd1"),
@@ -1435,13 +1434,13 @@ class DiskTuiApp(App):
             read_rate = summary.get("read_bytes_per_second")
             write_rate = summary.get("write_bytes_per_second")
             item_total = (
-                (read_rate or 0) + (write_rate or 0)
-                if read_rate is not None or write_rate is not None else None
+                read_rate + write_rate
+                if read_rate is not None and write_rate is not None else None
             )
             share = (
                 f"{item_total / total_observed_bytes * 100:.1f}% of observed bytes"
                 if item_total is not None and total_observed_bytes > 0 else
-                "traffic share unavailable"
+                "traffic share unavailable; both counters required"
             )
             busy = summary.get("device_busy_percent")
             queue = summary.get("average_queue_depth")
