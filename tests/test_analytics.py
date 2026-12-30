@@ -68,6 +68,23 @@ class AnalyticsEngineTests(unittest.TestCase):
         result = engine.summary("fs", 60)
         self.assertEqual(result["filesystem_growth_bytes_per_second"], 50)
 
+    def test_median_rate_suppresses_an_isolated_spike(self):
+        engine = AnalyticsEngine()
+        for timestamp, value in ((0, 0), (10, 100), (20, 200),
+                                 (30, 1_200), (40, 1_300)):
+            engine.record("disk", timestamp, read_bytes=value)
+        self.assertEqual(engine.summary("disk", 60)["read_bytes_per_second"], 10)
+
+    def test_capacity_change_is_detected_across_non_capacity_samples(self):
+        engine = AnalyticsEngine()
+        engine.record("fs", 0, fs_total=10_000, fs_used=5_000)
+        engine.record("fs", 5, read_bytes=100)
+        engine.record("fs", 10, fs_total=20_000, fs_used=10_000)
+        engine.record("fs", 20, fs_total=20_000, fs_used=10_500)
+        self.assertEqual(
+            engine.summary("fs", 60)["filesystem_growth_bytes_per_second"], 50
+        )
+
     def test_acceleration_detects_sustained_increasing_growth(self):
         engine = AnalyticsEngine()
         for second in range(0, 301, 30):
