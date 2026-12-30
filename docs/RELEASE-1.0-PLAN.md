@@ -310,6 +310,12 @@ Disk View 1.0 is done when every mandatory gate in section 5 is closed with evid
 
 Until then, describe the application as a pre-1.0 release. Do not substitute a date, a feature count, a green unit-test run or a successful GitHub publication for production readiness.
 
-## 9. Change control
+## 9. Evidence-led quality assurance
+
+All 1.0 workstreams, increments and acceptance claims are governed by the mandatory [Quality and completeness assurance protocol](QUALITY-ASSURANCE-PROTOCOL.md). A green CI run, test count, commit, package build or screenshot is not sufficient on its own. Every gate must be traceable to the exact commit, criterion-level tests, matching CI head SHA and genuine host evidence wherever automation cannot establish the behaviour.
+
+Progress reports must distinguish Planned, Implemented, Locally verified, CI verified, Behaviour verified, Host accepted, Milestone accepted and Complete. The lowest unresolved mandatory gate determines the reported status. Missing evidence, mocked hardware, skipped tests, unsupported environments and deferrals must be disclosed explicitly. No milestone or release gate may be marked complete without its evidence packet and acceptance record.
+
+## 10. Change control
 
 Any proposal to add scope before 1.0 must state which release gate it satisfies, what it displaces, and why it is necessary for the 1.0 product promise. New storage mutation capabilities are deferred by default. Changes to the release gates require an explicit documented decision, not silent omission.
