@@ -10,7 +10,8 @@ from textual.widgets import Footer, Header, Input, Select, Static, Tree
 from textual.screen import Screen
 from rich.text import Text
 from rich.console import Group
-from rich.panel import Panel\nfrom rich import box
+from rich.panel import Panel
+from rich import box
 from rich.columns import Columns
 import os
 import time
@@ -18,7 +19,9 @@ from datetime import datetime
 
 from .disk_utils import DeviceManager
 from .usage_tui import UsageScreen
-from .operation_screens import (\n    CommandPaletteScreen, ConfirmOperationScreen, DiagnosticsScreen, HelpScreen,\n)
+from .operation_screens import (
+    CommandPaletteScreen, ConfirmOperationScreen, DiagnosticsScreen, HelpScreen,
+)
 from .operations import collect_kernel_diagnostics, open_mount_point
 
 # One inventory snapshot is shared by the app and its worker callbacks.
