@@ -128,6 +128,16 @@ class AnalyticsEngineTests(unittest.TestCase):
             engine.record("disk", 10, read_bytes=100, write_bytes=200)
             self.assertEqual(engine.summary("disk", 60)["read_bytes_per_second"], 10)
 
+    def test_series_respects_requested_window(self):
+        engine = AnalyticsEngine()
+        engine.record("fs", 0, fs_total=10_000, fs_used=1_000)
+        engine.record("fs", 100, fs_total=10_000, fs_used=2_000)
+        engine.record("fs", 500, fs_total=10_000, fs_used=3_000)
+        self.assertEqual(
+            engine.series("fs", "fs_used", 300),
+            ((100, 2_000), (500, 3_000)),
+        )
+
     def test_invalid_window_is_rejected(self):
         engine = AnalyticsEngine()
         for value in (0, -1, math.inf, math.nan):
@@ -185,6 +195,11 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Read throughput", rendered)
                     self.assertIn("Write throughput", rendered)
                     self.assertIn("Growth rate", rendered)
+                    window_select = app.screen.query_one("#analytics-window")
+                    window_select.value = 3600
+                    await pilot.pause()
+                    rendered = str(app.screen.query_one("#analytics-content").render())
+                    self.assertIn("OBSERVATION  1 hour", rendered)
                     await pilot.press("escape")
                     await pilot.pause()
                     self.assertEqual(app.screen, app._topology_screen)
