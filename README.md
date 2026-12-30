@@ -129,6 +129,8 @@ For development, install the project in editable mode:
 python -m pip install -e .
 ```
 
+For common installation, PEP 668, missing-utility and telemetry issues, see the [troubleshooting guide](docs/TROUBLESHOOTING.md).
+
 ## Usage
 
 Launch the application with:
@@ -222,7 +224,7 @@ python -m unittest discover -s tests -v
 
 ## Licence
 
-No licence is currently declared for this repository. Public availability on GitHub does not itself grant permission to redistribute or modify the software. The licence decision is an explicit blocker for the 1.0 release.
+No LICENSE file or licence metadata is currently declared for this repository. Public availability on GitHub does not itself grant permission to redistribute or modify the software. The licence decision is an explicit blocker for the 1.0 release.
 
 ## Contributing
 
@@ -250,10 +252,6 @@ Please do not include sensitive device identifiers, serial numbers, or filesyste
 
 Disk View is maintained in this repository as a fork of [Pratham-Chauhan/disk_view](https://github.com/Pratham-Chauhan/disk_view). The upstream project established the original Textual-based disk and partition interface; this repository continues that work with a documented programme of reliability, storage-model, and usability improvements.
 
-## Licence
-
-No `LICENSE` file is currently present in this repository. Until a licence is added, do not assume that the project is available for redistribution, modification, or other reuse beyond the permissions granted by GitHub's hosting terms.
-
 ---
 
 <div align="center">
@@ -274,6 +272,6 @@ disk-view --check-update
 disk-view --update
 ```
 
-`--check-update` compares the installed version with the latest stable GitHub release. `--update` downloads the matching wheel and `SHA256SUMS` release asset, verifies the wheel checksum, then invokes pip through the same Python interpreter that runs Disk View. It does not use `sudo`, change environments, or update automatically. It now refuses to invoke pip when running from an externally managed system Python (PEP 668). For a system-Python installation—including the published 0.4.1 release—use the checksum-verifying pipx bootstrap above to move into an isolated environment. Release checks require an internet connection and a published stable GitHub release. Release checks require an internet connection and a published stable GitHub release. The first release can be published from GitHub Actions using the **Publish Release** workflow.
+`--check-update` compares the installed version with the latest stable GitHub release. `--update` downloads the matching wheel and `SHA256SUMS` release asset, verifies the wheel checksum, then invokes pip through the same Python interpreter that runs Disk View. It does not use `sudo`, change environments, or update automatically. It now refuses to invoke pip when running from an externally managed system Python (PEP 668). For a system-Python installation—including the published 0.4.1 release—use the checksum-verifying pipx bootstrap above to move into an isolated environment. Release checks require an internet connection and a published stable GitHub release. The first release can be published from GitHub Actions using the **Publish Release** workflow.
 
 You can also launch it as a Python module with `python -m disk_view`. After installation, the section 1 manual page is available as `man disk-view` where the installer places packaged manual pages. See the [command-line reference](docs/CLI.md) for invocation details and the manual-page installation note.
