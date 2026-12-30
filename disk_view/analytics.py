@@ -1,0 +1,197 @@
+"""Passive, bounded, in-memory storage analytics.
+
+This module contains pure calculations and a small volatile sample buffer. It
+never opens devices, filesystems, subprocesses or persistent storage.
+"""
+from collections import deque
+from dataclasses import dataclass
+import math
+from statistics import median
+
+
+@dataclass(frozen=True)
+class AnalyticsSample:
+    timestamp: float
+    read_bytes: int | None = None
+    write_bytes: int | None = None
+    read_ops: int | None = None
+    write_ops: int | None = None
+    busy_ms: int | None = None
+    fs_total: int | None = None
+    fs_used: int | None = None
+    fs_available: int | None = None
+    io_discontinuity: bool = False
+    capacity_discontinuity: bool = False
+
+
+class AnalyticsEngine:
+    """Per-identity bounded sample history with reset-aware derived metrics."""
+
+    def __init__(self, max_samples: int = 900):
+        if isinstance(max_samples, bool) or max_samples < 2:
+            raise ValueError("max_samples must be at least 2")
+        self.max_samples = int(max_samples)
+        self._samples: dict[str, deque[AnalyticsSample]] = {}
+
+    def clear(self, identity: str | None = None) -> None:
+        if identity is None:
+            self._samples.clear()
+        else:
+            self._samples.pop(identity, None)
+
+    def identities(self) -> tuple[str, ...]:
+        return tuple(self._samples)
+
+    def record(
+        self, identity: str, timestamp: float, *,
+        read_bytes: int | None = None, write_bytes: int | None = None,
+        read_ops: int | None = None, write_ops: int | None = None,
+        busy_ms: int | None = None, fs_total: int | None = None,
+        fs_used: int | None = None, fs_available: int | None = None,
+    ) -> bool:
+        """Append a monotonic sample; return False for invalid time ordering."""
+        if not identity or not math.isfinite(timestamp):
+            return False
+        history = self._samples.setdefault(identity, deque(maxlen=self.max_samples))
+        previous = history[-1] if history else None
+        if previous is not None and timestamp <= previous.timestamp:
+            return False
+        io_discontinuity = bool(previous and any(
+            old is not None and new is not None and new < old
+            for old, new in (
+                (previous.read_bytes, read_bytes),
+                (previous.write_bytes, write_bytes),
+                (previous.read_ops, read_ops),
+                (previous.write_ops, write_ops),
+                (previous.busy_ms, busy_ms),
+            )
+        ))
+        capacity_discontinuity = bool(
+            previous and previous.fs_total is not None and fs_total is not None
+            and previous.fs_total != fs_total
+        )
+        history.append(AnalyticsSample(
+            timestamp=timestamp, read_bytes=read_bytes, write_bytes=write_bytes,
+            read_ops=read_ops, write_ops=write_ops, busy_ms=busy_ms,
+            fs_total=fs_total, fs_used=fs_used, fs_available=fs_available,
+            io_discontinuity=io_discontinuity,
+            capacity_discontinuity=capacity_discontinuity,
+        ))
+        return True
+
+    @staticmethod
+    def _valid_suffix(points, flag):
+        start = 0
+        for index, point in enumerate(points):
+            if getattr(point, flag):
+                start = index
+        return points[start:]
+
+    @staticmethod
+    def _rate(points, field, window_seconds):
+        if len(points) < 2:
+            return None
+        latest = points[-1]
+        eligible = [point for point in points if latest.timestamp - point.timestamp <= window_seconds]
+        values = [(point.timestamp, getattr(point, field)) for point in eligible
+                  if getattr(point, field) is not None]
+        if len(values) < 2:
+            return None
+        first_time, first_value = values[0]
+        last_time, last_value = values[-1]
+        elapsed = last_time - first_time
+        if elapsed <= 0 or last_value < first_value:
+            return None
+        return (last_value - first_value) / elapsed
+
+    @staticmethod
+    def _capacity_acceleration(points):
+        values = [(point.timestamp, point.fs_used) for point in points
+                  if point.fs_used is not None and point.fs_total and point.fs_total > 0]
+        if len(values) < 6:
+            return None
+        duration = values[-1][0] - values[0][0]
+        if duration < 120:
+            return None
+        midpoint = values[0][0] + duration / 2
+        first = [(t, v) for t, v in values if t <= midpoint]
+        second = [(t, v) for t, v in values if t >= midpoint]
+        if len(first) < 2 or len(second) < 2:
+            return None
+        first_elapsed = first[-1][0] - first[0][0]
+        second_elapsed = second[-1][0] - second[0][0]
+        if first_elapsed <= 0 or second_elapsed <= 0:
+            return None
+        first_rate = (first[-1][1] - first[0][1]) / first_elapsed
+        second_rate = (second[-1][1] - second[0][1]) / second_elapsed
+        return (second_rate - first_rate) / (duration / 2)
+
+    def summary(self, identity: str, window_seconds: float = 300) -> dict:
+        """Return explicitly qualified rates, ratios, acceleration and forecast."""
+        if not math.isfinite(window_seconds) or window_seconds <= 0:
+            raise ValueError("window_seconds must be positive and finite")
+        history = list(self._samples.get(identity, ()))
+        if not history:
+            return {"status": "insufficient", "sample_count": 0}
+        latest = history[-1]
+        io_points = self._valid_suffix(history, "io_discontinuity")
+        capacity_points = self._valid_suffix(history, "capacity_discontinuity")
+        io_points = [p for p in io_points if latest.timestamp - p.timestamp <= window_seconds]
+        capacity_points = [p for p in capacity_points
+                           if latest.timestamp - p.timestamp <= window_seconds]
+        result = {
+            "status": "ready" if len(history) >= 2 else "warming",
+            "sample_count": len(history),
+            "window_seconds": window_seconds,
+            "read_bytes_per_second": self._rate(io_points, "read_bytes", window_seconds),
+            "write_bytes_per_second": self._rate(io_points, "write_bytes", window_seconds),
+            "read_iops": self._rate(io_points, "read_ops", window_seconds),
+            "write_iops": self._rate(io_points, "write_ops", window_seconds),
+            "device_busy_percent": None,
+            "read_write_ratio": None,
+            "write_to_net_growth_ratio": None,
+            "filesystem_growth_bytes_per_second": self._rate(
+                capacity_points, "fs_used", window_seconds),
+            "filesystem_acceleration_bytes_per_second_squared": self._capacity_acceleration(
+                capacity_points),
+            "time_to_full_seconds": None,
+            "forecast_quality": "insufficient",
+        }
+        read_rate = result["read_bytes_per_second"]
+        write_rate = result["write_bytes_per_second"]
+        if read_rate is not None and write_rate is not None:
+            total = read_rate + write_rate
+            if total > 0:
+                result["read_write_ratio"] = read_rate / total
+        if len(io_points) >= 2:
+            elapsed = io_points[-1].timestamp - io_points[0].timestamp
+            busy_delta = (
+                io_points[-1].busy_ms - io_points[0].busy_ms
+                if io_points[-1].busy_ms is not None and io_points[0].busy_ms is not None
+                and io_points[-1].busy_ms >= io_points[0].busy_ms else None
+            )
+            if elapsed > 0 and busy_delta is not None:
+                result["device_busy_percent"] = min(100.0, max(0.0, busy_delta / (elapsed * 10)))
+        growth = result["filesystem_growth_bytes_per_second"]
+        if len(capacity_points) >= 2:
+            first, last = capacity_points[0], capacity_points[-1]
+            if (first.write_bytes is not None and last.write_bytes is not None
+                    and last.write_bytes >= first.write_bytes):
+                net_growth = (last.fs_used - first.fs_used
+                              if first.fs_used is not None and last.fs_used is not None else None)
+                device_writes = last.write_bytes - first.write_bytes
+                if net_growth is not None and net_growth > 0:
+                    result["write_to_net_growth_ratio"] = device_writes / net_growth
+        if growth is not None and growth > 0 and capacity_points:
+            available = capacity_points[-1].fs_available
+            if available is not None and available >= 0:
+                result["time_to_full_seconds"] = available / growth
+                duration = capacity_points[-1].timestamp - capacity_points[0].timestamp
+                result["forecast_quality"] = (
+                    "moderate" if duration >= 600 and len(capacity_points) >= 20
+                    else "low"
+                )
+        return result
+
+    def memory_sample_count(self) -> int:
+        return sum(len(samples) for samples in self._samples.values())
