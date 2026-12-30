@@ -67,6 +67,7 @@
 - Earlier intermediate CI runs failed. Their logs identified syntax errors and Ruff findings introduced during implementation; those defects were corrected in subsequent commits. Those failed runs are retained as evidence and are not represented as passes.
 - CI run [#633](https://github.com/zharia/disk_view/actions/runs/52712863375) passed against implementation/test commit `685b2a47fe9c348793835ebce5905240b7c1c890`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 171 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
 - Earlier [#615](https://github.com/zharia/disk_view/actions/runs/52711799835) passed the preceding 170-test implementation; [#604](https://github.com/zharia/disk_view/actions/runs/52710825833) passed the preceding 169-test revision.
+- The programme index, roadmap and 1.0 W2 status updates passed the latest documentation-head CI run [#637](https://github.com/zharia/disk_view/actions/runs/52713339932) at `85f89f9b1d072beeae3ad7d23a16bb877d3ca7a0`.
 - Local test execution is not claimed.
 - No live terminal, distro, SSH, monochrome or hardware acceptance is claimed.
 - No destructive storage operation was performed.
