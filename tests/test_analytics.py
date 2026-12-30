@@ -337,5 +337,145 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
             ) = original
 
 
+class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_system_overview_aggregates_disks_and_deduplicates_filesystems(self):
+        from rich.console import Console
+        import time
+        from disk_view import disk_tui
+        from disk_view.models import StorageNode
+
+        manager = disk_tui.device_manager
+        original = (
+            manager._storage_nodes, manager._roots, manager._partitions,
+            manager._mounts, manager._health_cache,
+        )
+        disk_a = StorageNode(
+            id="dev:259:0", name="nvme0n1", path="/dev/nvme0n1",
+            node_type="disk", model="NVMe fixture", serial="disk-a",
+            size=1_000_000_000, transport="nvme",
+        )
+        disk_b = StorageNode(
+            id="dev:8:0", name="sda", path="/dev/sda",
+            node_type="disk", model="SATA fixture", serial="disk-b",
+            size=500_000_000, transport="sata",
+        )
+        partition = StorageNode(
+            id="dev:259:1", name="nvme0n1p1", path="/dev/nvme0n1p1",
+            node_type="part", parent_id=disk_a.id, parent_name=disk_a.name,
+            serial="disk-a", filesystem_uuid="fs-root", filesystem_type="ext4",
+            mount_points=["/"], filesystem_size=1_000_000,
+            filesystem_used=700_000, filesystem_available=200_000,
+            filesystem_use_percent=70.0,
+        )
+        duplicate_mount = StorageNode(
+            id="dev:259:2", name="nvme0n1p2", path="/dev/nvme0n1p2",
+            node_type="part", parent_id=disk_a.id, parent_name=disk_a.name,
+            serial="disk-a", filesystem_uuid="fs-root", filesystem_type="ext4",
+            mount_points=["/bind"], filesystem_size=1_000_000,
+            filesystem_used=700_000, filesystem_available=200_000,
+            filesystem_use_percent=70.0,
+        )
+        loop = StorageNode(
+            id="dev:7:0", name="loop0", path="/dev/loop0",
+            node_type="loop", size=10_000,
+        )
+        manager._storage_nodes = {
+            node.id: node for node in (disk_a, disk_b, partition, duplicate_mount, loop)
+        }
+        manager._roots = [disk_a.id, disk_b.id, loop.id]
+        manager._partitions = {}
+        manager._mounts = []
+        manager._health_cache = {}
+        app = disk_tui.DiskTuiApp()
+        try:
+            sample_at = time.monotonic() + 1_000.0
+            for node, read, write in (
+                (disk_a, 1_000_000, 2_000_000),
+                (disk_b, 3_000_000, 1_000_000),
+                (partition, 99_000_000, 99_000_000),
+                (loop, 88_000_000, 88_000_000),
+            ):
+                identity = app._analytics_identity(node)
+                app._analytics.record(
+                    identity, sample_at,
+                    read_bytes=0, write_bytes=0, read_ops=0, write_ops=0,
+                    fs_total=node.filesystem_size, fs_used=node.filesystem_used,
+                    fs_available=node.filesystem_available,
+                )
+                app._analytics.record(
+                    identity, sample_at + 10,
+                    read_bytes=read, write_bytes=write,
+                    read_ops=10, write_ops=20,
+                    fs_total=node.filesystem_size, fs_used=node.filesystem_used,
+                    fs_available=node.filesystem_available,
+                )
+            rendered = app._render_system_analytics(300)
+            for width in (72, 100, 120):
+                console = Console(width=width, record=True, color_system=None)
+                console.print(rendered)
+                output = console.export_text()
+                self.assertIn("nvme0n1", output)
+                self.assertIn("sda", output)
+                self.assertIn("390.6 KiB/s", output)
+                self.assertIn("293.0 KiB/s", output)
+                self.assertIn("Unique mounted filesystems", output)
+                self.assertIn("1 identities", output)
+                self.assertIn("No universal drive score", output)
+                self.assertNotIn("loop0", output)
+                self.assertLessEqual(
+                    max(len(line) for line in output.splitlines()), width,
+                    f"system overview exceeded {width} columns",
+                )
+        finally:
+            (
+                manager._storage_nodes, manager._roots, manager._partitions,
+                manager._mounts, manager._health_cache,
+            ) = original
+
+    async def test_system_overview_navigation_opens_device_detail(self):
+        from unittest.mock import patch
+        from disk_view import disk_tui
+        from disk_view.models import StorageNode
+
+        manager = disk_tui.device_manager
+        original = (
+            manager._storage_nodes, manager._roots, manager._partitions,
+            manager._mounts, manager._health_cache,
+        )
+        node = StorageNode(
+            id="dev:8:0", name="sda", path="/dev/sda",
+            node_type="disk", serial="fixture-disk", size=1_000_000,
+        )
+        manager._storage_nodes = {node.id: node}
+        manager._roots = [node.id]
+        manager._partitions = {}
+        manager._mounts = []
+        manager._health_cache = {}
+        try:
+            app = disk_tui.DiskTuiApp()
+            with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
+                manager, "refresh_filesystem_capacity", return_value=0
+            ):
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    await pilot.press("A")
+                    await pilot.pause()
+                    self.assertEqual(app.screen.__class__.__name__, "SystemAnalyticsScreen")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    self.assertEqual(app.screen.__class__.__name__, "AnalyticsScreen")
+                    await pilot.press("escape")
+                    await pilot.pause()
+                    self.assertEqual(app.screen.__class__.__name__, "SystemAnalyticsScreen")
+                    await pilot.press("escape")
+                    await pilot.pause()
+                    self.assertEqual(app.screen, app._topology_screen)
+        finally:
+            (
+                manager._storage_nodes, manager._roots, manager._partitions,
+                manager._mounts, manager._health_cache,
+            ) = original
+
+
 if __name__ == "__main__":
     unittest.main()

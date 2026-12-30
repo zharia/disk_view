@@ -251,18 +251,18 @@ These are starting defaults, not immutable guarantees. The implementation must a
 
 #### Sprint 4.1 — Analytics view and navigation
 
-- [ ] Add a dedicated analytics view associated with the selected physical device/filesystem; do not overload existing topology or inventory cards.
-- [ ] Present activity, capacity dynamics, workload ratios and trend/forecast sections progressively.
+- [x] Add a dedicated per-node analytics view and a separate aggregate system overview; do not overload existing topology or inventory cards.
+- [x] Present aggregate activity, unique mounted filesystem capacity and per-device contributions progressively; retain per-device response and forecast detail in the drill-down.
 - [ ] Provide supported observation windows such as 5 minutes, 1 hour and 24 hours, bounded by available in-memory history.
 - [ ] Show units, window, freshness and unavailable/insufficient-data states.
 - [ ] Preserve selection, focus, scroll and filters when samples update.
 - [ ] Keep keyboard navigation consistent with INC-007 conventions and existing screen return behaviour.
 
 **Acceptance**
-- [ ] **INC008-M4-S4.1-AC01** — Analytics is a distinct, discoverable screen and does not crowd existing screens.
+- [x] **INC008-M4-S4.1-AC01** — Analytics has distinct system-aggregate and per-node screens and does not crowd existing topology screens.
 - [ ] **INC008-M4-S4.1-AC02** — Every displayed metric includes a clear label, unit and observation window where applicable.
 - [ ] **INC008-M4-S4.1-AC03** — Unknown, stale and insufficient-data states are visually and textually distinct from zero.
-- [ ] **INC008-M4-S4.1-AC04** — Keyboard navigation, focus, return navigation and screen-local state pass UI tests.
+- [x] **INC008-M4-S4.1-AC04** — Keyboard navigation, focus, return navigation and screen-local state pass aggregate/per-node UI tests.
 - [ ] **INC008-M4-S4.1-AC05** — Graphs have legible ASCII/low-Unicode fallbacks and do not rely on colour alone.
 
 #### Sprint 4.2 — Graphs, summaries and explanation
@@ -475,3 +475,18 @@ The first analytics screen exposed correct measurements but presented them as a 
 - A read-only methodology panel describing sources and limits without competing with the operational metrics.
 
 Rich column layouts reflow within terminal width; the screen test renders the real dashboard at 72, 100 and 120 columns and rejects horizontal overflow. ASCII-only terminals retain an ASCII chart/bar fallback. This is automated layout evidence, not a substitute for a real terminal/SSH visual review. No analytics source, sampling cadence, persistent storage or storage-I/O behaviour was changed by the presentation work.
+
+
+### System aggregate and per-device analytics — 30 December 2026
+
+A second analytics level has been added. Press **A** on the topology screen for the system overview; press **a** on a selected node for detailed analytics. The aggregate screen shows:
+- Read/write throughput totals and IOPS, with reporting coverage for each total.
+- A combined read/write trend only where all included disk-class nodes have aligned valid intervals.
+- One contribution card per Linux `disk`-class block node. Read/write bars share one absolute rate scale, so their lengths are comparable between devices; no independent per-card normalisation is used.
+- Device busy time, queue depth and read/write latency alongside each device's own rate contribution.
+- Mounted filesystem capacity totals deduplicated by filesystem UUID, falling back to source path, with used, available-to-user and reserved/unavailable capacity distinguished.
+- The top mounted filesystems by utilisation.
+
+The disk subtotal includes Linux nodes whose `lsblk` type is `disk`; partitions and mapper layers are not added to their parent disk totals. The filesystem subtotal is explicitly a sum of unique mounted filesystem identities, not raw physical-media capacity. Missing device data is reflected in coverage rather than silently treated as zero. No overall score is calculated; performance interpretation remains per device.
+
+The overview reuses the existing 1-second block-counter poll and 5-second analytics admission. It creates no sampler, persistent history, benchmark, directory crawl or device interrogation. Screen refreshes are attached to the existing telemetry, `statvfs` and inventory completion paths.

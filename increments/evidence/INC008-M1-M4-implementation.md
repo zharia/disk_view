@@ -91,3 +91,19 @@ The screen uses Rich panels, tables and adaptive columns; narrow terminals can s
 **Scope invariant:** this was a presentation-only change. It does not add a sampler, change the 1-second/5-second/15-second cadence, persist history, initiate disk I/O, run benchmarks, crawl directories or add SMART/NVMe queries.
 
 **Still outstanding:** real terminal and SSH/ASCII visual acceptance, sustained CPU/memory profiling, and naturally occurring live-host comparison remain open. Automated rendering tests cannot establish the real-host acceptance criteria.
+
+
+## 7. Aggregate and per-device analytics — 30 December 2026
+
+The analytics experience now has two entry points:
+
+- **System overview (`A`):** aggregates read/write throughput and IOPS across Linux `disk`-class block nodes; shows a combined trend only for aligned valid intervals; compares each disk's read/write contribution using bars on one common absolute rate scale; and summarises unique mounted filesystem capacity.
+- **Device detail (`a`):** retains the selected-node drill-down for its own throughput, IOPS, latency, queue depth, busy time, capacity dynamics and forecast.
+
+Aggregation safeguards:
+- Only nodes with `node_type == "disk"` contribute to the block-device subtotal. Partition and mapped-layer counters are not added to their parent device totals.
+- Aggregate totals report the count of disks with valid measurements. Missing metrics are not converted to zero.
+- Mounted filesystem capacities are deduplicated by filesystem UUID, falling back to source path; capacity totals are labelled as mounted-filesystem totals, never raw media capacity.
+- No universal performance score is calculated. Throughput contributions can be summed; quality and performance comparisons remain device-specific.
+
+The system overview refreshes through the existing I/O, filesystem-capacity and inventory callbacks. Sampling cadence and the read-only observer contract are unchanged. Dedicated regression tests exercise parent/partition non-double-counting, duplicate filesystem identities, aggregate arithmetic, terminal widths and navigation from system overview to device detail.

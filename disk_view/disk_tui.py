@@ -217,6 +217,110 @@ class AnalyticsScreen(Screen):
         self.refresh_analytics()
 
 
+
+class SystemAnalyticsScreen(Screen):
+    """Host-wide storage activity and capacity overview."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Back"),
+        Binding("q", "app.pop_screen", "Back"),
+        Binding("r", "refresh_analytics", "Refresh"),
+        Binding("enter", "open_selected_device", "Open device detail"),
+        Binding("a", "open_selected_device", "Device detail"),
+    ]
+
+    def __init__(self):
+        super().__init__()
+        self.window_seconds = 300
+        devices = self.app_devices()
+        self.selected_device_id = devices[0].id if devices else None
+
+    @staticmethod
+    def app_devices():
+        return sorted(
+            (node for node in device_manager.storage_nodes.values()
+             if node.node_type.casefold() == "disk"),
+            key=lambda node: node.name.casefold(),
+        )
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static("SYSTEM STORAGE ANALYTICS  ·  AGGREGATE OVERVIEW", id="system-analytics-heading")
+        devices = self.app_devices()
+        options = [
+            (f"{node.name}  ·  {node.model or node.path}", node.id)
+            for node in devices
+        ] or [("No disk-class devices detected", "")]
+        with Horizontal(id="system-analytics-toolbar"):
+            yield Static("WINDOW", id="system-analytics-window-label")
+            yield Select(
+                [("5 minutes", 300), ("15 minutes", 900), ("1 hour", 3600)],
+                value=300, allow_blank=False, id="system-analytics-window",
+            )
+            yield Static("INSPECT DISK", id="system-analytics-device-label")
+            yield Select(
+                options, value=self.selected_device_id or "",
+                allow_blank=False, disabled=not devices,
+                id="system-analytics-device",
+            )
+        with VerticalScroll(id="system-analytics-scroll"):
+            yield Static("", id="system-analytics-content", markup=False)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.set_focus(None)
+        self.refresh_analytics()
+
+    def on_resize(self, event) -> None:
+        toolbar = self.query_one("#system-analytics-toolbar", Horizontal)
+        window = self.query_one("#system-analytics-window", Select)
+        device = self.query_one("#system-analytics-device", Select)
+        if event.size.width < 90:
+            toolbar.styles.layout = "vertical"
+            toolbar.styles.height = 7
+            window.styles.width = "100%"
+            device.styles.width = "100%"
+        else:
+            toolbar.styles.layout = "horizontal"
+            toolbar.styles.height = 3
+            window.styles.width = 22
+            device.styles.width = 40
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "system-analytics-window" and event.value is not Select.BLANK:
+            self.window_seconds = int(event.value)
+            self.refresh_analytics()
+        elif event.select.id == "system-analytics-device" and event.value is not Select.BLANK:
+            self.selected_device_id = str(event.value)
+
+    def refresh_analytics(self) -> None:
+        devices = self.app_devices()
+        picker = self.query_one("#system-analytics-device", Select)
+        options = [
+            (f"{node.name}  ·  {node.model or node.path}", node.id)
+            for node in devices
+        ] or [("No disk-class devices detected", "")]
+        current_ids = {node.id for node in devices}
+        if self.selected_device_id not in current_ids:
+            self.selected_device_id = devices[0].id if devices else None
+        picker.set_options(options)
+        picker.disabled = not devices
+        if self.selected_device_id:
+            picker.value = self.selected_device_id
+        self.query_one("#system-analytics-content", Static).update(
+            self.app._render_system_analytics(self.window_seconds)
+        )
+
+    def action_open_selected_device(self) -> None:
+        node = device_manager.storage_nodes.get(self.selected_device_id)
+        if node is None or node.node_type.casefold() != "disk":
+            self.app.notify("Select a detected disk to inspect its detailed analytics.", severity="warning")
+            return
+        self.app.push_screen(AnalyticsScreen(self.app._analytics_identity(node)))
+
+    def action_refresh_analytics(self) -> None:
+        self.refresh_analytics()
+
 def terminal_uses_ascii(encoding=None, term=None):
     """Return whether the current terminal needs conservative ASCII glyphs."""
     encoding = encoding if encoding is not None else getattr(sys.stdout, "encoding", None)
@@ -387,7 +491,8 @@ class DiskTuiApp(App):
         ("H", "check_health", "Device health"),
         ("u", "usage_analysis", "Filesystem usage"),
         ("v", "show_visualisation", "Disk visualisation"),
-        ("a", "show_analytics", "Storage analytics"),
+        ("a", "show_analytics", "Selected-device analytics"),
+        ("A", "show_system_analytics", "System analytics overview"),
         ("c", "copy_identifier", "Copy identifiers"),
         ("o", "open_mount_point", "Open mount point"),
         ("d", "show_diagnostics", "Kernel diagnostics"),
@@ -1010,7 +1115,8 @@ class DiskTuiApp(App):
             ("Search inventory", "focus_search", "/"),
             ("Change sort order", "focus_sort", "s"),
             ("Disk visualisation", "show_visualisation", "v"),
-            ("Storage analytics", "show_analytics", "a"),
+            ("System analytics overview", "show_system_analytics", "A"),
+            ("Selected-device analytics", "show_analytics", "a"),
             ("Kernel diagnostics", "show_diagnostics", "d"),
             ("Keyboard help", "show_help", "?"),
         ]
@@ -1058,6 +1164,345 @@ class DiskTuiApp(App):
             self.notify("Select a storage node before opening analytics.", severity="warning")
             return
         self.push_screen(AnalyticsScreen(self._analytics_identity(node)))
+
+    def action_show_system_analytics(self):
+        """Open aggregate host storage analytics without requiring a node selection."""
+        self.push_screen(SystemAnalyticsScreen())
+
+    def _analytics_disk_nodes(self):
+        """Return one node per Linux disk-class block device; never include partitions."""
+        return sorted(
+            (node for node in device_manager.storage_nodes.values()
+             if node.node_type.casefold() == "disk"),
+            key=lambda node: node.name.casefold(),
+        )
+
+    def _analytics_unique_mounted_filesystems(self):
+        """Deduplicate mounted filesystem capacity by UUID, falling back to source identity."""
+        unique = {}
+        for node in device_manager.storage_nodes.values():
+            if not node.mount_points:
+                continue
+            identity = node.filesystem_uuid or node.path or node.id
+            current = unique.get(identity)
+            if current is None:
+                unique[identity] = node
+            elif (
+                node.filesystem_size is not None
+                and (current.filesystem_size is None or current.filesystem_size <= 0)
+                and node.filesystem_used is not None
+            ):
+                unique[identity] = node
+        return sorted(unique.values(), key=lambda node: (
+            min(node.mount_points, key=lambda path: (path.count("/"), path))
+            if node.mount_points else node.path
+        ))
+
+    def _aggregate_rate_trace(self, identities, counter, window_seconds):
+        """Sum only timestamps for which every included disk has a valid rate."""
+        series = [
+            dict(self._analytics.rate_series(identity, counter, window_seconds))
+            for identity in identities
+        ]
+        if not series or any(not item for item in series):
+            return ()
+        common_times = set(series[0])
+        for item in series[1:]:
+            common_times.intersection_update(item)
+        return tuple(
+            (timestamp, sum(item[timestamp] for item in series))
+            for timestamp in sorted(common_times)
+        )
+
+    def _render_system_analytics(self, window_seconds=300):
+        """Render a host overview with explicit aggregation coverage and visual comparisons."""
+        panel_box = box.ASCII if terminal_uses_ascii() else box.ROUNDED
+        window_label = {
+            300: "5 minutes", 900: "15 minutes", 3600: "1 hour",
+        }.get(window_seconds, f"{window_seconds} seconds")
+
+        def panel(title, body, accent="#42627d"):
+            return Panel(
+                body, title=Text(title, style=f"bold {accent}"),
+                border_style=accent, box=panel_box, padding=(1, 2), expand=True,
+            )
+
+        def metric_table():
+            result = Table.grid(padding=(0, 2), expand=True)
+            result.add_column(ratio=1)
+            result.add_column(justify="right")
+            return result
+
+        def aggregate_value(devices, field):
+            known = [
+                device["summary"].get(field)
+                for device in devices
+                if device["summary"].get(field) is not None
+            ]
+            return (sum(known), len(known)) if known else (None, 0)
+
+        def format_coverage(value, known, total):
+            display = "—" if value is None else format_rate(value)
+            return f"{display}  ·  {known}/{total} disks reporting"
+
+        def sparkline(values):
+            if not values:
+                return "insufficient aligned history"
+            if max(values) == min(values):
+                return "flat"
+            levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
+            if len(values) > 32:
+                last = len(values) - 1
+                values = [values[round(i * last / 31)] for i in range(32)]
+            low, high = min(values), max(values)
+            return "".join(
+                levels[min(
+                    len(levels) - 1,
+                    int((value - low) / (high - low) * (len(levels) - 1)),
+                )]
+                for value in values
+            )
+
+        disks = self._analytics_disk_nodes()
+        disk_data = []
+        for node in disks:
+            identity = self._analytics_identity(node)
+            summary = self._analytics.summary(identity, window_seconds)
+            disk_data.append({"node": node, "identity": identity, "summary": summary})
+
+        total_disks = len(disk_data)
+        read_total, read_coverage = aggregate_value(disk_data, "read_bytes_per_second")
+        write_total, write_coverage = aggregate_value(disk_data, "write_bytes_per_second")
+        read_iops_total, read_iops_coverage = aggregate_value(disk_data, "read_iops")
+        write_iops_total, write_iops_coverage = aggregate_value(disk_data, "write_iops")
+
+        io_overview = metric_table()
+        io_overview.add_row(
+            Text("AGGREGATE READ", style="bold #86b9ff"),
+            Text(format_coverage(read_total, read_coverage, total_disks), style="bold #86b9ff"),
+        )
+        io_overview.add_row(
+            Text("AGGREGATE WRITE", style="bold #e4ad71"),
+            Text(format_coverage(write_total, write_coverage, total_disks), style="bold #e4ad71"),
+        )
+        combined_iops = (
+            (read_iops_total or 0) + (write_iops_total or 0)
+            if read_iops_total is not None or write_iops_total is not None else None
+        )
+        iops_coverage = min(read_iops_coverage, write_iops_coverage)
+        io_overview.add_row(
+            Text("Combined read + write IOPS", style="#a9bfd1"),
+            Text(
+                "—" if combined_iops is None
+                else f"{combined_iops:,.1f} ops/s  ·  {iops_coverage}/{total_disks} disks reporting",
+                style="#e6f1ff",
+            ),
+        )
+        io_overview.add_row(
+            Text("Observation window", style="#a9bfd1"),
+            Text(f"{window_label} · median per-disk interval rates, then summed", style="#d5e5f3"),
+        )
+        if not disks:
+            io_overview.add_row(
+                Text("Block-disk inventory", style="#a9bfd1"),
+                Text("No Linux disk-class block devices detected", style="#d8cfad"),
+            )
+
+        identities = [item["identity"] for item in disk_data]
+        read_history = self._aggregate_rate_trace(identities, "read_bytes", window_seconds)
+        write_history = self._aggregate_rate_trace(identities, "write_bytes", window_seconds)
+        trend = metric_table()
+        trend.add_row(Text("READ TREND", style="#86b9ff"), Text(sparkline([v for _, v in read_history]), style="#86b9ff"))
+        trend.add_row(Text("WRITE TREND", style="#e4ad71"), Text(sparkline([v for _, v in write_history]), style="#e4ad71"))
+        if read_history or write_history:
+            trend.add_row(
+                Text("Aligned intervals", style="#a9bfd1"),
+                Text(str(min(len(read_history), len(write_history))), style="#e6f1ff"),
+            )
+        else:
+            trend.add_row(
+                Text("Trend availability", style="#a9bfd1"),
+                Text("Waiting for continuous history on every listed disk", style="#d8cfad"),
+            )
+
+        throughput_values = [
+            value
+            for item in disk_data
+            for value in (
+                item["summary"].get("read_bytes_per_second"),
+                item["summary"].get("write_bytes_per_second"),
+            )
+            if value is not None
+        ]
+        common_scale = max(throughput_values, default=0.0)
+        total_observed_bytes = sum(throughput_values)
+        ascii_mode = terminal_uses_ascii()
+        full_glyph, empty_glyph = ("#", ".") if ascii_mode else ("█", "·")
+
+        def rate_bar(value, width=18):
+            if value is None:
+                return Text("not available", style="#718b9f")
+            if common_scale <= 0:
+                return Text(empty_glyph * width, style="#718b9f")
+            filled = min(width, max(0, round(value / common_scale * width)))
+            result = Text()
+            result.append(full_glyph * filled, style="#86b9ff")
+            result.append(empty_glyph * (width - filled), style="#334a5d")
+            return result
+
+        def device_panel(item):
+            node = item["node"]
+            summary = item["summary"]
+            read_rate = summary.get("read_bytes_per_second")
+            write_rate = summary.get("write_bytes_per_second")
+            item_total = (
+                (read_rate or 0) + (write_rate or 0)
+                if read_rate is not None or write_rate is not None else None
+            )
+            share = (
+                f"{item_total / total_observed_bytes * 100:.1f}% of observed bytes"
+                if item_total is not None and total_observed_bytes > 0 else
+                "traffic share unavailable"
+            )
+            busy = summary.get("device_busy_percent")
+            queue = summary.get("average_queue_depth")
+            read_latency = summary.get("average_read_latency_ms")
+            write_latency = summary.get("average_write_latency_ms")
+
+            def metric(value, suffix=""):
+                return "—" if value is None else f"{value:.2f}{suffix}"
+
+            latest = summary.get("latest_sample_timestamp")
+            age = None if latest is None else max(0.0, time.monotonic() - latest)
+            freshness = (
+                "warming" if age is None else
+                f"stale {age:.0f}s" if age > 30 else f"sampled {age:.0f}s ago"
+            )
+            body = Table.grid(padding=(0, 1), expand=True)
+            body.add_column(width=6)
+            body.add_column(justify="right", width=16)
+            body.add_column(ratio=1)
+            body.add_row(Text("READ", style="#86b9ff"), Text(format_rate(read_rate), style="#86b9ff"), rate_bar(read_rate))
+            body.add_row(Text("WRITE", style="#e4ad71"), Text(format_rate(write_rate), style="#e4ad71"), rate_bar(write_rate))
+            body.add_row(
+                Text("IOPS", style="#a9bfd1"),
+                Text(f"R {metric(summary.get('read_iops'), '/s')}  W {metric(summary.get('write_iops'), '/s')}", style="#d5e5f3"),
+                Text(share, style="#91a7b8"),
+            )
+            body.add_row(
+                Text("RESPONSE", style="#a9bfd1"),
+                Text(f"busy {metric(busy, '%')}  q {metric(queue)}", style="#d5e5f3"),
+                Text(f"latency R {metric(read_latency, 'ms')} / W {metric(write_latency, 'ms')}", style="#91a7b8"),
+            )
+            model = node.model or node.vendor or "model not reported"
+            transport = node.transport.upper() if node.transport else "transport unknown"
+            title = f"{node.name}  ·  {model[:36]}  ·  {transport}"
+            return panel(
+                title,
+                Group(
+                    body,
+                    Text(f"{node.path or node.name}  ·  {format_bytes(node.size)}  ·  {freshness}", style="#91a7b8"),
+                ),
+                "#285276",
+            )
+
+        ordered_devices = sorted(
+            disk_data,
+            key=lambda item: (
+                item["summary"].get("read_bytes_per_second") is None
+                and item["summary"].get("write_bytes_per_second") is None,
+                -((item["summary"].get("read_bytes_per_second") or 0)
+                  + (item["summary"].get("write_bytes_per_second") or 0)),
+                item["node"].name.casefold(),
+            ),
+        )
+        device_panels = [device_panel(item) for item in ordered_devices]
+        if not device_panels:
+            device_panels = [
+                panel(
+                    "NO DISK-CLASS DEVICES",
+                    Text("No Linux block devices with type 'disk' are currently present in the inventory.", style="#d8cfad"),
+                    "#8b7d57",
+                )
+            ]
+
+        filesystems = self._analytics_unique_mounted_filesystems()
+        valid_filesystems = []
+        for node in filesystems:
+            total = node.filesystem_size
+            used = node.filesystem_used
+            available = node.filesystem_available
+            valid = (
+                total is not None and total > 0 and used is not None
+                and available is not None and 0 <= used <= total
+                and 0 <= available <= total - used
+            )
+            if valid:
+                valid_filesystems.append((node, total, used, available))
+        total_capacity = sum(row[1] for row in valid_filesystems)
+        total_used = sum(row[2] for row in valid_filesystems)
+        total_available = sum(row[3] for row in valid_filesystems)
+        reserved = total_capacity - total_used - total_available
+        capacity = metric_table()
+        capacity.add_row(
+            Text("Unique mounted filesystems", style="#a9bfd1"),
+            Text(f"{len(filesystems)} identities  ·  {len(valid_filesystems)} with valid capacity", style="#e6f1ff"),
+        )
+        capacity.add_row(Text("Combined filesystem capacity", style="#a9bfd1"), Text(format_bytes(total_capacity) if valid_filesystems else "—", style="#e6f1ff"))
+        capacity.add_row(Text("Used", style="#86b9ff"), Text(format_bytes(total_used) if valid_filesystems else "—", style="#86b9ff"))
+        capacity.add_row(Text("Available to users", style="#9cd6ad"), Text(format_bytes(total_available) if valid_filesystems else "—", style="#9cd6ad"))
+        capacity.add_row(Text("Reserved / unavailable", style="#91a7b8"), Text(format_bytes(reserved) if valid_filesystems else "—", style="#91a7b8"))
+        if valid_filesystems and total_capacity > 0:
+            bar = Text()
+            bar_width = 28
+            used_width = round(total_used / total_capacity * bar_width)
+            available_width = round(total_available / total_capacity * bar_width)
+            reserved_width = max(0, bar_width - used_width - available_width)
+            used_glyph, free_glyph, reserved_glyph = (
+                ("#", "-", ".") if ascii_mode else ("█", "░", "·")
+            )
+            bar.append(used_glyph * used_width, style="#64a6f7")
+            bar.append(free_glyph * available_width, style="#9cd6ad")
+            bar.append(reserved_glyph * reserved_width, style="#718b9f")
+            capacity.add_row(bar, Text(f"{total_used / total_capacity * 100:.1f}% used", style="#e6f1ff"))
+
+        filesystem_table = Table.grid(padding=(0, 1), expand=True)
+        filesystem_table.add_column(ratio=1)
+        filesystem_table.add_column(justify="right")
+        for node, total, used, available in sorted(
+            valid_filesystems, key=lambda row: row[2] / row[1], reverse=True
+        )[:8]:
+            target = min(node.mount_points, key=lambda path: (path.count("/"), path))
+            percent = used / total * 100
+            filesystem_table.add_row(
+                Text(target[:34], style="#a9bfd1"),
+                Text(f"{percent:.1f}%  ·  {format_bytes(used)} / {format_bytes(total)}", style="#e6f1ff"),
+            )
+        if not valid_filesystems:
+            filesystem_table.add_row(
+                Text("Capacity data", style="#a9bfd1"),
+                Text("No mounted filesystem has complete, coherent capacity figures.", style="#d8cfad"),
+            )
+
+        reference_note = Text(
+            "No universal drive score: throughput is summed across disk-class nodes; "
+            "device response and performance references remain device-specific. "
+            "Partitions and mapper layers are excluded from disk totals to avoid parent/child double-counting.",
+            style="#a9bfd1",
+        )
+        capacity_note = Text(
+            "Capacity totals deduplicate mounted filesystem identities (UUID, falling back to source path). "
+            "These are filesystem totals, not raw physical-media capacity.",
+            style="#91a7b8",
+        )
+        return Group(
+            panel("SYSTEM I/O  ·  SUM OF DISK-CLASS DEVICES", io_overview, "#285276"),
+            panel(f"AGGREGATE TREND  ·  {window_label}", trend, "#42627d"),
+            Text("PER-DEVICE CONTRIBUTION  ·  BARS SHARE ONE ABSOLUTE RATE SCALE", style="bold #9eb7ca"),
+            *device_panels,
+            panel("FILESYSTEM FOOTPRINT  ·  UNIQUE MOUNTED IDENTITIES", Group(capacity, filesystem_table, capacity_note), "#285276"),
+            panel("INTERPRETATION", reference_note, "#46613f"),
+        )
 
     def _analytics_rate_trace(self, identity, counter, window_seconds):
         rates = [value for _, value in self._analytics.rate_series(
@@ -1774,7 +2219,7 @@ class DiskTuiApp(App):
                 self._io_rates.pop(identity, None)
         if isinstance(self.screen, DiskVisualisationScreen):
             self.screen.refresh_visualisation()
-        elif isinstance(self.screen, AnalyticsScreen) and analytics_due:
+        elif isinstance(self.screen, (AnalyticsScreen, SystemAnalyticsScreen)) and analytics_due:
             self.screen.refresh_analytics()
         elif self.screen is self._topology_screen and self.selected_node_id:
             self._show_node_details(self.selected_node_id)
@@ -1794,6 +2239,8 @@ class DiskTuiApp(App):
         self._last_filesystem_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
         if isinstance(self.screen, DiskVisualisationScreen):
             self.screen.refresh_visualisation()
+        elif isinstance(self.screen, (AnalyticsScreen, SystemAnalyticsScreen)):
+            self.screen.refresh_analytics()
         elif self.screen is self._topology_screen:
             self._update_overview()
             if self.selected_node_id:
@@ -1847,6 +2294,8 @@ class DiskTuiApp(App):
         if isinstance(self.screen, DiskVisualisationScreen):
             self._build_relationships()
             self.screen.refresh_visualisation()
+        elif isinstance(self.screen, (AnalyticsScreen, SystemAnalyticsScreen)):
+            self.screen.refresh_analytics()
         elif self.screen is self._topology_screen:
             self._rebuild_topology(selected_id)
 

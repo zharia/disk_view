@@ -367,3 +367,50 @@ Button:disabled {
     padding: 0;
     color: $text-primary;
 }
+
+
+#system-analytics-heading {
+    height: 3;
+    padding: 1 2;
+    background: $surface-overview;
+    color: $text-overview;
+    text-style: bold;
+}
+
+#system-analytics-toolbar {
+    height: 3;
+    padding: 0 2;
+    background: $surface-toolbar;
+    align-horizontal: left;
+    column-gap: 1;
+}
+
+#system-analytics-window-label,
+#system-analytics-device-label {
+    width: auto;
+    padding: 0 1;
+    color: $text-secondary;
+    text-style: bold;
+}
+
+#system-analytics-window {
+    width: 22;
+}
+
+#system-analytics-device {
+    width: 40;
+}
+
+#system-analytics-scroll {
+    height: 1fr;
+    padding: 1 2;
+    overflow: auto;
+    background: $surface-panel;
+}
+
+#system-analytics-content {
+    width: 100%;
+    height: auto;
+    padding: 0;
+    color: $text-primary;
+}
