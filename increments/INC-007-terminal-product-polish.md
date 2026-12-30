@@ -3,7 +3,8 @@
 **Status:** In progress — implementation across all five milestones; automated regression and packaging evidence recorded; independent review and live-host acceptance remain open  
 **Priority:** 1.0 product-quality work; contributes directly to W2 (TUI polish and live-host acceptance)  
 **Depends on:** INC-003, INC-004, INC-005 and INC-006; W1 correctness findings take precedence in affected areas  
-**Current evidence:** [Cross-milestone implementation and verification packet](evidence/INC007-M1-M5-implementation.md).\n**Constraint:** Remain a terminal application. Refine the existing Textual interface; do not imitate a desktop application or expand storage-mutation scope.
+**Current evidence:** [Cross-milestone implementation and verification packet](evidence/INC007-M1-M5-implementation.md).
+**Constraint:** Remain a terminal application. Refine the existing Textual interface; do not imitate a desktop application or expand storage-mutation scope.
 
 ## 1. Objective
 
