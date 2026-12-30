@@ -81,6 +81,25 @@ The application currently uses:
 
 Basic inspection is intended to run as an ordinary user. Mounting and unmounting generally require appropriate system privileges; removable-device power-off uses `udisksctl` and the host's polkit policy. Disk View asks for confirmation before consequential operations, requires fresh inventory before mutation, and verifies the observed state afterwards. Health telemetry is explicitly requested from the interface and is not part of mandatory discovery. Base inventory does not invoke `smartctl` or request elevated privileges.
 
+### Recommended standalone installation (pipx)
+
+For a standalone installation, use the checksum-verifying release installer. First install pipx with your Linux distribution's package manager, then clone the repository and run:
+
+```bash
+git clone https://github.com/zharia/disk_view.git
+cd disk_view
+python3 scripts/install_release.py
+pipx ensurepath
+```
+
+The installer fetches the latest stable GitHub release, verifies the wheel against the published SHA-256 manifest, and installs it into an isolated pipx environment. It does not write to system Python or bypass PEP 668. Rerun `python3 scripts/install_release.py` from the repository checkout to install/upgrade to the latest stable release. Remove the application with:
+
+```bash
+pipx uninstall disk_view
+```
+
+Ensure `~/.local/bin` is on your `PATH` and precedes any older system-wide `disk-view` executable. The installer requires an internet connection and an installed `pipx` command.
+
 ### Install from source
 
 Clone this repository and install it into a virtual environment:
@@ -249,6 +268,6 @@ disk-view --check-update
 disk-view --update
 ```
 
-`--check-update` compares the installed version with the latest stable GitHub release. `--update` downloads the matching wheel and `SHA256SUMS` release asset, verifies the wheel checksum, then invokes pip through the same Python interpreter that runs Disk View. It does not use `sudo`, change environments, or update automatically. It now refuses to invoke pip when running from an externally managed system Python (PEP 668); use pipx for an isolated installation and manage it with pipx, or use the package manager that installed Disk View. The PEP 668 guard is in the unreleased development version; the published 0.4.1 updater predates it and cannot repair its own installation in a PEP 668-managed system interpreter. Release checks require an internet connection and a published stable GitHub release. Release checks require an internet connection and a published stable GitHub release. The first release can be published from GitHub Actions using the **Publish Release** workflow.
+`--check-update` compares the installed version with the latest stable GitHub release. `--update` downloads the matching wheel and `SHA256SUMS` release asset, verifies the wheel checksum, then invokes pip through the same Python interpreter that runs Disk View. It does not use `sudo`, change environments, or update automatically. It now refuses to invoke pip when running from an externally managed system Python (PEP 668). For a system-Python installation—including the published 0.4.1 release—use the checksum-verifying pipx bootstrap above to move into an isolated environment. Release checks require an internet connection and a published stable GitHub release. Release checks require an internet connection and a published stable GitHub release. The first release can be published from GitHub Actions using the **Publish Release** workflow.
 
 You can also launch it as a Python module with `python -m disk_view`. After installation, the section 1 manual page is available as `man disk-view` where the installer places packaged manual pages. See the [command-line reference](docs/CLI.md) for invocation details and the manual-page installation note.
