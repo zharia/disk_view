@@ -1066,7 +1066,6 @@ class DiskTuiApp(App):
         busy_text = "—" if busy is None else f"{busy:.1f}%"
         acceleration = summary.get("filesystem_acceleration_bytes_per_second_squared")
         acceleration_text = "—" if acceleration is None else f"{acceleration * 3600 * 3600 / (1024 * 1024):+.3f} MiB/hour²"
-        growth = summary.get("filesystem_growth_bytes_per_second")
         growth_text = rate("filesystem_growth_bytes_per_second")
         seconds = summary.get("time_to_full_seconds")
         if seconds is None:
@@ -1079,7 +1078,7 @@ class DiskTuiApp(App):
         write_growth = "—" if ratio is None else f"{ratio:.2f}x device writes / net filesystem growth"
         return (
             f"{node.name}  ·  {node.path or 'unknown path'}\\n"
-            f"OBSERVATION  5 minutes  ·  {summary['sample_count']} in-memory samples\\n\\n"
+            f"OBSERVATION  5 minutes  ·  {summary['window_sample_count']} in-memory samples\\n\\n"
             "BLOCK I/O ACTIVITY\\n"
             f"  Read throughput       {rate('read_bytes_per_second')}\\n"
             f"  Write throughput      {rate('write_bytes_per_second')}\\n"
