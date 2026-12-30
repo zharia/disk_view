@@ -1082,6 +1082,12 @@ class DiskTuiApp(App):
         ratio_text = "—" if read_ratio is None else f"{read_ratio * 100:.1f}% read / {(1-read_ratio) * 100:.1f}% write"
         busy = summary.get("device_busy_percent")
         busy_text = "—" if busy is None else f"{busy:.1f}%"
+        queue_depth = summary.get("average_queue_depth")
+        queue_text = "—" if queue_depth is None else f"{queue_depth:.2f}"
+        read_latency = summary.get("average_read_latency_ms")
+        write_latency = summary.get("average_write_latency_ms")
+        read_latency_text = "—" if read_latency is None else f"{read_latency:.2f} ms/op"
+        write_latency_text = "—" if write_latency is None else f"{write_latency:.2f} ms/op"
         acceleration = summary.get("filesystem_acceleration_bytes_per_second_squared")
         acceleration_text = "—" if acceleration is None else f"{acceleration * 3600 * 3600 / (1024 * 1024):+.3f} MiB/hour²"
         growth_text = rate("filesystem_growth_bytes_per_second")
@@ -1125,7 +1131,10 @@ class DiskTuiApp(App):
             f"  Read operations       {count_rate('read_iops')}\n"
             f"  Write operations      {count_rate('write_iops')}\n"
             f"  Device busy           {busy_text}\n"
-            f"  Read/write mix        {ratio_text}\n"
+            f"  Average queue depth   {queue_text}\n"
+            f"  Average read latency  {read_latency_text}\n"
+            f"  Average write latency {write_latency_text}\n"
+            f"  Read/write byte mix   {ratio_text}\n"
             f"  Workload signal       {workload_signal}\n\n"
             "FILESYSTEM CAPACITY DYNAMICS\n"
             f"  Capacity              {format_bytes(node.filesystem_size)}\n"
