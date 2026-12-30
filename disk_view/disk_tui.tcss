@@ -326,3 +326,20 @@ Button:focus {
 Button:disabled {
     color: $text-disabled;
 }
+
+
+#analytics-heading {
+    height: 3;
+    padding: 1 2;
+    background: $surface-overview;
+    color: $text-overview;
+    text-style: bold;
+}
+
+#analytics-content {
+    height: 1fr;
+    padding: 1 2;
+    overflow: auto;
+    background: $surface-panel;
+    color: $text-primary;
+}
