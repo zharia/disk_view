@@ -73,9 +73,13 @@ class AnalyticsEngine:
                 (previous.busy_ms, busy_ms),
             )
         ))
+        previous_capacity = next(
+            (point for point in reversed(history) if point.fs_total is not None),
+            None,
+        )
         capacity_discontinuity = bool(
-            previous and previous.fs_total is not None and fs_total is not None
-            and previous.fs_total != fs_total
+            previous_capacity and fs_total is not None
+            and previous_capacity.fs_total != fs_total
         )
         history.append(AnalyticsSample(
             timestamp=timestamp, read_bytes=read_bytes, write_bytes=write_bytes,
