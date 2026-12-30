@@ -22,7 +22,7 @@ $positive-border: #46613f;
 $critical-border: #c85c54;
 $warning-border: #8b7d57;
 $dialog-accent: #c08a45;
-$dialog-text: #f0c98e;
+$dialog-text: #f0c98e;\n$text-on-accent: #ffffff;\n$text-disabled: #71808d;\n$focus-border: #64a6f7;
 
 Screen {
     background: $surface-root;
@@ -159,7 +159,7 @@ Tree > .tree--guides {
 
 Tree > .tree--cursor {
     background: $accent-selected;
-    color: #ffffff;
+    color: $text-on-accent;
     text-style: bold;
 }
 
@@ -309,4 +309,17 @@ Tree > .tree--cursor {
     background: $surface-panel;
     color: $text-primary;
     overflow: auto;
+}
+
+
+Input:focus, Select:focus {
+    border: tall $focus-border;
+}
+
+Button:focus {
+    border: tall $focus-border;
+}
+
+Button:disabled {
+    color: $text-disabled;
 }
