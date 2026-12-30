@@ -53,7 +53,6 @@ class IOTelemetryTests(unittest.TestCase):
         read_trace = app._io_sparkline("disk", 0)
         write_trace = app._io_sparkline("disk", 1)
         self.assertEqual(len(read_trace), 30)
-        self.assertEqual(len(write_trace), 30)
         self.assertNotEqual(read_trace, write_trace)
         self.assertEqual(write_trace, "idle")
 
