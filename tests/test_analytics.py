@@ -214,7 +214,10 @@ class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
         from disk_view.models import StorageNode
 
         manager = disk_tui.device_manager
-        original = manager._storage_nodes
+        original = (
+            manager._storage_nodes, manager._roots, manager._partitions,
+            manager._mounts, manager._health_cache,
+        )
         node = StorageNode(
             id="fs:fixture", name="fixturefs", path="/dev/fixturefs",
             node_type="part", serial="fixturefs-serial",
@@ -223,6 +226,10 @@ class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
             filesystem_available=5_000,
         )
         manager._storage_nodes = {node.id: node}
+        manager._roots = [node.id]
+        manager._partitions = {}
+        manager._mounts = []
+        manager._health_cache = {}
         app = disk_tui.DiskTuiApp()
         try:
             with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
@@ -239,7 +246,10 @@ class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(result["filesystem_growth_bytes_per_second"], 20)
                     self.assertIsNone(result["read_bytes_per_second"])
         finally:
-            manager._storage_nodes = original
+            (
+                manager._storage_nodes, manager._roots, manager._partitions,
+                manager._mounts, manager._health_cache,
+            ) = original
 
 
 class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
