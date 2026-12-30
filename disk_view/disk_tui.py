@@ -1520,7 +1520,7 @@ class DiskTuiApp(App):
                 self._io_rates.pop(identity, None)
         if isinstance(self.screen, DiskVisualisationScreen):
             self.screen.refresh_visualisation()
-        elif isinstance(self.screen, AnalyticsScreen):
+        elif isinstance(self.screen, AnalyticsScreen) and analytics_due:
             self.screen.refresh_analytics()
         elif self.screen is self._topology_screen and self.selected_node_id:
             self._show_node_details(self.selected_node_id)
