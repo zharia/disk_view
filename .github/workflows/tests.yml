@@ -40,5 +40,9 @@ jobs:
           python -m build
           python -m pip install --no-deps --target "$RUNNER_TEMP/disk-view-wheel" dist/*.whl
           PYTHONPATH="$RUNNER_TEMP/disk-view-wheel" python -c "from disk_view.disk_utils import DeviceManager; from disk_view.usage import scan_directory; print('wheel import smoke test passed')"
+          python -m pip install pipx
+          python -m pipx install --force dist/*.whl
+          PATH="$HOME/.local/bin:$PATH" disk-view --version
+          python -m pipx uninstall disk_view
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
