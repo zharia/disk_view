@@ -90,3 +90,12 @@
 - ASCII activity traces now render unknown gaps with ASCII punctuation as well as ASCII bars and borders.
 - Additional regressions cover contextual palette availability, ASCII graph rendering, ASCII trace gaps and small terminal height.
 - These additions are implementation/test work only; exact-commit CI and host acceptance remain required.
+
+
+## Further implementation update
+
+- Added semantic focus, disabled-control and high-contrast selected-text tokens; Input, Select and Button focus states now share the semantic focus treatment.
+- Added stable-identity previous-selection navigation on the topology screen (`b`), exposed it in the command palette and documented it in README, CLI reference, manual page and in-app help. History skips identities that are no longer present or visible.
+- Added regressions for long device paths/UUIDs in the details panel, no-match and filter-clear recovery, and previous-selection behaviour.
+- Added a 410-node topology fixture with a two-second rebuild budget to exercise the representative large-inventory path.
+- These tests establish bounded automated criteria; they do not replace host performance profiling or live terminal acceptance.
