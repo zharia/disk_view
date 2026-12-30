@@ -152,3 +152,10 @@ Reviewed the implementation diff against the approved INC-007 boundary and exist
 - No new storage capability, destructive operation, dependency or programme scope was introduced.
 
 This is an implementation-side adversarial review, not an independent second-party sign-off. The protocol's independent reviewer and live-host acceptance gates remain open.
+
+
+## Layered storage and multi-mount presentation follow-up
+
+- Added a rendered-details regression for an unfamiliar filesystem type, multiple mount targets, multiple backing devices, holder relationships, and separate block/filesystem capacities.
+- The storage inventory suite already exercises NVMe, USB, mapper, LVM, RAID, nested partitions, shared filesystem UUIDs, multiple mount instances, unknown node types and incomplete sysfs relationships. The new UI test proves those relationship fields remain visible in the details presentation.
+- Full real-inventory visual acceptance of deep layer trees and multiple mounts remains open.
