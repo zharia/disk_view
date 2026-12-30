@@ -177,6 +177,7 @@ class AnalyticsEngine:
             "status": "ready" if len(history) >= 2 else "warming",
             "write_activity_change": None,
             "sample_count": len(history),
+            "latest_sample_timestamp": latest.timestamp,
             "window_sample_count": max(len(io_points), len(capacity_points)),
             "window_seconds": window_seconds,
             "read_bytes_per_second": self._rate(io_points, "read_bytes", window_seconds),
