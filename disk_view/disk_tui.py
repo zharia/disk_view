@@ -283,7 +283,9 @@ class DiskTuiApp(App):
         Binding("r", "refresh", "Refresh", priority=True),
         ("p", "toggle_expand_all", "Expand/collapse all"),
         ("i", "focus_details", "Details"),
-        ("q", "quit", "Quit"),\n        Binding("ctrl+p", "command_palette", "Command palette", priority=True),\n        Binding("question_mark", "show_help", "Help"),
+        ("q", "quit", "Quit"),
+        Binding("ctrl+p", "command_palette", "Command palette", priority=True),
+        Binding("question_mark", "show_help", "Help"),
     ]
 
     def __init__(self):
