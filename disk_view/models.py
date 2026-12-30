@@ -99,7 +99,7 @@ class BlockDevice(BaseModel):
     path: str
     type: str = "UNKNOWN"
     node_type: str = "unknown"
-    size: int = 0
+    size: Optional[int] = None
     size_str: str = "N/A"
     identity: str = ""
     transport: str = ""
@@ -121,7 +121,7 @@ class PartitionInfo(BaseModel):
     mount_point: str = ""
     mount_points: list[str] = Field(default_factory=list)
     disk_parent: str
-    size: int = 0
+    size: Optional[int] = None
     size_str: str = "N/A"
     filesystem_size: Optional[int] = None
     free_size: Optional[int] = None
