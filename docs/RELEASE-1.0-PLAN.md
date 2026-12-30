@@ -70,7 +70,7 @@ Workstreams may proceed in parallel when dependencies permit. The numbered order
 
 - [x] Create this authoritative 1.0 plan.
 - [x] Reconcile the README, development index, roadmap, INC-006 record and CLI reference with this plan.
-- [x] Audit the current `master` documentation state, release workflow and latest CI evidence. The published 0.4.1 asset contents have not been independently re-downloaded in this audit.
+- [x] Audit the current `master` documentation state, release workflow and latest CI evidence. The published 0.4.1 wheel has since been re-downloaded and checksum-verified by the bootstrap integration; the sdist remains unverified independently.
 - [x] Establish this single release checklist/status ledger with workstreams, acceptance criteria and evidence requirements.
 
 **Exit:** There is one coherent, current account of what remains before 1.0; no stale status or contradictory release claim remains in primary documentation.
