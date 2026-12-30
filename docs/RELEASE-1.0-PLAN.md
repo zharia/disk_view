@@ -269,7 +269,7 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 
 - The release workflow previously updated pyproject.toml but left the manual page header at the prior version, producing a version-mismatched distribution. On workflow_dispatch it now updates both the package version and the man-page version/date in the same source commit; on tag pushes it refuses a tag if either metadata source disagrees.
 - Commit [bbc0c80](https://github.com/zharia/disk_view/commit/bbc0c806489ec614e945d256ce3b0051cf012e09) implements the synchronized update and tag validation. Commit [02f6da2](https://github.com/zharia/disk_view/commit/02f6da21c72f622172cd4314087f9d480a730791) adds a regression test requiring pyproject.toml and the man-page version to match.
-- The workflow YAML parser check passed on run #427. CI runs #429/#430 cover the release metadata change and new regression test; both were queued/in progress when this record was written.
+- The workflow YAML parser check passed on run #427. CI run #429 validated the workflow YAML and package/manual update source. Run #430 caught an over-escaped regular expression in the new manual-version regression test; commit [6323fa6](https://github.com/zharia/disk_view/commit/6323fa62e412b971b88b13879c7130c1d8963397) corrects the matcher. Runs #431 onward cover the corrected test and negative block-capacity validation.
 
 ## 8. Definition of done
 
