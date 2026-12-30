@@ -111,7 +111,6 @@ jobs:
             git add pyproject.toml man/disk-view.1
             if ! git diff --cached --quiet; then
               git commit -m "Set package version for v${VERSION}"
-              git push origin HEAD:master
             fi
           fi
           SOURCE_SHA="$(git rev-parse HEAD)"
@@ -148,6 +147,10 @@ jobs:
         run: |
           cd dist
           sha256sum *.whl *.tar.gz > SHA256SUMS
+      - name: Push verified release source commit to master
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git push origin HEAD:master
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
