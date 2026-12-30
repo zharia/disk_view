@@ -109,5 +109,64 @@ class AnalyticsEngineTests(unittest.TestCase):
                 engine.summary("disk", value)
 
 
+class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
+    async def test_analytics_screen_opens_for_selected_node_and_returns(self):
+        from unittest.mock import patch
+        from disk_view import disk_tui
+        from disk_view.models import StorageNode
+
+        manager = disk_tui.device_manager
+        original = (
+            manager._storage_nodes, manager._roots, manager._partitions,
+            manager._mounts, manager._health_cache,
+        )
+        node = StorageNode(
+            id="part:8:99", name="fixture1", path="/dev/fixture1",
+            node_type="part", serial="fixture-serial", filesystem_uuid="fixture-fs",
+            filesystem_type="ext4", mount_points=["/fixture"],
+            filesystem_size=10_000, filesystem_used=5_000,
+            filesystem_available=5_000, filesystem_use_percent=50.0,
+        )
+        manager._storage_nodes = {node.id: node}
+        manager._roots = [node.id]
+        manager._partitions = {}
+        manager._mounts = []
+        manager._health_cache = {}
+        try:
+            app = disk_tui.DiskTuiApp()
+            with patch.object(manager, "read_io_metrics", return_value={}), \\
+                    patch.object(manager, "refresh_filesystem_capacity", return_value=0):
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    app.selected_node_id = node.id
+                    identity = app._analytics_identity(node)
+                    app._analytics.record(
+                        identity, 10.0, read_bytes=1_000, write_bytes=2_000,
+                        read_ops=10, write_ops=20, fs_total=10_000,
+                        fs_used=5_000, fs_available=5_000,
+                    )
+                    app._analytics.record(
+                        identity, 20.0, read_bytes=3_000, write_bytes=6_000,
+                        read_ops=30, write_ops=60, fs_total=10_000,
+                        fs_used=6_000, fs_available=4_000,
+                    )
+                    await pilot.press("a")
+                    await pilot.pause()
+                    self.assertEqual(app.screen.__class__.__name__, "AnalyticsScreen")
+                    rendered = str(app.screen.query_one("#analytics-content").render())
+                    self.assertIn("STORAGE ANALYTICS", str(app.screen.query_one("#analytics-heading").render()))
+                    self.assertIn("Read throughput", rendered)
+                    self.assertIn("Write throughput", rendered)
+                    self.assertIn("Growth rate", rendered)
+                    await pilot.press("escape")
+                    await pilot.pause()
+                    self.assertEqual(app.screen, app._topology_screen)
+        finally:
+            (
+                manager._storage_nodes, manager._roots, manager._partitions,
+                manager._mounts, manager._health_cache,
+            ) = original
+
+
 if __name__ == "__main__":
     unittest.main()
