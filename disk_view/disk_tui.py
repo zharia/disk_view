@@ -910,7 +910,7 @@ class DiskTuiApp(App):
             return
         commands = [
             ("Refresh inventory", "refresh", "r"),
-            ("Search inventory", "focus_search", "/"),
+            ("Search inventory", "focus_search", "/"),\n            ("Previous selection", "previous_selection", "b"),
             ("Change sort order", "focus_sort", "s"),
             ("Disk visualisation", "show_visualisation", "v"),
             ("Kernel diagnostics", "show_diagnostics", "d"),
