@@ -94,7 +94,8 @@ The interactive application is keyboard-first. On the topology screen:
 The command palette only offers commands applicable to the currently selected
 topology object. It dispatches through the same application handlers as the
 keyboard shortcuts; mount, unmount and safe eject retain their confirmation,
-revalidation and verification paths. On secondary screens, use their displayed
+revalidation and verification paths. Confirmation dialogs focus Cancel by
+default; use Tab to reach Confirm. On secondary screens, use their displayed
 contextual footer bindings and Escape to return.
 
 ## Manual page
