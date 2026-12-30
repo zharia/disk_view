@@ -87,6 +87,10 @@ class StructuredInventoryTests(unittest.TestCase):
         self.assertIsNone(DeviceManager._optional_percent("-0.1"))
         self.assertIsNone(DeviceManager._optional_percent("100.1%"))
         self.assertEqual(DeviceManager._optional_percent("73.5%"), 73.5)
+        self.assertIsNone(DeviceManager._optional_int(True))
+        self.assertIsNone(DeviceManager._optional_int(1.5))
+        self.assertIsNone(DeviceManager._optional_int("1.5"))
+        self.assertEqual(DeviceManager._optional_int("12"), 12)
 
     def test_missing_block_capacity_remains_unknown_and_zero_remains_zero(self):
         manager = DeviceManager()
