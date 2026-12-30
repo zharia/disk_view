@@ -98,10 +98,12 @@ class IOTelemetryTests(unittest.TestCase):
             # Reads completed, sectors read, writes completed, sectors written,
             # and I/O milliseconds are the documented Linux stat fields.
             stat_file.write_text("12 0 100 0 34 0 200 0 0 500 700", encoding="ascii")
-            self.assertEqual(
-                manager.read_io_metrics(sysfs_root=directory),
-                {node.id: (51_200, 102_400, 12, 34, 500)},
-            )
+            with patch.object(manager, "_runner") as runner:
+                self.assertEqual(
+                    manager.read_io_metrics(sysfs_root=directory),
+                    {node.id: (51_200, 102_400, 12, 34, 500)},
+                )
+                runner.assert_not_called()
 
     def test_filesystem_capacity_refresh_uses_statvfs(self):
         manager = DeviceManager()
