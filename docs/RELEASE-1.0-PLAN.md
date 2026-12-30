@@ -264,6 +264,13 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 - Commits [22d95de](https://github.com/zharia/disk_view/commit/22d95def278473a957d17aab5e9d37cda067b14f), [c9e154c](https://github.com/zharia/disk_view/commit/c9e154cef1c281076c17aff8e9ae90415036f279) and [fa3a85e](https://github.com/zharia/disk_view/commit/fa3a85e1ea46f9dd1462a8d4e767ec8dde864095) changed the storage model/parser/UI path to retain unknown capacity and sort it safely. Commit [7a0fe78](https://github.com/zharia/disk_view/commit/7a0fe78d42f6c72c33f2a854bc029710d9777294) added regression coverage distinguishing missing capacity from a real zero.
 - CI #420–#422 exposed that BlockDevice and PartitionInfo still required integer size even though StorageNode allowed None. Commit [cdc5fa](https://github.com/zharia/disk_view/commit/cdc5fabceef2dd3016ef9de914542f8c97bb4554) made those fields optional as well; run [52678389419](https://github.com/zharia/disk_view/actions/runs/52678389419) (#424) will verify the complete correction.
 
+
+### Release metadata consistency
+
+- The release workflow previously updated pyproject.toml but left the manual page header at the prior version, producing a version-mismatched distribution. On workflow_dispatch it now updates both the package version and the man-page version/date in the same source commit; on tag pushes it refuses a tag if either metadata source disagrees.
+- Commit [bbc0c80](https://github.com/zharia/disk_view/commit/bbc0c806489ec614e945d256ce3b0051cf012e09) implements the synchronized update and tag validation. Commit [02f6da2](https://github.com/zharia/disk_view/commit/02f6da21c72f622172cd4314087f9d480a730791) adds a regression test requiring pyproject.toml and the man-page version to match.
+- The workflow YAML parser check passed on run #427. CI runs #429/#430 cover the release metadata change and new regression test; both were queued/in progress when this record was written.
+
 ## 8. Definition of done
 
 Disk View 1.0 is done when every mandatory gate in section 5 is closed with evidence; all workstreams have an accepted exit record; the release candidate is built from the exact tagged commit; published artefacts pass independent checksum and clean-install verification; and the user-facing documentation describes the actual release.
