@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import urllib.error
 import urllib.request
@@ -144,6 +145,16 @@ def _expected_checksum(manifest: bytes, filename: str) -> str:
     raise UpdateError(f"SHA256SUMS does not contain an entry for {filename}.")
 
 
+def _is_externally_managed_environment() -> bool:
+    """Return whether pip would be blocked by PEP 668 in this interpreter."""
+    # PEP 668 applies to the base interpreter. Virtual environments (including
+    # pipx environments) are intentionally writable and remain supported.
+    if sys.prefix != sys.base_prefix:
+        return False
+    stdlib = Path(sysconfig.get_path("stdlib"))
+    return (stdlib / "EXTERNALLY-MANAGED").is_file()
+
+
 def install_latest_release(
     installed_version: str,
     *,
@@ -153,6 +164,14 @@ def install_latest_release(
     release, available = check_for_update(installed_version)
     if not available:
         return release, False
+
+    if _is_externally_managed_environment():
+        raise UpdateError(
+            "This installation runs from an externally managed system Python (PEP 668), "
+            "so Disk View cannot update itself with pip. Install Disk View in an isolated "
+            "environment with pipx, then manage upgrades with pipx; alternatively use "
+            "the package manager that installed it. No files were changed."
+        )
 
     manifest = _read_url(release.checksums_url, limit=MAX_CHECKSUM_BYTES)
     expected = _expected_checksum(manifest, release.wheel_name)
