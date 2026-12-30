@@ -336,10 +336,26 @@ Button:disabled {
     text-style: bold;
 }
 
-#analytics-content {
+#analytics-toolbar {
+    height: 3;
+    padding: 0 2;
+    background: $surface-toolbar;
+    align-horizontal: right;
+}
+
+#analytics-window {
+    width: 24;
+}
+
+#analytics-scroll {
     height: 1fr;
-    padding: 1 2;
+    padding: 1;
     overflow: auto;
     background: $surface-panel;
+}
+
+#analytics-content {
+    height: auto;
+    padding: 1 2;
     color: $text-primary;
 }
