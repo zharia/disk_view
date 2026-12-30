@@ -1,9 +1,9 @@
 # INC-007 — Terminal-native product polish
 
-**Status:** Planned — scope approved; implementation not yet started  
+**Status:** In progress — implementation across all five milestones; automated regression and packaging evidence recorded; independent review and live-host acceptance remain open  
 **Priority:** 1.0 product-quality work; contributes directly to W2 (TUI polish and live-host acceptance)  
 **Depends on:** INC-003, INC-004, INC-005 and INC-006; W1 correctness findings take precedence in affected areas  
-**Constraint:** Remain a terminal application. Refine the existing Textual interface; do not imitate a desktop application or expand storage-mutation scope.
+**Current evidence:** [Cross-milestone implementation and verification packet](evidence/INC007-M1-M5-implementation.md).\n**Constraint:** Remain a terminal application. Refine the existing Textual interface; do not imitate a desktop application or expand storage-mutation scope.
 
 ## 1. Objective
 
@@ -52,9 +52,9 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Record existing key bindings and focus order; identify collisions and inaccessible controls.
 
 **Acceptance**
-- [ ] Audit covers every user-facing screen and modal, not merely the primary screens.
-- [ ] Component/style inventory identifies reusable tokens and hierarchy.
-- [ ] No safety-critical control or key binding is silently removed.
+- [ ] **INC007-M1-S1.1-AC01** — Audit covers every user-facing screen and modal, not merely the primary screens.
+- [ ] **INC007-M1-S1.1-AC02** — Component/style inventory identifies reusable tokens and hierarchy.
+- [ ] **INC007-M1-S1.1-AC03** — No safety-critical control or key binding is silently removed.
 
 #### Sprint 1.2 — Shared visual tokens and component consistency
 - [ ] Define reusable semantic styles for surfaces, borders, headings, selected/focused items, positive/warning/critical states, disabled controls and secondary metadata.
@@ -65,10 +65,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Ensure colour is backed by text/symbol semantics; test with colour disabled or limited.
 
 **Acceptance**
-- [ ] Shared components use consistent semantic styles and interaction states.
-- [ ] No screen relies on colour alone to communicate warning, health, selection or availability.
-- [ ] Styling changes do not alter domain data, operation semantics or storage safety.
-- [ ] Component-level regression/snapshot coverage exists where the test harness supports stable assertions.
+- [ ] **INC007-M1-S1.2-AC01** — Shared components use consistent semantic styles and interaction states.
+- [ ] **INC007-M1-S1.2-AC02** — No screen relies on colour alone to communicate warning, health, selection or availability.
+- [ ] **INC007-M1-S1.2-AC03** — Styling changes do not alter domain data, operation semantics or storage safety.
+- [ ] **INC007-M1-S1.2-AC04** — Component-level regression/snapshot coverage exists where the test harness supports stable assertions.
 
 #### Sprint 1.3 — Layout rhythm and typographic hierarchy
 - [ ] Align labels and values consistently; use stable columns for units, rates and capacities.
@@ -78,9 +78,9 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Apply consistent spacing, wording and severity conventions to dialogs and notifications.
 
 **Acceptance**
-- [ ] Related screens use consistent spacing and alignment.
-- [ ] Long values remain inspectable and are never silently mistaken for complete values when truncated.
-- [ ] Layout remains understandable at all documented test widths.
+- [ ] **INC007-M1-S1.3-AC01** — Related screens use consistent spacing and alignment.
+- [ ] **INC007-M1-S1.3-AC02** — Long values remain inspectable and are never silently mistaken for complete values when truncated.
+- [ ] **INC007-M1-S1.3-AC03** — Layout remains understandable at all documented test widths.
 
 **M1 exit gate:** A documented visual system is applied consistently across all screens. No essential meaning depends on colour or decoration.
 
@@ -97,10 +97,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Keep unfamiliar device and filesystem types visible; unknown must not look like a known type.
 
 **Acceptance**
-- [ ] Device, partition/block-layer and filesystem capacities are distinguishable.
-- [ ] Multiple mounts and layered relationships remain inspectable and are not misrepresented as one-to-one relationships.
-- [ ] Unknown types remain visible and explicitly identified as unknown/unclassified.
-- [ ] Existing topology navigation, selection and expansion semantics remain intact.
+- [ ] **INC007-M2-S2.1-AC01** — Device, partition/block-layer and filesystem capacities are distinguishable.
+- [ ] **INC007-M2-S2.1-AC02** — Multiple mounts and layered relationships remain inspectable and are not misrepresented as one-to-one relationships.
+- [ ] **INC007-M2-S2.1-AC03** — Unknown types remain visible and explicitly identified as unknown/unclassified.
+- [ ] **INC007-M2-S2.1-AC04** — Existing topology navigation, selection and expansion semantics remain intact.
 
 #### Sprint 2.2 — Details panel and information architecture
 - [ ] Reorganise details into predictable groups: identity, topology/relationships, filesystem and mounts, capacity, performance/activity, health and operational state.
@@ -110,10 +110,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Keep details correctly scoped to the selected object and make that object's identity unambiguous.
 
 **Acceptance**
-- [ ] The same field has the same label, unit and meaning across screens.
-- [ ] Filesystem properties are never implied to belong to a physical disk, or vice versa.
-- [ ] Missing, unsupported and not-applicable fields are differentiated where the model supports that distinction.
-- [ ] Selection changes cannot leave stale values from the previous object.
+- [ ] **INC007-M2-S2.2-AC01** — The same field has the same label, unit and meaning across screens.
+- [ ] **INC007-M2-S2.2-AC02** — Filesystem properties are never implied to belong to a physical disk, or vice versa.
+- [ ] **INC007-M2-S2.2-AC03** — Missing, unsupported and not-applicable fields are differentiated where the model supports that distinction.
+- [ ] **INC007-M2-S2.2-AC04** — Selection changes cannot leave stale values from the previous object.
 
 #### Sprint 2.3 — Capacity visualisation and comparison
 - [ ] Refine capacity bars and legends in topology summaries and the dedicated disk visualisation.
@@ -124,11 +124,11 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Clearly represent whole-device filesystems, partitions, layered filesystems and unmounted filesystems.
 
 **Acceptance**
-- [ ] Every graph segment is explained; reserved/unavailable capacity is never labelled free.
-- [ ] Filesystem free capacity uses available-to-user measurements, not merely total minus used.
-- [ ] Unknown or contradictory measurements suppress affected values/graphs rather than generating plausible false displays.
-- [ ] Units and rounding are consistent; precision loss does not change apparent meaning.
-- [ ] Existing independent-screen and independent-filter behaviour is preserved.
+- [ ] **INC007-M2-S2.3-AC01** — Every graph segment is explained; reserved/unavailable capacity is never labelled free.
+- [ ] **INC007-M2-S2.3-AC02** — Filesystem free capacity uses available-to-user measurements, not merely total minus used.
+- [ ] **INC007-M2-S2.3-AC03** — Unknown or contradictory measurements suppress affected values/graphs rather than generating plausible false displays.
+- [ ] **INC007-M2-S2.3-AC04** — Units and rounding are consistent; precision loss does not change apparent meaning.
+- [ ] **INC007-M2-S2.3-AC05** — Existing independent-screen and independent-filter behaviour is preserved.
 
 **M2 exit gate:** A user can identify the selected storage object, understand its place in the storage stack and interpret its capacity without conflating device, partition and filesystem measurements.
 
@@ -144,10 +144,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Use restrained change emphasis only for material changes; do not animate every polling tick.
 
 **Acceptance**
-- [ ] Rates have explicit units and correspond to the correct device.
-- [ ] First sample, counter reset, missing counter and disappearing device remain unknown rather than zero.
-- [ ] Trace time window and series meaning are visible without relying on colour perception.
-- [ ] Routine polling does not disrupt focus, selection, scroll or layout.
+- [ ] **INC007-M3-S3.1-AC01** — Rates have explicit units and correspond to the correct device.
+- [ ] **INC007-M3-S3.1-AC02** — First sample, counter reset, missing counter and disappearing device remain unknown rather than zero.
+- [ ] **INC007-M3-S3.1-AC03** — Trace time window and series meaning are visible without relying on colour perception.
+- [ ] **INC007-M3-S3.1-AC04** — Routine polling does not disrupt focus, selection, scroll or layout.
 
 #### Sprint 3.2 — Health, freshness and source confidence
 - [ ] Present health separately from filesystem utilisation and I/O activity.
@@ -157,10 +157,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Ensure health summaries do not overstate SMART/NVMe data or imply that absence of a warning proves health.
 
 **Acceptance**
-- [ ] Every freshness indicator identifies the data source/sample it describes.
-- [ ] Stale values cannot be mistaken for current values.
-- [ ] Unsupported/unavailable health data is not presented as healthy.
-- [ ] Failed refresh does not erase last-known-good inventory or silently relabel it current.
+- [ ] **INC007-M3-S3.2-AC01** — Every freshness indicator identifies the data source/sample it describes.
+- [ ] **INC007-M3-S3.2-AC02** — Stale values cannot be mistaken for current values.
+- [ ] **INC007-M3-S3.2-AC03** — Unsupported/unavailable health data is not presented as healthy.
+- [ ] **INC007-M3-S3.2-AC04** — Failed refresh does not erase last-known-good inventory or silently relabel it current.
 
 #### Sprint 3.3 — Change awareness without dashboard noise
 - [ ] Add restrained indicators for meaningful changes in capacity, mount state, device presence and health where reliable comparison is possible.
@@ -170,9 +170,9 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Standardise notification severity and wording.
 
 **Acceptance**
-- [ ] Material changes are discoverable without a stream of low-value notifications.
-- [ ] Warnings identify their subject and never imply an action occurred when it did not.
-- [ ] Event presentation remains bounded during long-running sessions.
+- [ ] **INC007-M3-S3.3-AC01** — Material changes are discoverable without a stream of low-value notifications.
+- [ ] **INC007-M3-S3.3-AC02** — Warnings identify their subject and never imply an action occurred when it did not.
+- [ ] **INC007-M3-S3.3-AC03** — Event presentation remains bounded during long-running sessions.
 
 **M3 exit gate:** Live telemetry is readable, attributable and honest about freshness and uncertainty. It adds signal rather than visual noise.
 
@@ -188,10 +188,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Preserve established navigation shortcuts unless a documented compatibility decision is made.
 
 **Acceptance**
-- [ ] Every interactive feature is reachable and operable without a mouse.
-- [ ] Key hints accurately reflect current context and do not advertise unavailable actions.
-- [ ] Escape/back/quit behaviour is consistent, tested and safe.
-- [ ] No shortcut bypasses confirmation or silently changes an existing navigation key's meaning.
+- [ ] **INC007-M4-S4.1-AC01** — Every interactive feature is reachable and operable without a mouse.
+- [ ] **INC007-M4-S4.1-AC02** — Key hints accurately reflect current context and do not advertise unavailable actions.
+- [ ] **INC007-M4-S4.1-AC03** — Escape/back/quit behaviour is consistent, tested and safe.
+- [ ] **INC007-M4-S4.1-AC04** — No shortcut bypasses confirmation or silently changes an existing navigation key's meaning.
 
 #### Sprint 4.2 — Command palette and contextual actions
 - [ ] Implement a terminal-native command palette; Ctrl+P is the candidate shortcut, subject to the binding audit. Retain / for search unless a better non-conflicting mapping is demonstrated.
@@ -202,11 +202,11 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Add contextual actions for the selected object without obscuring primary details or topology.
 
 **Acceptance**
-- [ ] Palette commands invoke the same underlying handlers as existing controls; no duplicate implementation changes semantics.
-- [ ] Unavailable commands are hidden or clearly disabled with a useful explanation.
-- [ ] State-changing actions retain every existing safety check and confirmation.
-- [ ] Palette open, search, selection, cancellation and execution are keyboard-testable.
-- [ ] Palette works at constrained widths and does not trap focus.
+- [ ] **INC007-M4-S4.2-AC01** — Palette commands invoke the same underlying handlers as existing controls; no duplicate implementation changes semantics.
+- [ ] **INC007-M4-S4.2-AC02** — Unavailable commands are hidden or clearly disabled with a useful explanation.
+- [ ] **INC007-M4-S4.2-AC03** — State-changing actions retain every existing safety check and confirmation.
+- [ ] **INC007-M4-S4.2-AC04** — Palette open, search, selection, cancellation and execution are keyboard-testable.
+- [ ] **INC007-M4-S4.2-AC05** — Palette works at constrained widths and does not trap focus.
 
 #### Sprint 4.3 — Search, sorting and navigation history
 - [ ] Improve quick-search feedback: active query, match count where available, clear/reset affordance and no-results state.
@@ -216,10 +216,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Keep search and sorting responsive for large inventories.
 
 **Acceptance**
-- [ ] Search, sorting and navigation state are visible and reversible.
-- [ ] Returning to prior context never selects a different object merely because list order changed; use stable identity and safe fallback when the object disappeared.
-- [ ] Screen-local state remains isolated.
-- [ ] Large-inventory interaction meets the agreed responsiveness budget.
+- [ ] **INC007-M4-S4.3-AC01** — Search, sorting and navigation state are visible and reversible.
+- [ ] **INC007-M4-S4.3-AC02** — Returning to prior context never selects a different object merely because list order changed; use stable identity and safe fallback when the object disappeared.
+- [ ] **INC007-M4-S4.3-AC03** — Screen-local state remains isolated.
+- [ ] **INC007-M4-S4.3-AC04** — Large-inventory interaction meets the agreed responsiveness budget.
 
 #### Sprint 4.4 — Help and command discoverability
 - [ ] Provide concise, searchable or clearly grouped help for global and context-sensitive controls.
@@ -228,9 +228,9 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Explain optional utilities and permissions when a user encounters an unavailable feature, without flooding normal use with warnings.
 
 **Acceptance**
-- [ ] Help reflects actual bindings and current behaviour.
-- [ ] No stale or undocumented shortcut remains in user-facing documentation.
-- [ ] A first-time user can discover core workflows without reading source code.
+- [ ] **INC007-M4-S4.4-AC01** — Help reflects actual bindings and current behaviour.
+- [ ] **INC007-M4-S4.4-AC02** — No stale or undocumented shortcut remains in user-facing documentation.
+- [ ] **INC007-M4-S4.4-AC03** — A first-time user can discover core workflows without reading source code.
 
 **M4 exit gate:** Core workflows are discoverable and operable entirely from the keyboard; palette/context actions reuse established safe handlers.
 
@@ -246,10 +246,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Ensure fixed headers, legends and controls do not consume the viewport at small heights.
 
 **Acceptance**
-- [ ] Each screen remains operable at documented minimum terminal dimensions.
-- [ ] Resizing does not lose selected object, corrupt filters or strand focus.
-- [ ] Essential actions/status remain visible or reachable at narrow sizes.
-- [ ] Overflow is deliberate and scrollable, not invisibly clipped.
+- [ ] **INC007-M5-S5.1-AC01** — Each screen remains operable at documented minimum terminal dimensions.
+- [ ] **INC007-M5-S5.1-AC02** — Resizing does not lose selected object, corrupt filters or strand focus.
+- [ ] **INC007-M5-S5.1-AC03** — Essential actions/status remain visible or reachable at narrow sizes.
+- [ ] **INC007-M5-S5.1-AC04** — Overflow is deliberate and scrollable, not invisibly clipped.
 
 #### Sprint 5.2 — Terminal capability and accessibility fallback
 - [ ] Test full-colour, limited-colour and monochrome terminals.
@@ -259,9 +259,9 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Check contrast and legibility in light and dark terminal themes.
 
 **Acceptance**
-- [ ] Essential information survives loss of colour or selected Unicode glyphs.
-- [ ] Tables and graphs remain aligned with fallback glyphs.
-- [ ] Interface remains usable over conventional SSH terminals without mouse support.
+- [ ] **INC007-M5-S5.2-AC01** — Essential information survives loss of colour or selected Unicode glyphs.
+- [ ] **INC007-M5-S5.2-AC02** — Tables and graphs remain aligned with fallback glyphs.
+- [ ] **INC007-M5-S5.2-AC03** — Interface remains usable over conventional SSH terminals without mouse support.
 
 #### Sprint 5.3 — Redraw performance and long-running stability
 - [ ] Profile polling/redraw paths; update only widgets whose displayed data changed.
@@ -272,10 +272,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Define measurable responsiveness budgets for navigation, palette opening, search and redraw on a representative large inventory.
 
 **Acceptance**
-- [ ] Routine telemetry updates cause no visible flicker or interaction jumps.
-- [ ] Navigation and palette response meet documented budgets on the reference inventory.
-- [ ] Repeated screen switching/refresh does not leak workers, tasks or stale UI state.
-- [ ] Shutdown remains prompt and clean during active polling or cancellable work.
+- [ ] **INC007-M5-S5.3-AC01** — Routine telemetry updates cause no visible flicker or interaction jumps.
+- [ ] **INC007-M5-S5.3-AC02** — Navigation and palette response meet documented budgets on the reference inventory.
+- [ ] **INC007-M5-S5.3-AC03** — Repeated screen switching/refresh does not leak workers, tasks or stale UI state.
+- [ ] **INC007-M5-S5.3-AC04** — Shutdown remains prompt and clean during active polling or cancellable work.
 
 #### Sprint 5.4 — Empty, error, warning and recovery states
 - [ ] Review empty inventory, no search matches, missing utility, permission denial, unsupported hardware, stale telemetry, partial inventory, command timeout and device disappearance.
@@ -285,9 +285,9 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Remove generic success messages where they add no information.
 
 **Acceptance**
-- [ ] Every expected degraded state has a deliberate presentation and regression coverage.
-- [ ] Error states do not hide the rest of the usable application.
-- [ ] Recovery does not require restart unless the underlying system condition genuinely requires it.
+- [ ] **INC007-M5-S5.4-AC01** — Every expected degraded state has a deliberate presentation and regression coverage.
+- [ ] **INC007-M5-S5.4-AC02** — Error states do not hide the rest of the usable application.
+- [ ] **INC007-M5-S5.4-AC03** — Recovery does not require restart unless the underlying system condition genuinely requires it.
 
 #### Sprint 5.5 — Live-host visual acceptance and release artefacts
 - [ ] Run the complete UI acceptance matrix on a real Linux host with representative inventory.
@@ -298,10 +298,10 @@ Colour must never be the sole carrier of meaning: pair it with labels, symbols o
 - [ ] Record limitations explicitly; do not claim hardware or terminal combinations that were not tested.
 
 **Acceptance**
-- [ ] Live acceptance covers narrow, medium and wide dimensions and at least one constrained/SSH-style terminal profile.
-- [ ] Screenshots are genuine captures from the tested application and match committed code.
-- [ ] Critical visual/interaction defects are resolved and regression-tested.
-- [ ] Documentation and screenshots describe the actual interface.
+- [ ] **INC007-M5-S5.5-AC01** — Live acceptance covers narrow, medium and wide dimensions and at least one constrained/SSH-style terminal profile.
+- [ ] **INC007-M5-S5.5-AC02** — Screenshots are genuine captures from the tested application and match committed code.
+- [ ] **INC007-M5-S5.5-AC03** — Critical visual/interaction defects are resolved and regression-tested.
+- [ ] **INC007-M5-S5.5-AC04** — Documentation and screenshots describe the actual interface.
 
 **M5 exit gate:** Responsive layout, terminal fallbacks, redraw performance, degraded states and live-host acceptance are demonstrated with reproducible evidence.
 
