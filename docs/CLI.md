@@ -25,11 +25,11 @@ The two update options are mutually exclusive. Neither is automatic.
 
 1. Retrieve the latest published stable release.
 2. Locate the wheel whose filename matches the release version and the `SHA256SUMS` manifest.
-3. Download both assets over HTTPS from GitHub.
-4. Verify the wheel against its SHA-256 entry. A missing checksum or mismatch aborts installation.
-5. Write the verified bytes to a temporary directory using the wheel's exact published filename (pip validates the wheel filename, not merely its `.whl` suffix).
-6. Refuse the update before downloading the wheel if the running interpreter is an externally managed base Python with an `EXTERNALLY-MANAGED` marker (PEP 668).
-7. Otherwise invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
+3. Refuse the update before downloading release assets if the running interpreter is an externally managed base Python with an `EXTERNALLY-MANAGED` marker (PEP 668).
+4. Download both assets over HTTPS from GitHub.
+5. Verify the wheel against its SHA-256 entry. A missing checksum or mismatch aborts installation.
+6. Write the verified bytes to a temporary directory using the wheel's exact published filename (pip validates the wheel filename, not merely its `.whl` suffix).
+7. Invoke `python -m pip install --upgrade --force-reinstall` using the same interpreter that launched Disk View.
 8. Remove the temporary directory and wheel after pip exits.
 
 The updater does not use `sudo`, alter shell configuration, change the active Python environment, or install a release that fails checksum verification. It never silently updates the application. Virtual environments, including pipx environments, remain eligible for in-environment updates. A PEP 668-managed system interpreter is rejected with instructions to use pipx or the relevant operating-system package manager.
