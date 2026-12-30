@@ -41,6 +41,22 @@ For the first release or a later manually selected version, run **Actions → Pu
 
 For a release prepared manually, update and commit `pyproject.toml` first, then push a matching `vMAJOR.MINOR.PATCH` tag. A pushed tag whose version differs from `pyproject.toml` is rejected before publication.
 
+## Supported installation policy for 1.0
+
+The 1.0 release must explicitly support and test each documented installation method. In particular, PEP 668 externally managed system Python environments must not be modified by system-wide pip. Do not use `sudo pip` or `--break-system-packages` to install or update Disk View.
+
+For a standalone application installation, the intended recommended route is pipx, which creates and manages an isolated environment. Once Disk View is published to PyPI, the expected lifecycle is:
+
+```sh
+pipx install disk-view
+pipx upgrade disk-view
+pipx uninstall disk-view
+```
+
+Until a PyPI package is actually published, these commands are illustrative of the intended lifecycle, not a claim that the package is currently available there. The release plan requires a tested pipx installation from the actual published GitHub Release assets before that route is declared supported. A virtual environment remains the source/developer route.
+
+The current 0.4.1 updater invokes pip using the interpreter running Disk View. This is unsuitable for a PEP 668 system interpreter and is not a universal installer-aware updater. The 1.0 programme requires this behaviour to be corrected or the self-update command to be narrowed/removed. Never recommend `--break-system-packages` as a workaround.
+
 ## Environment limitations
 
 The updater installs into the Python environment represented by `sys.executable`. This is appropriate for a writable virtual environment and for the environment created by pipx. System-managed Python installations may reject direct pip writes under PEP 668; in that case use the environment manager, such as `pipx upgrade`, rather than running Disk View with elevated privileges.
