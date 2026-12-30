@@ -1,7 +1,7 @@
 # INC-007 implementation evidence — M1 through M5 progress
 
 **Implementation source verified:** `baa406c6ee55f293c128dab8e4a828fe799e53d0`  
-**Latest programme documentation before this packet update:** `7f2ae6fa2c91a29c773ec4e783e076d3ca93750e`  
+**Latest programme documentation before this packet update:** `100b1b4c23bb29337e52a9c563f36eb187fff39a`  
 **Programme:** INC-007, Terminal-native Product Polish  
 **Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
 
