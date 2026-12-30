@@ -169,6 +169,18 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
 
+    async def test_long_device_path_and_uuid_remain_inspectable_in_details(self):
+        node = self.manager._storage_nodes["part:8:1"]
+        node.path = "/dev/mapper/" + "storage-layer-" * 8
+        node.filesystem_uuid = "12345678-" + "abcdef12-" * 3 + "abcdef123456"
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test(size=(70, 24)) as pilot:
+            await pilot.pause()
+            app._show_node_details(node.id)
+            rendered = str(app.query_one("#details").render())
+            self.assertIn(node.path, rendered)
+            self.assertIn(node.filesystem_uuid, rendered)
+
     async def test_previous_selection_uses_stable_node_identity(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
