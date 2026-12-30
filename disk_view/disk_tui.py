@@ -1165,7 +1165,8 @@ class DiskTuiApp(App):
         if not identities:
             return
         self._health_poll_in_flight = True
-        previous_statuses = {identity: health.status for identity, health in device_manager.health_cache.items()}\n        def work():
+        previous_statuses = {identity: health.status for identity, health in device_manager.health_cache.items()}
+        def work():
             results = []
             for identity in identities:
                 try:
