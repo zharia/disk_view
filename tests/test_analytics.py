@@ -206,8 +206,10 @@ class AnalyticsEngineTests(unittest.TestCase):
                 engine.summary("disk", value)
 
 
-class AnalyticsSamplingIntegrationTests(unittest.TestCase):
-    def test_filesystem_growth_is_sampled_without_block_io_counters(self):
+class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_filesystem_growth_is_sampled_without_block_io_counters(self):
+        from unittest.mock import patch
+        import time
         from disk_view import disk_tui
         from disk_view.models import StorageNode
 
@@ -223,13 +225,19 @@ class AnalyticsSamplingIntegrationTests(unittest.TestCase):
         manager._storage_nodes = {node.id: node}
         app = disk_tui.DiskTuiApp()
         try:
-            app._complete_io_sample({}, 100.0)
-            node.filesystem_used = 5_300
-            node.filesystem_available = 4_700
-            app._complete_io_sample({}, 115.0)
-            result = app._analytics.summary(app._analytics_identity(node), 300)
-            self.assertEqual(result["filesystem_growth_bytes_per_second"], 20)
-            self.assertIsNone(result["read_bytes_per_second"])
+            with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
+                manager, "refresh_filesystem_capacity", return_value=0
+            ):
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    sample_start = time.monotonic() + 1_000.0
+                    app._complete_io_sample({}, sample_start)
+                    node.filesystem_used = 5_300
+                    node.filesystem_available = 4_700
+                    app._complete_io_sample({}, sample_start + 15.0)
+                    result = app._analytics.summary(app._analytics_identity(node), 300)
+                    self.assertEqual(result["filesystem_growth_bytes_per_second"], 20)
+                    self.assertIsNone(result["read_bytes_per_second"])
         finally:
             manager._storage_nodes = original
 
