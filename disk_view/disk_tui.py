@@ -451,6 +451,11 @@ class DiskTuiApp(App):
         self.query_one("#topology", Tree).focus()
         if not device_manager.storage_nodes:
             self.action_refresh()
+        else:
+            # Seed read-only telemetry immediately on startup; subsequent samples
+            # use the bounded cadence below and never create persistent history.
+            self.action_refresh_filesystem_capacity()
+            self.action_poll_io()
         self.set_interval(self._refresh_interval_seconds, self.action_refresh, name="live-storage-inventory")
         self.set_interval(self._filesystem_refresh_interval_seconds, self.action_refresh_filesystem_capacity, name="live-filesystem-capacity")
         self.set_interval(self._io_refresh_interval_seconds, self.action_poll_io, name="live-block-io")
@@ -1475,6 +1480,9 @@ class DiskTuiApp(App):
             )
             return
         self._last_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
+        # Inventory may have been empty during initial mount; seed filesystem
+        # capacity as soon as the first successful topology snapshot exists.
+        self.action_refresh_filesystem_capacity()
         current_snapshot = inventory_snapshot(device_manager.storage_nodes)
         self._analytics.retain(
             self._analytics_identity(node) for node in device_manager.storage_nodes.values()
