@@ -300,6 +300,27 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(app.screen.query("#visual")), 0)
 
 
+    async def test_visualisation_filter_and_sort_shortcuts_focus_controls(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            await pilot.press("/")
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "visual-search")
+            await pilot.press("escape")
+            await pilot.pause()
+
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "visual-sort")
+
     async def test_visualisation_scrolls_through_multiple_disks(self):
         nodes = {}
         roots = []
