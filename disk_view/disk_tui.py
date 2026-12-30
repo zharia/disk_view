@@ -1464,7 +1464,9 @@ class DiskTuiApp(App):
                 self._analytics.record(
                     self._analytics_identity(node), sampled_at,
                     read_bytes=values[0], write_bytes=values[1],
-                    read_ops=values[2], write_ops=values[3], busy_ms=values[4],
+                    read_ops=values[2], write_ops=values[3],
+                    read_ms=values[4], write_ms=values[5],
+                    busy_ms=values[6], weighted_io_ms=values[7],
                     fs_total=node.filesystem_size if sample_capacity else None,
                     fs_used=node.filesystem_used if sample_capacity else None,
                     fs_available=node.filesystem_available if sample_capacity else None,
