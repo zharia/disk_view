@@ -106,3 +106,11 @@
 - Added a direct keyboard focus-order regression for search → sort → topology → details.
 - Added command-palette cancellation coverage proving Escape returns to the topology screen with the current stable selection intact.
 - The focus matrix now has concrete coverage for the primary topology controls and palette lifecycle; other screens and dialogs still require full traversal review and live acceptance.
+
+
+## Health and command-availability follow-up
+
+- Health polling now compares the last known status with the newly sampled status and reports only material transitions. Unchanged health samples do not generate notifications; warnings/unavailable/unknown transitions receive warning severity.
+- The command palette hides previous-selection navigation when there is no history, in addition to the existing selection-specific availability rules.
+- Added a pure regression for health transition classification and expanded keyboard focus/palette cancellation tests.
+- Source-level health transitions do not establish SMART/NVMe hardware acceptance; unavailable utilities and devices remain outside the tested hardware evidence.
