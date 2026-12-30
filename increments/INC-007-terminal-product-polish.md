@@ -359,7 +359,13 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 ### Sprint status
 All sprints 1.1–5.5 are **Planned**. Creation of this plan is not implementation, test, screenshot or live-host acceptance evidence.
 
-## 9. Completion definition
+## 9. Evidence and acceptance discipline
+
+INC-007 is governed by the mandatory [Quality and completeness assurance protocol](../docs/QUALITY-ASSURANCE-PROTOCOL.md). Every one of the eighteen sprints must have stable criterion IDs and a requirement-to-evidence traceability record. For each criterion, record the implementation symbol/path and full commit SHA, positive and negative tests, regression scope, exact execution evidence, CI run with matching head SHA, and genuine host evidence where required.
+
+A sprint cannot be closed by a code diff or green CI alone. Its delivery packet must state which criteria are implemented, locally verified, CI verified, behaviour verified and host accepted; include exact commands and outcomes; disclose mocked/unavailable cases; and link defects, fixes and retests. Milestone acceptance requires an evidence-led independent review and no unresolved blocking defect. Do not weaken or silently defer criteria to manufacture a pass.
+
+## 10. Completion definition
 
 INC-007 is complete only when every sprint criterion is satisfied or an explicit approved deferral is recorded; all five milestone gates pass; automated regression, static checks and packaging checks pass on the supported Python matrix; live-host acceptance is recorded with genuine screenshots and terminal/environment details; W2 status/evidence is updated accurately; user documentation matches implementation; and no safety, correctness or performance regression remains unresolved.
 
