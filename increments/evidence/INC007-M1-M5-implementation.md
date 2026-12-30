@@ -124,3 +124,11 @@
 - Added a regression ensuring long paths, serials, filesystem UUIDs and partition UUIDs remain present in the rendered details.
 - Added a narrow/wide directory-usage screen fixture with a populated inventory and a scroll assertion at narrow width.
 - These are source/test acceptance improvements; live terminal typography and clipping review remain open.
+
+
+## Confirmation keyboard safety
+
+- Consequential-operation confirmation dialogs now focus **Cancel** on mount, never the affirmative button.
+- Added a regression that presses Enter immediately after opening a mount confirmation and proves the operation is not invoked.
+- In-app help, CLI reference and manual page explain the Cancel-first default and Tab navigation to Confirm.
+- This strengthens the existing confirmation/revalidation/verification path without adding or changing any storage operation.
