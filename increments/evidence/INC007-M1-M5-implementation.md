@@ -1,7 +1,7 @@
 # INC-007 implementation evidence — M1 through M5 progress
 
 **Implementation source verified:** `baa406c6ee55f293c128dab8e4a828fe799e53d0`  
-**Latest programme documentation before this packet update:** `dde844af5fa07e9279d0fdac36ba3dfdcc4901cb`  
+**Latest programme documentation before this packet update:** `7f2ae6fa2c91a29c773ec4e783e076d3ca93750e`  
 **Programme:** INC-007, Terminal-native Product Polish  
 **Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
 
@@ -137,3 +137,17 @@
 ## Material change-notification threshold
 
 Inventory capacity notifications deliberately suppress routine write churn. A change is material when block/filesystem total capacity changes, a measurement moves between unknown and known, or used/available capacity shifts by at least the greater of 64 MiB and 1% of filesystem total. Smaller changes still appear in the live capacity data but do not generate an inventory-change notification. The regression verifies both a material multi-gigabyte change and suppression of a small write delta.
+
+
+## Adversarial source review
+
+Reviewed the implementation diff against the approved INC-007 boundary and existing storage-operation handlers:
+
+- The palette dispatches to existing `action_*` handlers; it introduces no direct mount, unmount, eject or device mutation implementation.
+- Guarded confirmation still routes through `ConfirmOperationScreen`; Cancel receives initial focus, and Enter on the default focus is regression-tested as non-operative.
+- Previous-selection navigation uses stable node IDs, rejects vanished/filtered entries and is disabled outside the topology screen.
+- Inventory notifications compare snapshots and suppress routine write churn below the documented threshold; unchanged snapshots produce no notification.
+- Telemetry preserves unknown samples and separates read/write history; ASCII fallback includes missing-sample glyphs as well as bars and borders.
+- No new storage capability, destructive operation, dependency or programme scope was introduced.
+
+This is an implementation-side adversarial review, not an independent second-party sign-off. The protocol's independent reviewer and live-host acceptance gates remain open.
