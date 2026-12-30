@@ -115,3 +115,6 @@ Each device detail view now presents its current selected-window median read/wri
 
 
 Reference verification: `DeviceLocalReferenceTests` proves independent baselines and deviation calculations for two devices with different rate histories, and verifies that no comparison is reported until a preceding window exists.
+
+
+Aggregate missing-counter handling: read and write IOPS now retain independent reporting counts; device traffic share is withheld unless both read and write throughput are available for that device. `SystemAnalyticsOverviewTests.test_missing_counters_keep_independent_coverage_and_no_share` asserts these incomplete-data states explicitly.

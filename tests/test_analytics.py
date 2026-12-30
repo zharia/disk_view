@@ -475,6 +475,60 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
                 manager._mounts, manager._health_cache,
             ) = original
 
+    async def test_missing_counters_keep_independent_coverage_and_no_share(self):
+        import time
+        from rich.console import Console
+        from disk_view import disk_tui
+        from disk_view.models import StorageNode
+
+        manager = disk_tui.device_manager
+        original = (
+            manager._storage_nodes, manager._roots, manager._partitions,
+            manager._mounts, manager._health_cache,
+        )
+        read_only = StorageNode(
+            id="dev:8:0", name="sda", path="/dev/sda",
+            node_type="disk", serial="read-only", size=1_000_000,
+        )
+        write_only = StorageNode(
+            id="dev:8:16", name="sdb", path="/dev/sdb",
+            node_type="disk", serial="write-only", size=1_000_000,
+        )
+        manager._storage_nodes = {
+            read_only.id: read_only, write_only.id: write_only,
+        }
+        manager._roots = [read_only.id, write_only.id]
+        manager._partitions = {}
+        manager._mounts = []
+        manager._health_cache = {}
+        app = disk_tui.DiskTuiApp()
+        try:
+            start = time.monotonic() + 1_000.0
+            app._analytics.record(
+                "dev:8:0|read-only|", start, read_bytes=0, read_ops=0,
+            )
+            app._analytics.record(
+                "dev:8:0|read-only|", start + 5, read_bytes=1_000, read_ops=10,
+            )
+            app._analytics.record(
+                "dev:8:16|write-only|", start, write_bytes=0, write_ops=0,
+            )
+            app._analytics.record(
+                "dev:8:16|write-only|", start + 5, write_bytes=2_000, write_ops=20,
+            )
+            console = Console(width=120, record=True, color_system=None)
+            console.print(app._render_system_analytics(300))
+            output = console.export_text()
+            self.assertIn("R 200.0 ops/s  (1/2 disks)", output)
+            self.assertIn("W 400.0 ops/s  (1/2 disks)", output)
+            self.assertIn("traffic share unavailable; both counters required", output)
+            self.assertNotIn("Combined read + write IOPS", output)
+        finally:
+            (
+                manager._storage_nodes, manager._roots, manager._partitions,
+                manager._mounts, manager._health_cache,
+            ) = original
+
     async def test_system_overview_navigation_opens_device_detail(self):
         from unittest.mock import patch
         from disk_view import disk_tui
