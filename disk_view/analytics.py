@@ -188,9 +188,9 @@ class AnalyticsEngine:
         if len(write_interval_rates) >= 8:
             baseline = median(write_interval_rates[:-3])
             recent = median(write_interval_rates[-3:])
-            if baseline < 1024 and recent >= 65_536:
+            if baseline < 1 and recent >= 65_536:
                 result["write_activity_change"] = "write burst"
-            elif baseline >= 1024 and recent >= baseline * 3:
+            elif recent >= max(1024, baseline * 3):
                 result["write_activity_change"] = "sustained increase"
             elif baseline >= 1024 and recent <= baseline / 3:
                 result["write_activity_change"] = "sustained decrease"
