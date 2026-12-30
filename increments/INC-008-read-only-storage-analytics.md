@@ -1,7 +1,7 @@
 # INC-008 — Read-only storage analytics
 
-**Status:** Planned — scope and acceptance criteria established; implementation not started  
-**Priority:** Follow-on capability after the current INC-007 product-polish work  
+**Status:** Active — analytics engine, passive sysfs metrics, TUI screen and regression tests implemented; exact-commit CI and host acceptance pending  
+**Priority:** Active capability increment; reuse INC-006 telemetry and INC-007 TUI conventions without changing their scope  
 **Depends on:** INC-006 live telemetry foundations; INC-007 UI conventions and responsiveness work  
 **Constraint:** Analytics is a passive observer. No persistent telemetry, storage writes, benchmarking, or automatic device-health interrogation.
 
@@ -404,3 +404,52 @@ INC-008 is complete only when:
 - No unresolved blocking correctness, safety, observer-effect or performance defect remains.
 
 A green CI run, a plausible graph or a successful code inspection alone is not completion evidence.
+
+
+## 11. Implementation and verification progress
+
+**Current implementation state:** Active. This section records actual source changes separately from acceptance. The increment is not complete.
+
+### Delivered source changes
+
+- `disk_view/analytics.py`: bounded per-identity in-memory history (900 samples maximum), monotonic timestamp validation, counter-reset and filesystem-capacity discontinuity handling, median-smoothed throughput/IOPS and filesystem growth rates, read/write byte mix, device busy percentage, capacity acceleration, descriptive device-write/net-growth ratio, and qualified time-to-full estimates.
+- `disk_view/disk_utils.py`: added `read_io_metrics()` using existing Linux sysfs block-stat counters (bytes, operations and busy milliseconds); retained `read_io_counters()` as a compatibility projection. This reads kernel-exported counters and does not issue block-device I/O.
+- `disk_view/disk_tui.py`: integrated analytics into the existing one-second block-counter sampling path; no second block-polling loop. Filesystem metadata sampling is set to 15 seconds. Analytics identities incorporate kernel node identity plus serial/path and filesystem UUID hints; histories for removed identities are discarded. Added the dedicated analytics screen, `a` shortcut and command-palette action.
+- `disk_view/disk_tui.tcss` and `disk_view/operation_screens.py`: added screen styling and keyboard/help guidance.
+- `tests/test_analytics.py`: deterministic coverage for bounded history, monotonicity, throughput, IOPS, ratios, counter resets, growth, time-to-full, acceleration, smoothing/outliers, capacity changes across sparse samples, identity eviction and analytics-screen navigation.
+- `tests/test_io_telemetry.py`: added sysfs operation-count and busy-time parsing coverage.
+- `README.md`: documented the feature as in progress, its shortcut, sampling cadence and passive-observer limits.
+
+### Startup and shutdown behaviour
+
+1. The analytics engine is constructed in the TUI application's in-memory initialisation. It creates no file, directory, database, cache or service.
+2. Startup performs the existing storage inventory refresh. When the first successful inventory snapshot arrives, Disk View schedules the initial filesystem-capacity `statvfs` refresh. The existing one-second block-counter sampler is reused.
+3. Capacity samples are admitted to analytics no more frequently than the configured 15-second interval. Block counters continue at the existing one-second cadence. Both run through existing Textual workers, not the UI event loop.
+4. Press `a` on the topology screen to open analytics for the selected node. The view updates as ordinary telemetry arrives; early history is labelled as warming up. Press `Esc` or `q` to return.
+5. The engine retains at most 900 samples per current identity. Removed identities are evicted. Exiting the application destroys the volatile history; restart begins with a fresh observation window. No boot-time replay or persistent telemetry restoration occurs.
+6. Analytics itself does not invoke SMART/NVMe commands, trigger benchmarks, crawl directories, flush caches, call `sync`, or write to monitored storage. Existing device-health behaviour remains a separate pre-existing application path and is not used by the analytics engine.
+
+### Current sprint ledger
+
+| Sprint | Implementation status | Verification status |
+|---|---|---|
+| 1.1 — Source and semantics audit | Complete at source level; existing sysfs and `statvfs` paths reused | Review recorded; CI pending |
+| 1.2 — Bounded in-memory sampling | Integrated into existing sampling lifecycle; 900-sample per-identity bound | Automated tests authored; CI pending |
+| 1.3 — Counter continuity and data quality | Reset, monotonicity, capacity-change and identity-retention handling implemented | Deterministic tests authored; CI pending |
+| 2.1 — Delta and rate engine | Median-smoothed byte rates and IOPS implemented | Deterministic tests authored; CI pending |
+| 2.2 — Rolling windows and smoothing | Five-minute window and median interval aggregation implemented | Outlier and bounded-history tests authored; CI pending |
+| 2.3 — Ratios and workload characterisation | Read/write byte mix, device busy and descriptive write/net-growth ratio implemented | Ratio and busy-time tests authored; CI pending |
+| 3.1 — Derivatives and acceleration | Median-smoothed two-half capacity acceleration with 120-second minimum history | Synthetic acceleration test authored; CI pending |
+| 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative tests authored; CI pending |
+| 3.3 — Trend quality primitives | Data-quality gating and robust interval rates implemented; anomaly notifications remain intentionally informational and non-actuating | Edge-case tests authored; CI pending |
+| 4.1 — Analytics view and navigation | Dedicated screen, `a` shortcut and command palette entry implemented | Textual navigation test authored; CI pending |
+| 4.2 — Graphs, summaries and explanation | Explicit labelled summaries and units implemented; graph-specific analytics presentation remains outstanding | Existing graph regression retained; analytics screen test pending CI |
+| 4.3 — Performance, observer effect and live host | Single sampler path and bounded buffers implemented; no persistent analytics store | Resource profiling and genuine live-host acceptance outstanding |
+
+### CI and acceptance evidence
+
+The first CI attempts exposed a test-fixture interaction: eagerly sampling `statvfs` during application mount overwrote fixture capacity values. The startup path was corrected to defer that initial capacity read until the first successful inventory refresh. This preserves production boot-up seeding without mutating fixture state before inventory setup.
+
+Latest implementation commit at this checkpoint: `a7315d2172d8c112e23d6556915d19fb602aa7fd`. The associated GitHub Actions run is [#52722003149](https://github.com/zharia/disk_view/actions/runs/52722003149); it was queued/in progress when this record was prepared. Earlier failed runs are not accepted as evidence of passing tests. Do not mark any sprint or milestone accepted until the latest exact-head CI matrix passes and the remaining live-host/resource checks are completed.
+
+**Remaining acceptance work:** resolve any failures in the latest CI run; add/verify no-write and no-SMART analytics-path assertions; profile CPU/memory over a sustained session; review responsive analytics presentation and time-window coverage; capture genuine host evidence using naturally occurring activity only. No synthetic disk workload is permitted.
