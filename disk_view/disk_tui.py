@@ -927,7 +927,7 @@ class DiskTuiApp(App):
             ("Kernel diagnostics", "show_diagnostics", "d"),
             ("Keyboard help", "show_help", "?"),
         ]
-        if self._selection_history:
+        if any(identity in self._tree_node_ids for identity in self._selection_history):
             commands.append(("Previous selection", "previous_selection", "b"))
         node = device_manager.storage_nodes.get(self.selected_node_id)
         if node is not None:
