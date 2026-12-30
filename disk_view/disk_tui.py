@@ -69,7 +69,7 @@ class DiskVisualisationScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("DISK VISUALISATION  ·  filesystem capacity and free space", id="visual-heading")
-        yield Static("BLUE = USED  ·  GREEN = FREE TO USER  ·  GREY = RESERVED / UNAVAILABLE", id="visual-legend")
+        yield Static("BLUE = USED  ·  GREEN = FREE TO USER  ·  GREY = RESERVED / UNAVAILABLE  ·  R5m/W5m = READ/WRITE TRACE", id="visual-legend")
         yield Static("Waiting for first live inventory refresh…", id="visual-status")
         with Horizontal(id="visual-toolbar"):
             yield Input(
@@ -567,7 +567,8 @@ class DiskTuiApp(App):
             read_rate, write_rate = self._io_rates.get(disk.id, (None, None))
             subtitle = (f"{disk.path or disk.name} · {format_bytes(disk.size)} · "
                         f"{disk.transport or 'transport unknown'} · R {format_rate(read_rate)} · "
-                        f"W {format_rate(write_rate)} · {self._io_sparkline(disk.id)}")
+                        f"W {format_rate(write_rate)} · R5m {self._io_sparkline(disk.id, 0)} "
+                        f"W5m {self._io_sparkline(disk.id, 1)}")
             panels.append(Panel(Columns(cards, equal=True, expand=True), title=title,
                                 subtitle=subtitle,
                                 border_style="bright_blue" if disk.id == self.selected_node_id else "grey50"))
@@ -1072,18 +1073,27 @@ class DiskTuiApp(App):
             if self.selected_node_id in device_manager.storage_nodes:
                 self._show_node_details(self.selected_node_id)
 
-    def _io_sparkline(self, identity):
-        samples = self._io_history.get(identity, [])
+    def _io_sparkline(self, identity, direction=0):
+        """Render a compact 5-minute read or write trace in 30 ten-second buckets."""
+        samples = self._io_history.get(identity, [])[-300:]
         levels = "▁▂▃▄▅▆▇█"
-        values = [value for value in samples if value is not None]
-        if not values:
-            return "I/O history pending"
-        peak = max(values)
+        bucket_values = []
+        for start in range(0, 300, 10):
+            bucket = samples[start:start + 10]
+            values = [
+                sample[direction] for sample in bucket
+                if sample is not None and sample[direction] is not None
+            ]
+            bucket_values.append(sum(values) / len(values) if values else None)
+        valid = [value for value in bucket_values if value is not None]
+        if not valid:
+            return "pending"
+        peak = max(valid)
         if peak <= 0:
             return "idle"
         return "".join(
             levels[min(7, int(value / peak * 7))] if value is not None else "·"
-            for value in samples[-30:]
+            for value in bucket_values
         )
 
     def action_poll_io(self):
@@ -1104,7 +1114,7 @@ class DiskTuiApp(App):
         for identity, (read_rate, write_rate) in self._io_rates.items():
             history = self._io_history.setdefault(identity, [])
             history.append(
-                read_rate + write_rate
+                (read_rate, write_rate)
                 if read_rate is not None and write_rate is not None else None
             )
             del history[:-300]
