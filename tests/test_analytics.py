@@ -213,9 +213,6 @@ class DeviceLocalReferenceTests(unittest.TestCase):
 
         app = disk_tui.DiskTuiApp()
         for second in range(0, 601, 5):
-            read_a = 1_000 if second <= 300 else 2_000
-            read_b = 2_000 if second <= 300 else 1_000
-            write_a = 500 if second <= 300 else 2_500
             app._analytics.record(
                 "disk-a", float(second),
                 read_bytes=(second // 5) * 1_000 if second <= 300 else 60_000 + ((second - 300) // 5) * 2_000,
