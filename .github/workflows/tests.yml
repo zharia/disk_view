@@ -49,6 +49,8 @@ jobs:
           export PIPX_MAN_DIR="$RUNNER_TEMP/pipx-man"
           python -m pipx install --force dist/*.whl
           PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
+          python scripts/install_release.py
+          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
           python -m pipx uninstall disk_view
       - name: Audit runtime dependencies
         if: matrix.python-version == '3.12'
