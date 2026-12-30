@@ -56,7 +56,7 @@ jobs:
         if: matrix.python-version == '3.12'
         run: |
           python -m venv "$RUNNER_TEMP/disk-view-audit"
-          "$RUNNER_TEMP/disk-view-audit/bin/pip" install pip-audit .
-          "$RUNNER_TEMP/disk-view-audit/bin/pip-audit" --strict
+          "$RUNNER_TEMP/disk-view-audit/bin/pip" install pip-audit
+          "$RUNNER_TEMP/disk-view-audit/bin/pip-audit" --strict -r requirements.txt
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
