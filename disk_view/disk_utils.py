@@ -98,6 +98,11 @@ class DeviceManager:
         except (TypeError, ValueError):
             return None
 
+    @classmethod
+    def _optional_nonnegative_int(cls, value):
+        parsed = cls._optional_int(value)
+        return parsed if parsed is not None and parsed >= 0 else None
+
     @staticmethod
     def _optional_float(value):
         if value in (None, "", "-", "null"):
@@ -303,7 +308,7 @@ class DeviceManager:
             node = StorageNode(
                 id=identity, name=name, path=path, kernel_name=kname,
                 node_type=str(raw.get("type") or "unknown").lower(),
-                size=self._optional_int(raw.get("size")),
+                size=self._optional_nonnegative_int(raw.get("size")),
                 parent_name=parent_name_value,
                 model=str(raw.get("model") or ""),
                 vendor=str(raw.get("vendor") or ""),
