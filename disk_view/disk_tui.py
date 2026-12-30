@@ -55,8 +55,8 @@ class DiskVisualisationScreen(Screen):
         ("l", "ignore_visual_shortcut", ""),
         ("left", "ignore_visual_shortcut", ""),
         ("right", "ignore_visual_shortcut", ""),
-        ("/", "ignore_visual_shortcut", ""),
-        ("s", "ignore_visual_shortcut", ""),
+        ("/", "focus_visual_search", "Filter"),
+        ("s", "focus_visual_sort", "Sort"),
         ("H", "ignore_visual_shortcut", ""),
         ("u", "ignore_visual_shortcut", ""),
         ("c", "ignore_visual_shortcut", ""),
@@ -139,6 +139,12 @@ class DiskVisualisationScreen(Screen):
     def action_scroll_visual_end(self) -> None:
         scroll = self._visual_scroll()
         scroll.scroll_y = scroll.max_scroll_y
+
+    def action_focus_visual_search(self) -> None:
+        self.query_one("#visual-search", Input).focus()
+
+    def action_focus_visual_sort(self) -> None:
+        self.query_one("#visual-sort", Select).focus()
 
     def action_ignore_visual_shortcut(self) -> None:
         """Keep topology and operation shortcuts scoped to the topology screen."""
