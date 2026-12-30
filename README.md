@@ -53,7 +53,7 @@ Better visibility is a modest but meaningful contribution to better computing: i
 - **Guarded mount and unmount** — revalidate the selected filesystem and exact confirmed target set, require a trustworthy `findmnt` snapshot, reject symlink/non-directory/non-empty/already-mounted targets, and verify the resulting mount table.
 - **Safe removable-device power-off** — refresh and verify disk identity, require complete sysfs relationship discovery and `findmnt`, traverse child/holder/backing edges with cycle protection, reject mounted or unresolved layers, and verify disappearance from refreshed inventory.
 - **Operational convenience** — copy device/filesystem identifiers, open a mounted filesystem in the desktop file manager, and inspect recent kernel warnings/errors without automatically elevating privileges.
-- **Dedicated disk visualisation screen** — inspect physical disks and their partitions separately from the topology explorer, with distinct used-space and free-filesystem-space graphs.
+- **Dedicated disk visualisation screen** — inspect physical disks and their partitions separately from the topology explorer, with distinct used-space and free-filesystem-space graphs, independent read/write activity traces over a five-minute window, and conservative ASCII rendering on limited terminals.
 
 ### On the roadmap
 
