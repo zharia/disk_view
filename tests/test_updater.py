@@ -1,6 +1,7 @@
 """Tests for explicit GitHub release update checks and installation."""
 import hashlib
 import unittest
+import urllib.error
 from unittest.mock import Mock, patch
 
 from disk_view import updater
