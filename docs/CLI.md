@@ -89,7 +89,7 @@ The interactive application is keyboard-first. On the topology screen:
 | `r` | Refresh inventory |
 | `m` / `M` / `e` | Guarded mount / unmount / safe eject |
 | `c` / `o` / `d` | Copy identifiers / open mount / kernel diagnostics |
-| `p` / `i` / `q` | Expand/collapse all / focus details / quit |
+| `p` / `i` / `b` / `q` | Expand/collapse all / focus details / previous selection / quit |
 
 The command palette only offers commands applicable to the currently selected
 topology object. It dispatches through the same application handlers as the
