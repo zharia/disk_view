@@ -1,0 +1,82 @@
+# INC-007 implementation evidence — M1 through M5 progress
+
+**Source base for this evidence packet:** `416288e8dc61a327a249ef7339f40bb689cd2dc0`  
+**Programme:** INC-007, Terminal-native Product Polish  
+**Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
+
+## Implemented changes
+
+### M1 — Visual system
+- `disk_view/disk_tui.tcss`: central semantic tokens for application surfaces, text hierarchy, accents, selection, status borders and dialog emphasis.
+- Existing topology, visualisation, details, health, dialog and diagnostics rules now consume shared tokens.
+- Added regression coverage for token declaration and use.
+- Source-level interface/screen and keyboard inventory is recorded in `INC007-M1-interface-audit.md`.
+
+### M2 — Storage information
+- Retained the existing topology relationship model and separate identity/filesystem/capacity/mount/topology detail sections.
+- Retained truthful capacity semantics: filesystem available-to-user capacity remains distinct from reserved/unavailable remainder; contradictory or incomplete measurements do not produce a valid graph.
+- Terminal-width and typography acceptance remains open; no M2 completion claim is made.
+
+### M3 — Telemetry
+- `DiskTuiApp._io_sparkline(identity, direction)` now produces separate read and write traces from a 300-sample history, rendered as 30 ten-second buckets. The five-minute window and read/write attribution are explicit in the visualisation subtitle.
+- History preserves unknown gaps and does not convert first samples or counter resets into zero.
+- `inventory_snapshot` and `compare_inventory_snapshots` classify device additions/removals, capacity changes and mount changes. A concise notification is emitted only when a successful inventory refresh detects a material difference; identical consecutive snapshots produce no event.
+- Existing inventory/filesystem/I/O/health refresh timestamps and stale-snapshot reporting remain separate.
+
+### M4 — Keyboard interaction
+- `Ctrl+P` opens a searchable terminal-native command palette.
+- Palette entries dispatch to the existing `action_*` handlers. Mount, unmount and safe eject therefore retain existing confirmation, revalidation and verification paths; the palette contains no direct storage-operation implementation.
+- `?` opens contextual keyboard help. Help documents navigation, inspection, refresh and guarded operations.
+- Topology root reports the number of actual matching nodes (not ancestor context nodes) when search is active.
+- README keyboard controls and usage narrative updated.
+
+### M5 — Resilience and terminal fallback
+- `terminal_uses_ascii` detects a dumb terminal or an encoding unable to represent the graph glyphs.
+- Disk capacity graphs and read/write traces use ASCII alternatives when required; Rich disk panels use ASCII borders in the same mode.
+- Directory-usage screen receives explicit heading, status and scrollable tree styles.
+- Full terminal profile, monochrome, light-theme, redraw profiling, degraded-state and live-host acceptance remain open.
+
+## Criterion-to-evidence map
+
+| Sprint / criterion group | Implementation evidence | Regression evidence | Disposition |
+|---|---|---|---|
+| 1.1 inventory | `INC007-M1-interface-audit.md` | Existing screen tests | Partial; focus and profile matrix open |
+| 1.2 tokens | `disk_view/disk_tui.tcss` | `test_shared_visual_tokens_are_defined_and_used` | Implemented; CI pending |
+| 1.3 hierarchy | Existing detail groups and audit findings | Existing visual/layout tests | Partial |
+| 2.1–2.2 identity/details | `_node_label`, `_show_node_details`, relationship model | Existing topology/details tests | Existing behaviour retained; complete review open |
+| 2.3 capacity | `_render_visual_overview`, `filesystem_capacity_validation_error` | Capacity contradiction and free-space tests; ASCII detection test | Implemented baseline plus fallback; full acceptance open |
+| 3.1 activity | `_io_sparkline`, `_complete_io_sample` | `test_read_and_write_traces_are_separate_five_minute_windows` | Implemented; exact CI pending |
+| 3.2 freshness | `_refresh_status_text`, refresh completion paths | `test_refresh_failure_marks_snapshot_stale_without_discarding_data` | Existing implementation retained; source taxonomy review open |
+| 3.3 change awareness | `inventory_snapshot`, `compare_inventory_snapshots`, `_complete_inventory_refresh` | `test_material_inventory_changes_are_classified_without_poll_noise` | Implemented; exact CI pending |
+| 4.1 keyboard | App/screen bindings and help screen | Existing keyboard tests plus help regression | Partial; complete focus matrix open |
+| 4.2 palette | `CommandPaletteScreen`, `action_command_palette`, `_run_palette_command` | `test_command_palette_filters_and_dispatches_existing_action` | Implemented; exact CI pending |
+| 4.3 search | `_rebuild_topology` actual match count | `test_search_root_reports_match_count` | Implemented; history feature open |
+| 4.4 help | `HelpScreen`, README | `test_help_screen_is_keyboard_accessible_and_describes_guarded_operations` | Partial; man/troubleshooting alignment open |
+| 5.1 responsive | Existing resize handlers; usage CSS | Existing topology/visualisation resize tests | Partial; full matrix open |
+| 5.2 fallback | `terminal_uses_ascii`, ASCII graph/trace and Rich panel selection | `test_ascii_terminal_detection_is_explicit_and_portable` | Implemented; real emulator/monochrome tests open |
+| 5.3 performance | No new performance claim | No profiling evidence yet | Outstanding |
+| 5.4 degraded states | Existing stale and failure presentation | Existing refresh-failure regression | Partial; complete matrix open |
+| 5.5 host acceptance | None | None | Outstanding; no screenshots or host claim |
+
+## Verification status
+
+- Exact implementation commits are on `master`; no branch or pull request was created.
+- The CI workflow includes Python 3.10, 3.11, 3.12 and 3.13, compile, Ruff, distribution build, wheel smoke test, install/upgrade/removal checks, pipx smoke test, dependency audit and regression tests.
+- Earlier intermediate CI runs failed. Their logs identified syntax errors and Ruff findings introduced during implementation; those defects were corrected in subsequent commits. Those failed runs are retained as evidence and are not represented as passes.
+- The latest exact-commit run must be checked against this packet's source SHA before claiming CI verification.
+- Local test execution is not claimed.
+- No live terminal, distro, SSH, monochrome or hardware acceptance is claimed.
+- No destructive storage operation was performed.
+
+## Outstanding work (bounded by the approved INC-007 scope)
+
+1. Complete the M1 narrow/medium/wide and small-height fixture/focus matrix.
+2. Complete M2 long identifiers, layered topology, multiple mount and missing-field presentation review.
+3. Complete M3 health-source taxonomy, stale-state and long-session interaction checks.
+4. Complete M4 keyboard-only focus traversal, command availability, navigation-history decision/implementation and documentation alignment.
+5. Complete M5 performance profiling, repeated refresh/resize/screen-switch/cancellation tests, and empty/error/permission/timeout/device-disappearance regression matrix.
+6. Run live-host acceptance on a real Linux terminal at narrow, medium and wide sizes, including constrained/SSH-style and limited-colour/ASCII conditions. Capture genuine screenshots and record environment metadata.
+7. Reconcile README, CLI reference, manual page, troubleshooting guide and 1.0 plan against the accepted implementation.
+8. Close each criterion only with exact commit, test output, matching CI head SHA, and host evidence where the criterion requires it.
+
+**Acceptance decision:** INC-007 remains open. This packet records implemented work and outstanding gates; it is not a completion certificate.
