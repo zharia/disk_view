@@ -375,7 +375,7 @@ Sprints may overlap where safe, but dependent acceptance gates may not be skippe
 - **5.1 — Responsive terminal behaviour:** existing topology/visualisation resize logic retained; directory-usage styles and narrow/wide scroll-layout regression added; small-height and long-identifier regressions added. Full screen/modal size matrix outstanding.
 - **5.2 — Terminal capability and accessibility:** ASCII detection, ASCII capacity graph/trace glyphs and ASCII Rich panel borders implemented; monochrome/light-theme and real-emulator acceptance outstanding.
 - **5.3 — Redraw performance and stability:** added a 410-node topology rebuild/search regression with a two-second budget; repeated refresh/resize/screen-switch and long-session profiling remain outstanding.
-- **5.4 — Degraded states and recovery:** existing stale-snapshot/error handling retained; complete degraded-state matrix outstanding.
+- **5.4 — Degraded states and recovery:** no-match/filter-clear recovery added; existing stale-snapshot retention, permission-denied, disappearing-entry, symlink-race, cancellation and entry-limit handling are covered by regression tests. Timeout and complete device-disappearance UI acceptance remain outstanding.
 - **5.5 — Live-host acceptance:** outstanding; no genuine host screenshots or distro/terminal acceptance claimed.
 
 
