@@ -422,7 +422,7 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 
 ### Startup and shutdown behaviour
 
-1. The analytics engine is constructed in the TUI application's in-memory initialisation. It creates no file, directory, database, cache or service.
+1. The analytics engine is constructed in the TUI application's in-memory initialisation. It creates no file, directory, database, cache or service. The engine records at a five-second cadence, retaining at most 900 samples per identity (approximately 75 minutes); filesystem capacity is admitted at no more than 15-second intervals.
 2. Startup performs the existing storage inventory refresh. When the first successful inventory snapshot arrives, Disk View schedules the initial filesystem-capacity `statvfs` refresh. The existing one-second block-counter sampler is reused.
 3. Capacity samples are admitted to analytics no more frequently than the configured 15-second interval. Block counters continue at the existing one-second cadence. Both run through existing Textual workers, not the UI event loop.
 4. Press `a` on the topology screen to open analytics for the selected node. The view updates as ordinary telemetry arrives; early history is labelled as warming up. Press `Esc` or `q` to return.
@@ -441,9 +441,9 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 | 2.3 — Ratios and workload characterisation | Read/write byte mix, device busy and descriptive write/net-growth ratio implemented | Ratio and busy-time tests authored; CI pending |
 | 3.1 — Derivatives and acceleration | Median-smoothed two-half capacity acceleration with 120-second minimum history | Synthetic acceleration test authored; CI pending |
 | 3.2 — Time-to-capacity forecasts | Conditional time-to-full; no finite estimate for zero/negative growth | Positive/zero/negative tests authored; CI pending |
-| 3.3 — Trend quality primitives | Data-quality gating and robust interval rates implemented; anomaly notifications remain intentionally informational and non-actuating | Edge-case tests authored; CI pending |
+| 3.3 — Trend quality primitives | Data-quality gating and a sustained write-intensity classifier implemented; it is descriptive only and never changes sampling or triggers actions | Synthetic baseline/burst tests authored; CI pending |
 | 4.1 — Analytics view and navigation | Dedicated screen, `a` shortcut and command palette entry implemented | Textual navigation test authored; CI pending |
-| 4.2 — Graphs, summaries and explanation | Explicit labelled summaries and units implemented; graph-specific analytics presentation remains outstanding | Existing graph regression retained; analytics screen test pending CI |
+| 4.2 — Graphs, summaries and explanation | Capacity trace follows 5m/15m/1h selection; separate read/write traces show the last 5m; labelled summaries and uncertainty text implemented | Series-window and screen-selection tests authored; CI pending |
 | 4.3 — Performance, observer effect and live host | Single sampler path and bounded buffers implemented; no persistent analytics store | Resource profiling and genuine live-host acceptance outstanding |
 
 ### CI and acceptance evidence
@@ -452,4 +452,4 @@ The first CI attempts exposed a test-fixture interaction: eagerly sampling `stat
 
 Latest implementation commit at this checkpoint: `a7315d2172d8c112e23d6556915d19fb602aa7fd`. The associated GitHub Actions run is [#52722003149](https://github.com/zharia/disk_view/actions/runs/52722003149); it was queued/in progress when this record was prepared. Earlier failed runs are not accepted as evidence of passing tests. Do not mark any sprint or milestone accepted until the latest exact-head CI matrix passes and the remaining live-host/resource checks are completed.
 
-**Remaining acceptance work:** resolve any failures in the latest CI run; add/verify no-write and no-SMART analytics-path assertions; profile CPU/memory over a sustained session; review responsive analytics presentation and time-window coverage; capture genuine host evidence using naturally occurring activity only. No synthetic disk workload is permitted.
+**Remaining acceptance work:** resolve any failures in the latest CI run; add/verify no-write and no-SMART analytics-path assertions; profile CPU/memory over a sustained session; review responsive analytics presentation; capture genuine host evidence using naturally occurring activity only. No synthetic disk workload is permitted.
