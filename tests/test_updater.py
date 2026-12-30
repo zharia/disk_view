@@ -90,6 +90,24 @@ class ReleaseInstallTests(unittest.TestCase):
                 updater.install_latest_release("0.3.0", runner=runner)
         runner.assert_not_called()
 
+    def test_pep668_system_python_is_rejected_before_download_or_pip(self):
+        with patch.object(updater, "check_for_update", return_value=(self.release, True)), patch.object(
+            updater, "_is_externally_managed_environment", return_value=True
+        ), patch.object(updater, "_read_url") as read:
+            with self.assertRaisesRegex(
+                updater.UpdateError, "externally managed system Python.*PEP 668"
+            ):
+                updater.install_latest_release("0.3.0", runner=Mock())
+        read.assert_not_called()
+
+    def test_virtual_environment_is_not_treated_as_pep668_managed(self):
+        with patch.object(updater.sys, "prefix", "/venv"), patch.object(
+            updater.sys, "base_prefix", "/usr"
+        ), patch.object(updater.sysconfig, "get_path", return_value="/usr/lib/python3.13"), patch.object(
+            updater.Path, "is_file", return_value=True
+        ):
+            self.assertFalse(updater._is_externally_managed_environment())
+
     def test_failed_pip_install_reports_failure(self):
         wheel = b"valid wheel bytes"
         digest = hashlib.sha256(wheel).hexdigest()
