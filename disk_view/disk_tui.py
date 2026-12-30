@@ -877,18 +877,27 @@ class DiskTuiApp(App):
             ("Refresh inventory", "refresh", "r"),
             ("Search inventory", "focus_search", "/"),
             ("Change sort order", "focus_sort", "s"),
-            ("Show selected details", "focus_details", "i"),
             ("Disk visualisation", "show_visualisation", "v"),
-            ("Filesystem usage analysis", "usage_analysis", "u"),
-            ("Device health", "check_health", "H"),
-            ("Copy device identifiers", "copy_identifier", "c"),
-            ("Open mount point", "open_mount_point", "o"),
             ("Kernel diagnostics", "show_diagnostics", "d"),
-            ("Mount filesystem (guarded)", "mount_partition", "m"),
-            ("Unmount filesystem (guarded)", "umount_partition", "M"),
-            ("Safe eject (guarded)", "eject_device", "e"),
             ("Keyboard help", "show_help", "?"),
         ]
+        node = device_manager.storage_nodes.get(self.selected_node_id)
+        if node is not None:
+            commands.append(("Show selected details", "focus_details", "i"))
+            commands.append(("Copy device identifiers", "copy_identifier", "c"))
+            if node.node_type.lower() == "disk":
+                commands.append(("Device health", "check_health", "H"))
+                if node.removable is True or (node.transport or "").casefold() == "usb":
+                    commands.append(("Safe eject (guarded)", "eject_device", "e"))
+            if node.mount_points:
+                commands.append(("Filesystem usage analysis", "usage_analysis", "u"))
+                commands.append(("Open mount point", "open_mount_point", "o"))
+            partition = self._selected_partition()
+            if partition is not None:
+                if partition.mount_points or partition.mount_point:
+                    commands.append(("Unmount filesystem (guarded)", "umount_partition", "M"))
+                else:
+                    commands.append(("Mount filesystem (guarded)", "mount_partition", "m"))
         self.push_screen(CommandPaletteScreen(commands), self._run_palette_command)
 
     def _run_palette_command(self, action):
