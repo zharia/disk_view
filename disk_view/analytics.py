@@ -211,5 +211,25 @@ class AnalyticsEngine:
                 )
         return result
 
+    def series(self, identity: str, field: str, window_seconds: float) -> tuple[tuple[float, int], ...]:
+        """Return a bounded numeric series for graphing, excluding missing values."""
+        allowed = {
+            "read_bytes", "write_bytes", "read_ops", "write_ops",
+            "fs_total", "fs_used", "fs_available",
+        }
+        if field not in allowed:
+            raise ValueError("unsupported analytics series")
+        history = self._samples.get(identity, ())
+        if not history:
+            return ()
+        latest = history[-1].timestamp
+        return tuple(
+            (point.timestamp, value)
+            for point in history
+            if latest - point.timestamp <= window_seconds
+            for value in (getattr(point, field),)
+            if value is not None
+        )
+
     def memory_sample_count(self) -> int:
         return sum(len(samples) for samples in self._samples.values())
