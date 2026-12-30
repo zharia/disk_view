@@ -58,6 +58,20 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(changes["mounts"], ["part:a1"])
         self.assertFalse(any(disk_tui.compare_inventory_snapshots(after, after).values()))
 
+    async def test_health_status_changes_are_reported_only_on_transitions(self):
+        changes = disk_tui.compare_health_statuses(
+            {"disk:a": "healthy", "disk:b": "warning", "disk:c": "unknown"},
+            {"disk:a": "warning", "disk:b": "warning", "disk:c": "healthy", "disk:d": "healthy"},
+        )
+        self.assertEqual(changes, [
+            ("disk:a", "healthy", "warning"),
+            ("disk:c", "unknown", "healthy"),
+        ])
+        self.assertEqual(
+            disk_tui.compare_health_statuses({"disk:a": "healthy"}, {"disk:a": "healthy"}),
+            [],
+        )
+
     async def test_inventory_and_fast_telemetry_use_separate_poll_intervals(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
