@@ -43,12 +43,12 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
     async def test_material_inventory_changes_are_classified_without_poll_noise(self):
         before = {
             "disk:a": ("/dev/sda", "disk", 1000, None, None, None, "unknown", ()),
-            "part:a1": ("/dev/sda1", "part", 900, 800, 400, 300, "ext4", ("/",)),
+            "part:a1": ("/dev/sda1", "part", 900, 100 * 1024**3, 40 * 1024**3, 50 * 1024**3, "ext4", ("/",)),
             "part:a2": ("/dev/sda2", "part", 100, 100, 20, 70, "ext4", ()),
         }
         after = {
             "disk:a": ("/dev/sda", "disk", 1000, None, None, None, "unknown", ()),
-            "part:a1": ("/dev/sda1", "part", 900, 800, 450, 250, "ext4", ("/data",)),
+            "part:a1": ("/dev/sda1", "part", 900, 100 * 1024**3, 42 * 1024**3, 48 * 1024**3, "ext4", ("/data",)),
             "part:a3": ("/dev/sda3", "part", 100, 100, 20, 70, "ext4", ()),
         }
         changes = disk_tui.compare_inventory_snapshots(before, after)
