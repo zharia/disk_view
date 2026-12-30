@@ -1204,7 +1204,7 @@ class DiskTuiApp(App):
         if peak <= 0:
             return "idle"
         return "".join(
-            levels[min(7, int(value / peak * 7))] if value is not None else gap_glyph
+            levels[min(len(levels) - 1, int(value / peak * (len(levels) - 1)))] if value is not None else gap_glyph
             for value in bucket_values
         )
 
