@@ -1,0 +1,406 @@
+# INC-008 — Read-only storage analytics
+
+**Status:** Planned — scope and acceptance criteria established; implementation not started  
+**Priority:** Follow-on capability after the current INC-007 product-polish work  
+**Depends on:** INC-006 live telemetry foundations; INC-007 UI conventions and responsiveness work  
+**Constraint:** Analytics is a passive observer. No persistent telemetry, storage writes, benchmarking, or automatic device-health interrogation.
+
+## 1. Objective
+
+Extend Disk View from showing storage state to explaining storage behaviour over time. Users should be able to inspect changes, rates, ratios, acceleration/deceleration, workload composition and cautious capacity projections.
+
+The increment is successful when the application can answer:
+
+- What changed during the selected observation window?
+- How quickly is capacity being consumed?
+- Is the rate of consumption increasing or decreasing?
+- What proportion of observed block I/O is reads versus writes?
+- How busy is a device, and what are its queue and throughput characteristics where the kernel exposes them?
+- What might happen if an observed capacity trend continues, and how much evidence supports that estimate?
+
+The feature must remain a lightweight, foreground TUI capability built primarily from existing Linux kernel counters and filesystem metadata.
+
+## 2. Non-negotiable invariants
+
+### 2.1 Passive, read-only observation
+
+The analytics subsystem MUST NOT:
+
+- Write files, logs, caches, databases, temporary files or telemetry history to monitored devices.
+- Modify monitored filesystem contents or deliberately modify filesystem metadata.
+- Run benchmarks, synthetic workloads, directory crawls or recursive file enumeration to collect analytics.
+- Flush caches, call `sync`, trigger filesystem maintenance, or alter device power/standby state to obtain measurements.
+- Read files merely to manufacture activity or validate a rate.
+- Automatically invoke SMART/NVMe health interrogation as part of the analytics sampling loop.
+- Generate additional sampling or notification activity in response to a detected increase in storage activity.
+- Treat its own application activity as an independent workload signal or claim to have subtracted it accurately.
+
+Ordinary inspection must not require root. Existing explicit mount/unmount/eject workflows remain separate and unchanged.
+
+### 2.2 In-memory only
+
+- All samples and derived values are held in bounded volatile memory.
+- Use fixed-capacity ring buffers with explicit sample-count and memory limits.
+- No SQLite, time-series database, daemon, service, external metrics collector or persistent history in this increment.
+- History is intentionally lost when the application exits.
+- Memory use must remain bounded regardless of session duration or device count.
+
+### 2.3 Honest measurement
+
+- Distinguish zero activity from unavailable, stale, unsupported, reset or discontinuous counters.
+- Use monotonic elapsed time for rates; wall-clock timestamps are for display only.
+- Associate samples with stable device identity and detect device replacement, reboot, counter reset and discontinuity.
+- Never calculate a rate across an invalid interval.
+- Label measured values, estimates and forecasts distinctly.
+- Do not call the ratio of device writes to filesystem net growth “write amplification”; it is only a descriptive comparison and is not causally equivalent.
+- Do not present a forecast without its observation window, assumptions and confidence/quality qualification.
+
+### 2.4 Bounded observer overhead
+
+- Sampling is lightweight, cancellable and performed off the UI event loop where required.
+- No recursive filesystem traversal.
+- No unbounded subprocess execution.
+- No high-frequency health polling.
+- Sampling failures must not trigger retry storms.
+- The UI must remain responsive while samples are collected and calculations are updated.
+
+## 3. Measurement model
+
+For a measured quantity (x(t)):
+
+- **State:** (x(t)), the observed value.
+- **Delta:** (Delta x = x(t_2)-x(t_1)), over a valid interval.
+- **Rate:** (v(t) approx Delta x/Delta t).
+- **Acceleration:** (a(t) approx Delta v/Delta t), calculated from smoothed rates over a sufficiently long window.
+- **Ratio:** a quotient of explicitly named quantities with compatible units and a documented denominator.
+- **Forecast:** a conditional estimate derived from a stated observation window and model.
+
+Numerical differentiation amplifies noise. Retain raw samples, smooth rates before estimating acceleration, enforce minimum sample counts and elapsed windows, and suppress acceleration/forecasts when evidence is insufficient. A zero or negative growth rate must not produce a misleading finite time-to-full.
+
+## 4. Initial data sources and sampling policy
+
+| Signal | Initial source | Starting interval | Notes |
+|---|---|---:|---|
+| Block read/write sectors and operation counters | `/proc/diskstats` or existing validated kernel-counter adapter | 1–2 seconds | Prefer the existing telemetry path where suitable; validate units and kernel semantics. |
+| Filesystem total/used/available capacity | `statvfs()` on already-known mount points | 15 seconds | No directory enumeration. Respect mount identity and availability. |
+| Device identity/topology association | Existing inventory snapshot and sysfs metadata | On inventory refresh / change | Do not add a separate aggressive discovery loop. |
+| Device temperature, wear and health | Existing explicit on-demand health path only | Not sampled automatically | No automatic SMART/NVMe interrogation in INC-008. |
+| Derived trends | In-memory analytical engine | 15–60 seconds | Recalculate only when sufficient new valid samples exist. |
+| Forecasts | In-memory analytical engine | 1–5 minutes | Recalculate only with adequate history and valid growth. |
+
+These are starting defaults, not immutable guarantees. The implementation must account for existing application polling and avoid duplicating an already available source. Sampling intervals should be centralised and testable.
+
+## 5. Milestones and sprints
+
+### M1 — Telemetry semantics and passive sampling foundation
+
+**Outcome:** A single, bounded, read-only sample stream with stable identity, timestamps, validity and reset handling.
+
+#### Sprint 1.1 — Source and semantics audit
+
+- [ ] Audit current filesystem and block-I/O telemetry implementations before adding new readers.
+- [ ] Document source fields, units, counter widths/semantics, identity keys, refresh cadence and failure modes.
+- [ ] Identify reusable adapters and remove any proposed duplicate polling path.
+- [ ] Define sample records for device counters, filesystem capacity, timestamps, source status and quality flags.
+- [ ] Define stable identity and replacement rules; do not key long-lived history solely by ephemeral names such as `/dev/sda`.
+- [ ] Document which signals are directly observed, derived or unavailable on unsupported systems.
+
+**Acceptance**
+- [ ] **INC008-M1-S1.1-AC01** — Every planned metric maps to a documented source, unit and interpretation.
+- [ ] **INC008-M1-S1.1-AC02** — Existing telemetry is reused where correct; no redundant polling source is introduced without a recorded reason.
+- [ ] **INC008-M1-S1.1-AC03** — Sample schema distinguishes valid zero, unknown, stale, unavailable and discontinuous observations.
+- [ ] **INC008-M1-S1.1-AC04** — Stable device/filesystem identity and replacement behaviour are specified and fixture-tested.
+
+#### Sprint 1.2 — Bounded in-memory sampling
+
+- [ ] Implement or adapt a central sampler that consumes existing kernel counters and filesystem capacity measurements.
+- [ ] Use bounded per-identity ring buffers with explicit retention/sample-count limits.
+- [ ] Use monotonic timestamps for elapsed-time calculations and wall-clock timestamps for display.
+- [ ] Ensure filesystem capacity sampling uses metadata calls only; never walk directory trees.
+- [ ] Reuse existing inventory refresh lifecycle and avoid unnecessary full topology discovery.
+- [ ] Ensure sampling does not block the Textual event loop and stops cleanly on screen/application shutdown.
+- [ ] Expose sample freshness and source availability to the analytical layer.
+
+**Acceptance**
+- [ ] **INC008-M1-S1.2-AC01** — Memory use is bounded across long sessions and increasing sample volume.
+- [ ] **INC008-M1-S1.2-AC02** — Sampling performs no deliberate writes, flushes, benchmarks, directory scans or device power-state changes.
+- [ ] **INC008-M1-S1.2-AC03** — Sampling cancellation and application shutdown leave no orphaned tasks or subprocesses.
+- [ ] **INC008-M1-S1.2-AC04** — UI interaction remains responsive during sampling and source failure.
+- [ ] **INC008-M1-S1.2-AC05** — Tests prove that no persistent history or telemetry file is created.
+
+#### Sprint 1.3 — Counter continuity and data quality
+
+- [ ] Detect first sample, counter reset, wraparound where the source semantics permit safe handling, reboot, device replacement and counter discontinuity.
+- [ ] Reject invalid intervals rather than emitting enormous, negative or fabricated deltas.
+- [ ] Distinguish device removal, permission failure, unsupported source, stale sample and genuine zero activity.
+- [ ] Handle filesystem remount, mount-point reuse and changed filesystem identity without joining unrelated histories.
+- [ ] Define minimum sample count and elapsed-time requirements for each derived metric.
+
+**Acceptance**
+- [ ] **INC008-M1-S1.3-AC01** — No derived rate spans a reset, replacement, reboot or invalid interval.
+- [ ] **INC008-M1-S1.3-AC02** — Counter reset/removal/reappearance tests produce explicit discontinuity states, not spikes.
+- [ ] **INC008-M1-S1.3-AC03** — Zero activity remains distinguishable from unavailable telemetry.
+- [ ] **INC008-M1-S1.3-AC04** — Filesystem remount and identity changes cannot merge unrelated capacity histories.
+
+**M1 exit gate:** A bounded, read-only, identity-aware sampling foundation passes source, continuity, lifecycle and no-write tests.
+
+### M2 — Deltas, rates and workload ratios
+
+**Outcome:** Users can quantify what changed and how quickly, without noisy or misleading calculations.
+
+#### Sprint 2.1 — Delta and rate engine
+
+- [ ] Implement pure, independently testable calculations for byte/operation deltas and elapsed-time rates.
+- [ ] Derive read/write throughput and read/write IOPS from validated device counters.
+- [ ] Derive filesystem used/free/available capacity deltas and growth/depletion rates.
+- [ ] Use correct kernel counter units and sector-size semantics; do not assume a hardware sector size without source evidence.
+- [ ] Handle zero elapsed time, missing samples, counter regression and unit conversion safely.
+- [ ] Keep raw observations separate from calculated values.
+
+**Acceptance**
+- [ ] **INC008-M2-S2.1-AC01** — Known counter fixtures produce exact expected deltas, throughput and IOPS.
+- [ ] **INC008-M2-S2.1-AC02** — Rates use monotonic elapsed time and correct units.
+- [ ] **INC008-M2-S2.1-AC03** — Invalid or insufficient observations return an explicit unavailable result, never a fabricated zero.
+- [ ] **INC008-M2-S2.1-AC04** — Calculations are pure and unit-tested independently of Textual and host hardware.
+
+#### Sprint 2.2 — Rolling windows and smoothing
+
+- [ ] Provide bounded rolling summaries for short and medium observation windows.
+- [ ] Calculate mean and robust/median rates where useful; expose the window used.
+- [ ] Suppress isolated spikes from being mistaken for sustained workload changes.
+- [ ] Preserve raw samples for graphing and diagnostics while keeping displayed summaries understandable.
+- [ ] Ensure window calculations behave correctly when samples are missing or irregularly spaced.
+
+**Acceptance**
+- [ ] **INC008-M2-S2.2-AC01** — Rolling windows produce correct results for regular, irregular and missing samples.
+- [ ] **INC008-M2-S2.2-AC02** — A single outlier does not dominate a sustained-rate summary.
+- [ ] **INC008-M2-S2.2-AC03** — Displayed values identify their time window and aggregation method.
+- [ ] **INC008-M2-S2.2-AC04** — Buffer limits and calculation cost remain bounded.
+
+#### Sprint 2.3 — Ratios and workload characterisation
+
+- [ ] Derive read/write volume ratio and read/write operation ratio with explicit numerator and denominator.
+- [ ] Derive read/write throughput asymmetry and IOPS per MB/s where meaningful.
+- [ ] Derive device busy percentage and average queue depth only where supported by reliable source counters.
+- [ ] Compare device write bytes with net filesystem growth only as a clearly labelled descriptive ratio.
+- [ ] Do not claim sequential/random access classification or operation-size distributions unless the available source actually supports those conclusions.
+- [ ] Define zero-denominator, low-volume and insufficient-observation behaviour.
+
+**Acceptance**
+- [ ] **INC008-M2-S2.3-AC01** — Every ratio has documented units, denominator and zero-denominator behaviour.
+- [ ] **INC008-M2-S2.3-AC02** — Read/write ratios are not confused with throughput or operation-count ratios.
+- [ ] **INC008-M2-S2.3-AC03** — Device writes versus filesystem net growth is never labelled write amplification.
+- [ ] **INC008-M2-S2.3-AC04** — Unsupported workload classifications are omitted rather than inferred.
+
+**M2 exit gate:** Delta, rate and ratio calculations pass deterministic tests for normal, boundary, missing and discontinuous observations.
+
+### M3 — Acceleration, capacity forecasts and trend quality
+
+**Outcome:** Disk View can identify changing rates and provide cautious, explainable capacity projections.
+
+#### Sprint 3.1 — Derivatives and acceleration
+
+- [ ] Calculate rate changes from smoothed rates over an explicit time window.
+- [ ] Derive filesystem growth acceleration/deceleration only after minimum sample and duration thresholds are met.
+- [ ] Apply smoothing appropriate to the signal; do not calculate filesystem acceleration from noisy one-second samples.
+- [ ] Expose the observation window and units (for example, GB/hour²) correctly.
+- [ ] Suppress acceleration when data is sparse, stale, discontinuous or dominated by outliers.
+
+**Acceptance**
+- [ ] **INC008-M3-S3.1-AC01** — Synthetic constant-rate, accelerating, decelerating and reversing series produce the expected qualitative and quantitative results.
+- [ ] **INC008-M3-S3.1-AC02** — Noise and isolated spikes do not create persistent false acceleration.
+- [ ] **INC008-M3-S3.1-AC03** — Insufficient data suppresses acceleration with an explicit reason.
+- [ ] **INC008-M3-S3.1-AC04** — Derivative units and time windows are correct and displayed.
+
+#### Sprint 3.2 — Time-to-capacity and conditional forecasts
+
+- [ ] Calculate time-to-full only when filesystem growth is positive, sufficiently stable and supported by adequate history.
+- [ ] Distinguish available-to-user capacity from reserved/unavailable space and filesystem total.
+- [ ] Provide a simple, explainable baseline forecast using a documented rolling growth estimate.
+- [ ] Consider a trend/regression estimate only if it materially improves accuracy without adding fragility.
+- [ ] Show observation duration, recent growth rate, assumptions and a qualitative confidence/data-quality label.
+- [ ] Suppress or qualify forecasts after remount, counter discontinuity, capacity change or insufficient observation history.
+- [ ] Avoid false precision in dates and durations.
+
+**Acceptance**
+- [ ] **INC008-M3-S3.2-AC01** — Forecast fixtures cover positive growth, zero growth, negative growth, sudden changes and capacity changes.
+- [ ] **INC008-M3-S3.2-AC02** — No finite time-to-full is shown for zero or negative growth.
+- [ ] **INC008-M3-S3.2-AC03** — Forecasts disclose observation window and assumptions.
+- [ ] **INC008-M3-S3.2-AC04** — Insufficient or poor-quality data produces “not enough data” rather than a speculative date.
+- [ ] **INC008-M3-S3.2-AC05** — Forecasts are explicitly conditional estimates, not guarantees.
+
+#### Sprint 3.3 — Trend quality and anomaly primitives
+
+- [ ] Define lightweight, explainable checks for unusual sustained write activity, abrupt capacity growth and sustained changes in throughput.
+- [ ] Use local rolling baselines only; do not introduce external services or opaque machine-learning dependencies.
+- [ ] Require persistence/hysteresis before classifying a change as noteworthy.
+- [ ] Suppress alerts when the baseline is too short, stale or discontinuous.
+- [ ] Keep anomaly detection informational; never trigger storage actions or more aggressive polling.
+
+**Acceptance**
+- [ ] **INC008-M3-S3.3-AC01** — Known synthetic normal, burst, sustained-change and discontinuity series produce expected classifications.
+- [ ] **INC008-M3-S3.3-AC02** — A single transient spike does not create repeated alerts.
+- [ ] **INC008-M3-S3.3-AC03** — Anomaly logic cannot trigger writes, benchmarks, health interrogation or sampling escalation.
+- [ ] **INC008-M3-S3.3-AC04** — Every classification can be explained from visible inputs and thresholds.
+
+**M3 exit gate:** Acceleration and forecasts are mathematically tested, qualified by data quality and incapable of triggering additional device activity.
+
+### M4 — Analytics presentation, performance and acceptance
+
+**Outcome:** Analytics is useful, comprehensible and demonstrably passive in the existing terminal application.
+
+#### Sprint 4.1 — Analytics view and navigation
+
+- [ ] Add a dedicated analytics view associated with the selected physical device/filesystem; do not overload existing topology or inventory cards.
+- [ ] Present activity, capacity dynamics, workload ratios and trend/forecast sections progressively.
+- [ ] Provide supported observation windows such as 5 minutes, 1 hour and 24 hours, bounded by available in-memory history.
+- [ ] Show units, window, freshness and unavailable/insufficient-data states.
+- [ ] Preserve selection, focus, scroll and filters when samples update.
+- [ ] Keep keyboard navigation consistent with INC-007 conventions and existing screen return behaviour.
+
+**Acceptance**
+- [ ] **INC008-M4-S4.1-AC01** — Analytics is a distinct, discoverable screen and does not crowd existing screens.
+- [ ] **INC008-M4-S4.1-AC02** — Every displayed metric includes a clear label, unit and observation window where applicable.
+- [ ] **INC008-M4-S4.1-AC03** — Unknown, stale and insufficient-data states are visually and textually distinct from zero.
+- [ ] **INC008-M4-S4.1-AC04** — Keyboard navigation, focus, return navigation and screen-local state pass UI tests.
+- [ ] **INC008-M4-S4.1-AC05** — Graphs have legible ASCII/low-Unicode fallbacks and do not rely on colour alone.
+
+#### Sprint 4.2 — Graphs, summaries and explanation
+
+- [ ] Graph capacity usage and free/available capacity over the retained window.
+- [ ] Graph read/write throughput with distinct series and meaningful scaling.
+- [ ] Present growth rate and acceleration with clear units and a concise explanation of what they mean.
+- [ ] Present time-to-full only when the forecast gate passes.
+- [ ] Show read/write ratios and supported device activity/queue measures without dashboard clutter.
+- [ ] Make raw observation window and data gaps discoverable without exposing implementation noise.
+
+**Acceptance**
+- [ ] **INC008-M4-S4.2-AC01** — Graphs correctly represent fixture-driven sample sequences, gaps and resets.
+- [ ] **INC008-M4-S4.2-AC02** — Rate and acceleration summaries agree with the analytical engine outputs.
+- [ ] **INC008-M4-S4.2-AC03** — Forecast labels communicate uncertainty and assumptions.
+- [ ] **INC008-M4-S4.2-AC04** — Narrow, medium and wide terminal layouts remain legible and usable.
+- [ ] **INC008-M4-S4.2-AC05** — No graph implies continuity across invalid or missing sample intervals.
+
+#### Sprint 4.3 — Performance, observer-effect and live-host acceptance
+
+- [ ] Profile sampler CPU, memory, filesystem metadata calls, UI update cost and redraw behaviour on representative inventories.
+- [ ] Verify ring-buffer and per-device memory ceilings over a prolonged session.
+- [ ] Verify no analytics file/database/log is created on monitored filesystems and no deliberate write/flush/benchmark/scan is initiated by analytics.
+- [ ] Verify sampling does not cause duplicate telemetry polling or feedback-triggered sampling.
+- [ ] Compare device counters with analytics output during naturally occurring host activity; do not generate synthetic I/O for acceptance.
+- [ ] Verify idle, active, mounted, unmounted, removed/reinserted and unavailable-device states where safe hardware is available.
+- [ ] Record host, kernel, distribution, Python, terminal, device class, sampling configuration, duration, observed resource overhead and limitations.
+- [ ] Reconcile README, increment index, roadmap, CLI/help and release documentation with actual delivered behaviour.
+
+**Acceptance**
+- [ ] **INC008-M4-S4.3-AC01** — Automated tests prove bounded memory and no persistent analytics output.
+- [ ] **INC008-M4-S4.3-AC02** — Static/code-path review finds no analytics-triggered write, flush, benchmark, directory crawl, automatic SMART/NVMe polling or power-state operation.
+- [ ] **INC008-M4-S4.3-AC03** — Sampling and calculations stay within documented CPU, memory and responsiveness budgets.
+- [ ] **INC008-M4-S4.3-AC04** — No duplicate polling path or feedback loop is present.
+- [ ] **INC008-M4-S4.3-AC05** — Live-host acceptance uses naturally occurring activity and does not manufacture disk workloads.
+- [ ] **INC008-M4-S4.3-AC06** — Documentation distinguishes automated evidence, host evidence and untested hardware cases.
+
+**M4 exit gate:** The analytics view is accepted in the real TUI, overhead is measured, passive-observer invariants are demonstrated, and documentation matches implementation.
+
+## 6. Test strategy and required suites
+
+Tests must be batched around coherent components and run against the supported Python matrix. No test may require root, mount/unmount/eject, destructive operations, synthetic disk writes or a real disk.
+
+### A. Source and sampling tests
+
+- Fixture parsing for representative `/proc/diskstats` records and supported kernel variants.
+- Filesystem capacity sampling with mocked `statvfs()` and mount identity.
+- Stable identity, device rename, removal/reappearance and replacement.
+- Sampling cadence, cancellation, lifecycle and duplicate-poller prevention.
+- Missing permissions, missing source, malformed data, timeout and stale data.
+- Assert no file creation, persistent store, subprocess write command, flush, benchmark or recursive scan is invoked.
+
+### B. Counter and mathematics tests
+
+- Exact byte/operation deltas and unit conversion.
+- Throughput and IOPS over regular and irregular monotonic intervals.
+- Counter reset, wraparound, reboot, negative delta and zero elapsed time.
+- Rolling mean/median, gaps, outliers and buffer eviction.
+- Read/write ratios, zero denominators and low-volume thresholds.
+- Busy percentage and queue depth where source counters support them.
+- Constant, accelerating, decelerating, reversing and noisy time series.
+- Forecast positive/zero/negative growth, abrupt changes, remount and capacity changes.
+- Property-based or generated-series tests for non-negative rates where valid, bounded output, monotonicity assumptions and no NaN/Infinity leakage.
+
+### C. UI tests
+
+- Analytics screen opening, return navigation, selection identity and keyboard focus.
+- Time-window selection and empty/insufficient/stale states.
+- Graph rendering for gaps, resets, zero activity and high-volume changes.
+- Narrow/medium/wide dimensions, small height, ASCII and monochrome fallbacks.
+- Refresh while selected/focused; no focus, scroll or selection jumps.
+- No false forecast or acceleration display when evidence gates fail.
+
+### D. Performance and observer-integrity tests
+
+- Long-session ring-buffer memory ceiling with multiple devices.
+- Sampling and analytics CPU/latency budget under a representative fixture inventory.
+- No unbounded task, worker or subprocess growth.
+- No analytics writes or persistent telemetry artefacts.
+- No polling escalation after bursts, anomaly classifications or repeated failures.
+- Confirm ordinary sampling does not invoke SMART/NVMe commands.
+- Code-path audit for all filesystem and subprocess interactions introduced by the increment.
+
+### E. Required regression and release checks
+
+- Full existing unittest suite.
+- Ruff checks and compilation.
+- Wheel and source-distribution build and installed-package smoke tests.
+- Python 3.10–3.13 CI matrix, consistent with the current project baseline.
+- Exact commit SHA and CI run recorded for each milestone acceptance.
+- Live-host evidence recorded separately; CI alone cannot establish device/kernel behaviour or zero physical observer effect.
+
+## 7. Explicit exclusions
+
+The following are outside INC-008 and require a separate approved increment:
+
+- Persistent history, SQLite or export services.
+- A background daemon or system service.
+- SMART/NVMe health polling or automated wear monitoring.
+- Directory-level growth attribution or file-watcher integration.
+- Benchmarking, synthetic workload generation or performance tuning.
+- Automated remediation, cleanup, mount changes or device power management.
+- Cross-machine aggregation, remote metrics and alert delivery.
+- Machine-learning models or opaque anomaly detection.
+- Claims of sequential/random I/O or write amplification unsupported by source data.
+
+## 8. Delivery order and dependencies
+
+1. M1 must establish trustworthy passive samples before calculations are added.
+2. M2 consumes only validated samples and delivers deterministic deltas/rates/ratios.
+3. M3 builds derivatives and forecasts only on top of qualified rolling rates.
+4. M4 exposes the analytics in the TUI and completes overhead/observer-integrity acceptance.
+
+Sprints may be batched where dependencies permit. Do not implement isolated fragments merely to claim activity; deliver coherent layers with their associated positive, negative, regression and performance tests.
+
+## 9. Status ledger
+
+| Milestone | Status | Evidence / outstanding work |
+|---|---|---|
+| M1 — Passive sampling foundation | Planned | Source audit, bounded sampler, stable identity and continuity tests not started. |
+| M2 — Deltas, rates and ratios | Planned | Pure calculation engine and deterministic fixtures not started. |
+| M3 — Derivatives and forecasts | Planned | Smoothing, acceleration, capacity forecasts and anomaly primitives not started. |
+| M4 — Analytics UI and acceptance | Planned | Dedicated view, graphs, performance and live-host evidence not started. |
+
+**Sprint status:** All ten sprints are planned; none is represented as implemented or tested.
+
+## 10. Definition of done
+
+INC-008 is complete only when:
+
+- All four milestone exit gates pass.
+- All ten sprints have criterion-level implementation and test evidence.
+- Passive-observer invariants are verified by tests and code-path review.
+- Memory, CPU and responsiveness overhead are measured and within recorded budgets.
+- Mathematical outputs are deterministic, correctly dimensioned and qualified by data quality.
+- UI tests and live-host acceptance pass; unavailable hardware coverage is explicitly disclosed.
+- The full supported Python CI matrix, static checks and packaging checks pass against the exact accepted commit.
+- Documentation and the roadmap accurately record delivered capability, evidence and limitations.
+- No unresolved blocking correctness, safety, observer-effect or performance defect remains.
+
+A green CI run, a plausible graph or a successful code inspection alone is not completion evidence.
