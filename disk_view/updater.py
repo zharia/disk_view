@@ -163,13 +163,11 @@ def install_latest_release(
             f"Checksum verification failed for {release.wheel_name}; nothing was installed."
         )
 
-    temporary_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            prefix="disk-view-update-", suffix=".whl", delete=False
-        ) as wheel_file:
-            wheel_file.write(wheel_data)
-            temporary_path = Path(wheel_file.name)
+    with tempfile.TemporaryDirectory(prefix="disk-view-update-") as temporary_dir:
+        # pip validates wheel filenames against the wheel naming convention;
+        # a generic temporary basename is not a valid wheel even with a .whl suffix.
+        temporary_path = Path(temporary_dir) / release.wheel_name
+        temporary_path.write_bytes(wheel_data)
         result = runner(
             [
                 sys.executable, "-m", "pip", "install", "--upgrade",
@@ -182,10 +180,4 @@ def install_latest_release(
                 "The verified release was downloaded, but pip could not install it. "
                 "Check the environment's package permissions and pip output."
             )
-    finally:
-        if temporary_path is not None:
-            try:
-                temporary_path.unlink()
-            except OSError:
-                pass
     return release, True
