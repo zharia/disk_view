@@ -34,6 +34,7 @@ class AnalyticsEngineTests(unittest.TestCase):
         self.assertEqual(result["read_iops"], 10)
         self.assertEqual(result["write_iops"], 30)
         self.assertAlmostEqual(result["read_write_ratio"], 0.25)
+        self.assertEqual(result["latest_sample_timestamp"], 10.0)
 
     def test_missing_io_interval_breaks_rate_without_losing_capacity_sample(self):
         engine = AnalyticsEngine()
