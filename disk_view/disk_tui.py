@@ -184,19 +184,31 @@ class AnalyticsScreen(Screen):
     def __init__(self, identity):
         super().__init__()
         self.identity = identity
+        self.window_seconds = 300
 
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("STORAGE ANALYTICS  ·  passive, in-memory observation", id="analytics-heading")
-        yield Static("", id="analytics-content", markup=False)
+        with Horizontal(id="analytics-toolbar"):
+            yield Select(
+                [("5 minutes", 300), ("15 minutes", 900), ("1 hour", 3600)],
+                value=300, allow_blank=False, id="analytics-window",
+            )
+        with VerticalScroll(id="analytics-scroll"):
+            yield Static("", id="analytics-content", markup=False)
         yield Footer()
 
     def on_mount(self):
         self.refresh_analytics()
 
+    def on_select_changed(self, event: Select.Changed):
+        if event.select.id == "analytics-window" and event.value is not Select.BLANK:
+            self.window_seconds = int(event.value)
+            self.refresh_analytics()
+
     def refresh_analytics(self):
         self.query_one("#analytics-content", Static).update(
-            self.app._render_analytics(self.identity)
+            self.app._render_analytics(self.identity, self.window_seconds)
         )
 
     def action_refresh_analytics(self):
@@ -415,6 +427,8 @@ class DiskTuiApp(App):
         self._io_rates = {}
         self._io_history = {}
         self._analytics = AnalyticsEngine(max_samples=900)
+        self._analytics_sample_interval_seconds = 5.0
+        self._analytics_sample_at = None
         self._analytics_capacity_sample_at = None
         self._health_poll_in_flight = False
         self._last_health_refresh_at = None
@@ -1043,12 +1057,15 @@ class DiskTuiApp(App):
             return
         self.push_screen(AnalyticsScreen(self._analytics_identity(node)))
 
-    def _render_analytics(self, identity):
+    def _render_analytics(self, identity, window_seconds=300):
         node = next((item for item in device_manager.storage_nodes.values()
                      if self._analytics_identity(item) == identity), None)
         if node is None:
             return "The selected storage identity is no longer present. Return to topology and select it again."
-        summary = self._analytics.summary(identity, 300)
+        summary = self._analytics.summary(identity, window_seconds)
+        window_label = {
+            300: "5 minutes", 900: "15 minutes", 3600: "1 hour",
+        }.get(window_seconds, f"{window_seconds} seconds")
         if summary["sample_count"] < 2:
             return (
                 f"{node.name}  ·  {node.path or 'unknown path'}\n\n"
@@ -1077,9 +1094,24 @@ class DiskTuiApp(App):
             forecast_text = f"approximately {days}d {hours}h ({summary['forecast_quality']} confidence)"
         ratio = summary.get("write_to_net_growth_ratio")
         write_growth = "—" if ratio is None else f"{ratio:.2f}x device writes / net filesystem growth"
+        capacity_series = self._analytics.series(identity, "fs_used", window_seconds)
+        capacity_values = [value for _, value in capacity_series]
+        if len(capacity_values) < 2:
+            capacity_trace = "warming"
+        elif max(capacity_values) == min(capacity_values):
+            capacity_trace = "flat"
+        else:
+            levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
+            low, high = min(capacity_values), max(capacity_values)
+            capacity_trace = "".join(
+                levels[min(len(levels) - 1, int((value - low) / (high - low) * (len(levels) - 1)))]
+                for value in capacity_values[-60:]
+            )
+        read_trace = self._io_sparkline(node.id, 0)
+        write_trace = self._io_sparkline(node.id, 1)
         return (
             f"{node.name}  ·  {node.path or 'unknown path'}\n"
-            f"OBSERVATION  5 minutes  ·  {summary['window_sample_count']} in-memory samples\n\n"
+            f"OBSERVATION  {window_label}  ·  {summary['window_sample_count']} in-memory samples\n\n"
             "BLOCK I/O ACTIVITY\n"
             f"  Read throughput       {rate('read_bytes_per_second')}\n"
             f"  Write throughput      {rate('write_bytes_per_second')}\n"
@@ -1094,8 +1126,12 @@ class DiskTuiApp(App):
             f"  Growth rate           {growth_text}\n"
             f"  Growth acceleration   {acceleration_text}\n"
             f"  Conditional time-full {forecast_text}\n"
-            f"  Write/net-growth      {write_growth}\n\n"
-            "METHOD & LIMITATIONS\n"
+            f"  Write/net-growth      {write_growth}\n"
+            f"  Capacity trace        {capacity_trace}\\n"
+            "  Block I/O traces      last 5 minutes only\\n"
+            f"    Read                {read_trace}\\n"
+            f"    Write               {write_trace}\\n\\n"
+            "METHOD & LIMITATIONS\\n"
             "  Read-only kernel counters and statvfs metadata; no directory crawl.\n"
             "  Rates are measured over the retained window; acceleration needs >=120s.\n"
             "  Forecast assumes recent positive growth continues; history resets on restart.\n"
@@ -1400,26 +1436,33 @@ class DiskTuiApp(App):
             del history[:-300]
         active = set(counters)
         nodes_by_id = device_manager.storage_nodes
+        analytics_due = (
+            self._analytics_sample_at is None
+            or sampled_at - self._analytics_sample_at
+            >= self._analytics_sample_interval_seconds
+        )
         capacity_due = (
             self._analytics_capacity_sample_at is None
             or sampled_at - self._analytics_capacity_sample_at
             >= self._filesystem_refresh_interval_seconds
         )
         capacity_recorded = False
-        for node_id, values in metrics.items():
-            node = nodes_by_id.get(node_id)
-            if node is None:
-                continue
-            sample_capacity = capacity_due and bool(node.mount_points)
-            self._analytics.record(
-                self._analytics_identity(node), sampled_at,
-                read_bytes=values[0], write_bytes=values[1],
-                read_ops=values[2], write_ops=values[3], busy_ms=values[4],
-                fs_total=node.filesystem_size if sample_capacity else None,
-                fs_used=node.filesystem_used if sample_capacity else None,
-                fs_available=node.filesystem_available if sample_capacity else None,
-            )
-            capacity_recorded = capacity_recorded or sample_capacity
+        if analytics_due:
+            for node_id, values in metrics.items():
+                node = nodes_by_id.get(node_id)
+                if node is None:
+                    continue
+                sample_capacity = capacity_due and bool(node.mount_points)
+                self._analytics.record(
+                    self._analytics_identity(node), sampled_at,
+                    read_bytes=values[0], write_bytes=values[1],
+                    read_ops=values[2], write_ops=values[3], busy_ms=values[4],
+                    fs_total=node.filesystem_size if sample_capacity else None,
+                    fs_used=node.filesystem_used if sample_capacity else None,
+                    fs_available=node.filesystem_available if sample_capacity else None,
+                )
+                capacity_recorded = capacity_recorded or sample_capacity
+            self._analytics_sample_at = sampled_at
         if capacity_recorded:
             self._analytics_capacity_sample_at = sampled_at
         self._analytics.retain(
