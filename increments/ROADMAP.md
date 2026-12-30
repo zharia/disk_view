@@ -17,6 +17,8 @@ Evolve Disk View from a compact disk-and-partition TUI into a dependable **stora
 | 3 | [INC-003 — Interaction and overview](INC-003-interaction.md) | The TUI makes storage state and navigation substantially clearer. | Overview and detail workflows work across terminal sizes and keyboard-only operation. |
 | 4 | [INC-004 — Filesystem usage analysis](INC-004-usage-analysis.md) | Users can find where mounted filesystem capacity is being consumed. | An efficient, cancellable directory-usage view reports meaningful sizes and respects permission boundaries. |
 | 5 | [INC-005 — Advanced and safe operations](INC-005-advanced-operations.md) | Selected storage operations are available through explicit, guarded workflows. | High-impact actions are gated, accurately reported, and never implied by read-only inspection. |
+| 6 | [INC-006 — Restore the visual disk layout](INC-006-visual-layout.md) | A dedicated disk visualisation screen presents physical disks, partitions, capacity and live activity separately from topology navigation. | Automated regression passes; live-host visual and telemetry acceptance remains required. |
+| 7 | [INC-007 — Terminal-native product polish](INC-007-terminal-product-polish.md) | A cohesive, keyboard-first storage instrument with refined visual language, information architecture, telemetry, command discovery and terminal resilience. | Five milestone gates pass, including genuine live-terminal acceptance and updated release documentation. |
 
 ## Milestones
 
@@ -35,6 +37,12 @@ INC-004 is complete and M3 has passed. The on-demand TUI scanner reports apparen
 ### M4 — Controlled storage management
 INC-005 is complete and M4 has passed. Disk View provides confirmed mount/unmount, verified removable-device power-off, identifier clipboard support, file-manager handoff and read-only kernel diagnostics. Filesystem maintenance remains deferred behind a separate approval gate. The Python 3.10–3.13 CI matrix passed all 66 tests.
 
+### M5 — Dedicated disk visualisation
+INC-006 restores the visual disk layout as a separate full-screen experience with independent filtering/sorting, explicit used/free graphs and live filesystem/block-I/O telemetry. Automated regression is recorded in the 1.0 plan; live-host rendering and telemetry acceptance remain outstanding.
+
+### M6 — Terminal-native product polish
+INC-007 is **planned** and is the next product-quality increment. Its five milestones are: (1) shared visual language and layout hierarchy; (2) storage topology, identity, details and capacity legibility; (3) useful activity, health and freshness signals; (4) keyboard model, command palette, contextual actions, search/sort/history and help; and (5) responsive layouts, terminal fallbacks, redraw performance, degraded states and live-host acceptance. The increment defines fifteen sprints, explicit acceptance criteria, cross-milestone safety gates and a completion definition. No implementation or acceptance is claimed yet. It contributes to 1.0 workstream W2 and does not authorise new destructive storage capabilities.
+
 ## Cross-cutting quality gates
 
 - **Correctness:** displayed values have documented meanings and consistent units.
@@ -51,4 +59,4 @@ The cross-increment hardening pass is complete. CI now passes **100 tests** on P
 
 ## Scope discipline
 
-The five planned increments have been delivered, and the post-delivery hardening audit is closed. The immediate product state is a hardened inspection and controlled-operations baseline. Further capabilities should be separately scoped; filesystem repair, formatting, partitioning, RAID/LVM mutation and encryption changes remain behind an independent safety/design approval gate.
+The original five capability increments have been delivered, with INC-006 and INC-007 tracking the visualisation and product-polish work. The post-delivery hardening audit is closed. The immediate product state is a hardened inspection and controlled-operations baseline. Further capabilities should be separately scoped; filesystem repair, formatting, partitioning, RAID/LVM mutation and encryption changes remain behind an independent safety/design approval gate.
