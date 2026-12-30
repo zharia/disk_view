@@ -6,7 +6,6 @@ never opens devices, filesystems, subprocesses or persistent storage.
 from collections import deque
 from dataclasses import dataclass
 import math
-from statistics import median
 
 
 @dataclass(frozen=True)
@@ -149,6 +148,7 @@ class AnalyticsEngine:
         result = {
             "status": "ready" if len(history) >= 2 else "warming",
             "sample_count": len(history),
+            "window_sample_count": max(len(io_points), len(capacity_points)),
             "window_seconds": window_seconds,
             "read_bytes_per_second": self._rate(io_points, "read_bytes", window_seconds),
             "write_bytes_per_second": self._rate(io_points, "write_bytes", window_seconds),
