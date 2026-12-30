@@ -43,6 +43,16 @@ jobs:
           python -m build
           python -m pip install --no-deps --target "$RUNNER_TEMP/disk-view-wheel" dist/*.whl
           PYTHONPATH="$RUNNER_TEMP/disk-view-wheel" python -c "from disk_view.disk_utils import DeviceManager; from disk_view.usage import scan_directory; print('wheel import smoke test passed')"
+      - name: Smoke-test virtual-environment install, upgrade and removal
+        if: matrix.python-version == '3.12'
+        run: |
+          VENV="$RUNNER_TEMP/disk-view-venv"
+          python -m venv "$VENV"
+          "$VENV/bin/pip" install dist/*.whl
+          "$VENV/bin/disk-view" --version
+          "$VENV/bin/pip" install --upgrade --force-reinstall dist/*.whl
+          "$VENV/bin/disk-view" --version
+          "$VENV/bin/pip" uninstall --yes disk_view
       - name: Smoke-test pipx installation
         if: matrix.python-version == '3.12'
         run: |
