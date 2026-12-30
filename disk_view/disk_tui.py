@@ -863,7 +863,9 @@ class DiskTuiApp(App):
                 if parent_id is not None:
                     tree.get_node_by_id(parent_id).expand()
                 ancestor = device_manager.storage_nodes[ancestor].parent_id
+            self.selected_node_id = identity
             tree.move_cursor(tree.get_node_by_id(node_ids[identity]))
+            self._show_node_details(identity)
             return
         self.notify("No previous visible storage selection.", severity="information")
 
