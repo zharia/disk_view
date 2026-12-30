@@ -98,7 +98,7 @@ class DeviceManager:
         if isinstance(value, float):
             return int(value) if math.isfinite(value) and value.is_integer() else None
         text = str(value).strip()
-        if not re.fullmatch(r"[+-]?\\d+", text):
+        if not re.fullmatch(r"[+-]?\d+", text):
             return None
         try:
             return int(text)
