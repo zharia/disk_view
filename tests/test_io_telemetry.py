@@ -85,6 +85,24 @@ class IOTelemetryTests(unittest.TestCase):
                 {node.id: (51_200, 102_400)},
             )
 
+    def test_sysfs_metrics_include_operation_counts_and_busy_time(self):
+        manager = DeviceManager()
+        node = StorageNode(
+            id="disk:8:0", name="sda", kernel_name="sda",
+            path="/dev/sda", node_type="disk",
+        )
+        manager._storage_nodes = {node.id: node}
+        with tempfile.TemporaryDirectory() as directory:
+            stat_file = Path(directory) / "sda" / "stat"
+            stat_file.parent.mkdir()
+            # Reads completed, sectors read, writes completed, sectors written,
+            # and I/O milliseconds are the documented Linux stat fields.
+            stat_file.write_text("12 0 100 0 34 0 200 0 0 500 700", encoding="ascii")
+            self.assertEqual(
+                manager.read_io_metrics(sysfs_root=directory),
+                {node.id: (51_200, 102_400, 12, 34, 500)},
+            )
+
     def test_filesystem_capacity_refresh_uses_statvfs(self):
         manager = DeviceManager()
         node = StorageNode(
