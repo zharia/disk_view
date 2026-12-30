@@ -40,6 +40,24 @@ class LiveTelemetryTests(unittest.IsolatedAsyncioTestCase):
             self.manager._partitions,
         ) = self.original
 
+    async def test_material_inventory_changes_are_classified_without_poll_noise(self):
+        before = {
+            "disk:a": ("/dev/sda", "disk", 1000, None, None, None, "unknown", ()),
+            "part:a1": ("/dev/sda1", "part", 900, 800, 400, 300, "ext4", ("/",)),
+            "part:a2": ("/dev/sda2", "part", 100, 100, 20, 70, "ext4", ()),
+        }
+        after = {
+            "disk:a": ("/dev/sda", "disk", 1000, None, None, None, "unknown", ()),
+            "part:a1": ("/dev/sda1", "part", 900, 800, 450, 250, "ext4", ("/data",)),
+            "part:a3": ("/dev/sda3", "part", 100, 100, 20, 70, "ext4", ()),
+        }
+        changes = disk_tui.compare_inventory_snapshots(before, after)
+        self.assertEqual(changes["added"], ["part:a3"])
+        self.assertEqual(changes["removed"], ["part:a2"])
+        self.assertEqual(changes["capacity"], ["part:a1"])
+        self.assertEqual(changes["mounts"], ["part:a1"])
+        self.assertFalse(any(disk_tui.compare_inventory_snapshots(after, after).values()))
+
     async def test_inventory_and_fast_telemetry_use_separate_poll_intervals(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
