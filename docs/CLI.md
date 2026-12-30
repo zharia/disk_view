@@ -71,6 +71,32 @@ The updater installs into the Python environment represented by `sys.executable`
 
 An internet connection and at least one published stable GitHub release are required. If no release exists yet, the check/update command reports the GitHub response and leaves the installed application untouched.
 
+## Interactive keyboard controls
+
+The interactive application is keyboard-first. On the topology screen:
+
+| Key | Action |
+|---|---|
+| `j` / `k` | Move through topology |
+| `h` / `l` and arrows | Collapse/parent or expand/child |
+| `Enter` / `Space` | Select or expand/collapse the highlighted node |
+| `/` | Search; the topology root reports the actual matching-node count |
+| `s` | Change sort order |
+| `Ctrl+P` | Open the searchable command palette |
+| `?` | Open contextual keyboard help |
+| `H` | Query physical-disk health |
+| `u` / `v` | Filesystem usage / disk visualisation |
+| `r` | Refresh inventory |
+| `m` / `M` / `e` | Guarded mount / unmount / safe eject |
+| `c` / `o` / `d` | Copy identifiers / open mount / kernel diagnostics |
+| `p` / `i` / `q` | Expand/collapse all / focus details / quit |
+
+The command palette only offers commands applicable to the currently selected
+topology object. It dispatches through the same application handlers as the
+keyboard shortcuts; mount, unmount and safe eject retain their confirmation,
+revalidation and verification paths. On secondary screens, use their displayed
+contextual footer bindings and Escape to return.
+
 ## Manual page
 
 After installing the package, consult the manual with:
