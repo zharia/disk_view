@@ -162,6 +162,7 @@ class HelpScreen(Screen):
                 "  Rates and ratios use kernel counters; capacity uses statvfs metadata.\n"
                 "  Acceleration and forecasts require sufficient continuous history.\n"
                 "  Select 5m, 15m or 1h; capacity trace follows that window, I/O traces show the last 5m.\n"
+                "  Queue depth and average latency are derived from cumulative kernel counters.\n"
                 "  Sustained write changes are descriptive only and never trigger more polling or actions.\n"
                 "  History is bounded, volatile and resets when Disk View exits.\n"
                 "  Analytics does not write telemetry, benchmark, crawl directories or query SMART/NVMe.\n"
