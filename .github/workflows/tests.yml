@@ -47,6 +47,7 @@ jobs:
           export PIPX_HOME="$RUNNER_TEMP/pipx-home"
           export PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
           export PIPX_MAN_DIR="$RUNNER_TEMP/pipx-man"
+          export PIPX_DEFAULT_PYTHON="/usr/bin/python3"
           python -m pipx install --force dist/*.whl
           PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
           python scripts/install_release.py
