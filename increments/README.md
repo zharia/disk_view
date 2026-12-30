@@ -32,9 +32,10 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-003 | TUI interaction and storage overview | **Complete — M2 passed** |
 | INC-004 | Filesystem usage analysis | **Complete — M3 passed** |
 | INC-005 | Safe, advanced storage operations | **Complete — M4 passed** |
-| INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; 113-test CI passed; live visual review outstanding** |
+| INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual review outstanding** |
+| INC-007 | Terminal-native product polish | **Planned — five milestones and fifteen sprints defined; implementation not started** |
 
-See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory. INC-006 is the active product increment and restores the original visual disk layout on the hardened storage model.
+See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory. INC-006 restores the original visual disk layout on the hardened storage model. [INC-007 — Terminal-native product polish](INC-007-terminal-product-polish.md) is the next scoped product-quality programme: five milestones covering visual consistency, storage information architecture, telemetry presentation, keyboard discoverability, and resilience/accessibility/live acceptance. INC-007 is planned, not implemented; it contributes directly to 1.0 workstream W2.
 
 **Post-delivery audit:** The cross-increment findings AUD-001 through AUD-007 have been resolved and regression-tested. The INC-006 CI matrix passes 113 tests on Python 3.10–3.13, runs Ruff static checks, and builds/import-tests wheel and source distributions. Mount, unmount and power-off remain mocked in automated tests by design; no physical storage mutation is claimed. See the audit closure record for exact evidence and residual limitations.
 
