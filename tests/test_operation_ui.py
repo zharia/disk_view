@@ -50,6 +50,19 @@ class OperationConfirmationTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause()
                 mount.assert_not_called()
 
+    async def test_confirmation_defaults_to_cancel_for_keyboard_safety(self):
+        with patch.object(self.manager, "mount_partition") as mount:
+            app = disk_tui.DiskTuiApp()
+            async with app.run_test() as pilot:
+                await pilot.press("m")
+                await pilot.pause()
+                self.assertIsInstance(app.screen, ConfirmOperationScreen)
+                self.assertEqual(app.focused.id, "cancel")
+                await pilot.press("enter")
+                await pilot.pause()
+                mount.assert_not_called()
+                self.assertNotIsInstance(app.screen, ConfirmOperationScreen)
+
     async def test_mount_runs_only_after_confirm_button(self):
         with patch.object(self.manager, "mount_partition", return_value=(True, "")) as mount:
             app = disk_tui.DiskTuiApp()
