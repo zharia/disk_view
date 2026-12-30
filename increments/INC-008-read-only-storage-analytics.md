@@ -39,7 +39,7 @@ Ordinary inspection must not require root. Existing explicit mount/unmount/eject
 
 ### 2.2 In-memory only
 
-- All samples and derived values are held in bounded volatile memory.
+- All samples and derived values are held in bounded volatile memory. The implementation caps history at 900 samples per identity and 64 retained identities per application session.
 - Use fixed-capacity ring buffers with explicit sample-count and memory limits.
 - No SQLite, time-series database, daemon, service, external metrics collector or persistent history in this increment.
 - History is intentionally lost when the application exits.
@@ -422,7 +422,7 @@ A green CI run, a plausible graph or a successful code inspection alone is not c
 
 ### Startup and shutdown behaviour
 
-1. The analytics engine is constructed in the TUI application's in-memory initialisation. It creates no file, directory, database, cache or service. The engine records at a five-second cadence, retaining at most 900 samples per identity (approximately 75 minutes); filesystem capacity is admitted at no more than 15-second intervals.
+1. The analytics engine is constructed in the TUI application's in-memory initialisation. It creates no file, directory, database, cache or service. The engine records at a five-second cadence, retaining at most 900 samples per identity (approximately 75 minutes) across at most 64 identities; filesystem capacity is admitted at no more than 15-second intervals. The oldest inactive identity is evicted when the global identity ceiling is reached.
 2. Startup performs the existing storage inventory refresh. When the first successful inventory snapshot arrives, Disk View schedules the initial filesystem-capacity `statvfs` refresh. The existing one-second block-counter sampler is reused.
 3. Capacity samples are admitted to analytics no more frequently than the configured 15-second interval. Block counters continue at the existing one-second cadence. Both run through existing Textual workers, not the UI event loop.
 4. Press `a` on the topology screen to open analytics for the selected node. The view updates as ordinary telemetry arrives; early history is labelled as warming up. Press `Esc` or `q` to return.
