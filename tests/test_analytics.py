@@ -1,0 +1,113 @@
+"""Deterministic tests for passive, bounded storage analytics."""
+import math
+import unittest
+
+from disk_view.analytics import AnalyticsEngine
+
+
+class AnalyticsEngineTests(unittest.TestCase):
+    def test_history_is_bounded_and_volatile(self):
+        engine = AnalyticsEngine(max_samples=3)
+        for second in range(5):
+            engine.record("disk", float(second), read_bytes=second * 100,
+                          write_bytes=second * 200)
+        self.assertEqual(engine.memory_sample_count(), 3)
+        self.assertEqual(engine.summary("disk")["sample_count"], 3)
+        engine.clear()
+        self.assertEqual(engine.memory_sample_count(), 0)
+
+    def test_rejects_non_monotonic_timestamps(self):
+        engine = AnalyticsEngine()
+        self.assertTrue(engine.record("disk", 2.0, read_bytes=100, write_bytes=200))
+        self.assertFalse(engine.record("disk", 2.0, read_bytes=200, write_bytes=300))
+        self.assertFalse(engine.record("disk", 1.0, read_bytes=300, write_bytes=400))
+        self.assertEqual(engine.summary("disk")["sample_count"], 1)
+
+    def test_throughput_iops_and_read_write_ratio(self):
+        engine = AnalyticsEngine()
+        engine.record("disk", 0.0, read_bytes=0, write_bytes=0, read_ops=0, write_ops=0)
+        engine.record("disk", 10.0, read_bytes=10_000, write_bytes=30_000,
+                      read_ops=100, write_ops=300)
+        result = engine.summary("disk", 60)
+        self.assertEqual(result["read_bytes_per_second"], 1000)
+        self.assertEqual(result["write_bytes_per_second"], 3000)
+        self.assertEqual(result["read_iops"], 10)
+        self.assertEqual(result["write_iops"], 30)
+        self.assertAlmostEqual(result["read_write_ratio"], 0.25)
+
+    def test_counter_reset_starts_a_new_valid_interval(self):
+        engine = AnalyticsEngine()
+        engine.record("disk", 0, read_bytes=10_000, write_bytes=20_000)
+        engine.record("disk", 10, read_bytes=100, write_bytes=200)
+        engine.record("disk", 20, read_bytes=1_100, write_bytes=2_200)
+        result = engine.summary("disk", 60)
+        self.assertEqual(result["read_bytes_per_second"], 100)
+        self.assertEqual(result["write_bytes_per_second"], 200)
+
+    def test_filesystem_growth_and_time_to_full(self):
+        engine = AnalyticsEngine()
+        engine.record("fs", 0, write_bytes=0, fs_total=10_000, fs_used=5_000, fs_available=5_000)
+        engine.record("fs", 100, write_bytes=2_000, fs_total=10_000, fs_used=6_000, fs_available=4_000)
+        result = engine.summary("fs", 300)
+        self.assertEqual(result["filesystem_growth_bytes_per_second"], 10)
+        self.assertEqual(result["time_to_full_seconds"], 400)
+        self.assertEqual(result["forecast_quality"], "low")
+
+    def test_no_forecast_for_zero_or_negative_growth(self):
+        for final_used in (5_000, 4_000):
+            engine = AnalyticsEngine()
+            engine.record("fs", 0, fs_total=10_000, fs_used=5_000, fs_available=5_000)
+            engine.record("fs", 100, fs_total=10_000, fs_used=final_used, fs_available=5_000)
+            self.assertIsNone(engine.summary("fs", 300)["time_to_full_seconds"])
+
+    def test_capacity_change_breaks_capacity_derivative_history(self):
+        engine = AnalyticsEngine()
+        engine.record("fs", 0, fs_total=10_000, fs_used=5_000, fs_available=5_000)
+        engine.record("fs", 10, fs_total=20_000, fs_used=10_000, fs_available=10_000)
+        engine.record("fs", 20, fs_total=20_000, fs_used=10_500, fs_available=9_500)
+        result = engine.summary("fs", 60)
+        self.assertEqual(result["filesystem_growth_bytes_per_second"], 50)
+
+    def test_acceleration_detects_sustained_increasing_growth(self):
+        engine = AnalyticsEngine()
+        for second in range(0, 301, 30):
+            # Growth rate rises by 1 byte/s every 30 seconds.
+            used = 1_000 + (second * second) / 60
+            engine.record("fs", float(second), fs_total=100_000,
+                          fs_used=int(used), fs_available=100_000 - int(used))
+        result = engine.summary("fs", 600)
+        self.assertIsNotNone(result["filesystem_acceleration_bytes_per_second_squared"])
+        self.assertGreater(result["filesystem_acceleration_bytes_per_second_squared"], 0)
+
+    def test_write_to_net_growth_ratio_is_descriptive(self):
+        engine = AnalyticsEngine()
+        engine.record("fs", 0, write_bytes=0, fs_total=10_000,
+                      fs_used=5_000, fs_available=5_000)
+        engine.record("fs", 10, write_bytes=4_000, fs_total=10_000,
+                      fs_used=6_000, fs_available=4_000)
+        self.assertEqual(engine.summary("fs", 60)["write_to_net_growth_ratio"], 4.0)
+
+    def test_device_busy_percentage_is_clamped_and_finite(self):
+        engine = AnalyticsEngine()
+        engine.record("disk", 0, busy_ms=0)
+        engine.record("disk", 10, busy_ms=5_000)
+        result = engine.summary("disk", 60)
+        self.assertEqual(result["device_busy_percent"], 50.0)
+        self.assertTrue(math.isfinite(result["device_busy_percent"]))
+
+    def test_identity_retention_discards_removed_devices(self):
+        engine = AnalyticsEngine()
+        engine.record("one", 0, read_bytes=0)
+        engine.record("two", 0, read_bytes=0)
+        engine.retain({"two"})
+        self.assertEqual(engine.identities(), ("two",))
+
+    def test_invalid_window_is_rejected(self):
+        engine = AnalyticsEngine()
+        for value in (0, -1, math.inf, math.nan):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                engine.summary("disk", value)
+
+
+if __name__ == "__main__":
+    unittest.main()
