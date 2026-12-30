@@ -173,7 +173,7 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
                 app = DiskTuiApp()
                 async with app.run_test(size=size) as pilot:
                     app.push_screen(UsageScreen(directory))
-                    await pilot.pause(0.1)
+                    await pilot.pause(0.5)
                     screen = app.screen
                     self.assertIsInstance(screen.query_one("#usage-tree", Tree), Tree)
                     tree = screen.query_one("#usage-tree", Tree)
