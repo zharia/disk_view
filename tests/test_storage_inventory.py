@@ -78,6 +78,16 @@ class StructuredInventoryTests(unittest.TestCase):
         manager._read_sysfs_edges = lambda node: None
         return manager
 
+    def test_invalid_boolean_and_non_finite_or_out_of_range_telemetry_remain_unknown(self):
+        self.assertTrue(DeviceManager._optional_bool("yes"))
+        self.assertFalse(DeviceManager._optional_bool("0"))
+        self.assertIsNone(DeviceManager._optional_bool("maybe"))
+        self.assertIsNone(DeviceManager._optional_float("nan"))
+        self.assertIsNone(DeviceManager._optional_float("inf"))
+        self.assertIsNone(DeviceManager._optional_percent("-0.1"))
+        self.assertIsNone(DeviceManager._optional_percent("100.1%"))
+        self.assertEqual(DeviceManager._optional_percent("73.5%"), 73.5)
+
     def test_structured_inventory_preserves_nested_and_non_partition_nodes(self):
         manager = self.manager()
         self.assertTrue(manager.refresh(), manager.last_error)
