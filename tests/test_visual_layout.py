@@ -54,7 +54,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             "$surface-root", "$surface-header", "$surface-overview",
             "$surface-toolbar", "$surface-panel", "$surface-details",
             "$text-primary", "$text-secondary", "$accent",
-            "$critical-border", "$warning-border",
+            "$critical-border", "$warning-border", "$focus-border",\n            "$text-on-accent", "$text-disabled",
         )
         for token in required_tokens:
             with self.subTest(token=token):
