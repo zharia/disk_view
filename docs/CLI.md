@@ -38,7 +38,7 @@ The updater does not use `sudo`, alter shell configuration, change the active Py
 
 The repository's **Publish Release** workflow runs the release-gating tests, builds a wheel and source distribution, generates `SHA256SUMS`, and publishes those assets as a GitHub Release.
 
-For the first release or a later manually selected version, run **Actions → Publish Release → Run workflow** and provide a stable `MAJOR.MINOR.PATCH` version without the `v` prefix. The workflow validates the version, commits matching `pyproject.toml` and man-page version changes to `master` when needed, and creates the release tag against that updated source. This keeps the tagged source distribution and the wheel metadata on the same version. It refuses an existing release tag.
+For the first release or a later manually selected version, run **Actions → Publish Release → Run workflow** and provide a stable `MAJOR.MINOR.PATCH` version without the `v` prefix. The workflow validates the version, prepares matching `pyproject.toml` and man-page version changes locally, runs the release gates and builds the artefacts, then pushes the versioned source commit to `master` only after those checks pass. It creates the release tag against that exact commit. This keeps the tagged source distribution and the wheel metadata on the same version. It refuses an existing release tag.
 
 For a release prepared manually, update and commit `pyproject.toml` first, then push a matching `vMAJOR.MINOR.PATCH` tag. A pushed tag whose version differs from `pyproject.toml` is rejected before publication.
 
