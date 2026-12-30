@@ -913,12 +913,13 @@ class DiskTuiApp(App):
         commands = [
             ("Refresh inventory", "refresh", "r"),
             ("Search inventory", "focus_search", "/"),
-            ("Previous selection", "previous_selection", "b"),
             ("Change sort order", "focus_sort", "s"),
             ("Disk visualisation", "show_visualisation", "v"),
             ("Kernel diagnostics", "show_diagnostics", "d"),
             ("Keyboard help", "show_help", "?"),
         ]
+        if self._selection_history:
+            commands.append(("Previous selection", "previous_selection", "b"))
         node = device_manager.storage_nodes.get(self.selected_node_id)
         if node is not None:
             commands.append(("Show selected details", "focus_details", "i"))
