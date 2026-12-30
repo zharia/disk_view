@@ -18,6 +18,13 @@ The updater installs into the Python environment running Disk View. It refuses
 to invoke pip in an externally managed system Python environment (PEP 668);
 use pipx or the package manager that installed Disk View instead.
 .PP
+For a standalone installation or recovery from an older system-Python install,
+clone the repository and run
+.B python3 scripts/install_release.py
+from the checkout. This installer verifies the GitHub release wheel against
+SHA256SUMS and installs it into a pipx-managed environment. Install pipx with
+the operating-system package manager first.
+.PP
 The application is read-only during inventory and inspection. Mounting,
 unmounting and removable-device power-off are explicit state-changing
 operations, require confirmation, and may require host authorisation.
