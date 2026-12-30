@@ -441,7 +441,7 @@ class DiskTuiApp(App):
         self._build_relationships()
         nodes = self._node_tree
         tree.clear()
-        match_count = len(visible)
+        match_count = sum(1 for node in nodes.values() if self._matches(node, query))
         tree.root.label = Text(
             f"Storage topology · {len(nodes)} nodes · {match_count} matching"
             if query else f"Storage topology · {len(nodes)} nodes"
