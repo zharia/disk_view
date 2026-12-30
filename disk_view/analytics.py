@@ -42,6 +42,13 @@ class AnalyticsEngine:
     def identities(self) -> tuple[str, ...]:
         return tuple(self._samples)
 
+    def retain(self, identities) -> None:
+        """Discard histories for identities no longer present in inventory."""
+        active = set(identities)
+        for identity in tuple(self._samples):
+            if identity not in active:
+                self._samples.pop(identity, None)
+
     def record(
         self, identity: str, timestamp: float, *,
         read_bytes: int | None = None, write_bytes: int | None = None,
