@@ -158,6 +158,16 @@ class AnalyticsEngineTests(unittest.TestCase):
             "sustained increase",
         )
 
+    def test_rate_series_returns_windowed_throughput(self):
+        engine = AnalyticsEngine()
+        engine.record("disk", 0, read_bytes=0, write_bytes=0)
+        engine.record("disk", 5, read_bytes=5_000, write_bytes=10_000)
+        engine.record("disk", 10, read_bytes=15_000, write_bytes=20_000)
+        self.assertEqual(
+            engine.rate_series("disk", "read_bytes", 300),
+            ((5, 1_000.0), (10, 2_000.0)),
+        )
+
     def test_series_respects_requested_window(self):
         engine = AnalyticsEngine()
         engine.record("fs", 0, fs_total=10_000, fs_used=1_000)
