@@ -3,7 +3,7 @@
 This module contains pure calculations and a small volatile sample buffer. It
 never opens devices, filesystems, subprocesses or persistent storage.
 """
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 import math
 from statistics import median
@@ -30,11 +30,14 @@ class AnalyticsSample:
 class AnalyticsEngine:
     """Per-identity bounded sample history with reset-aware derived metrics."""
 
-    def __init__(self, max_samples: int = 900):
+    def __init__(self, max_samples: int = 900, max_identities: int = 64):
         if isinstance(max_samples, bool) or max_samples < 2:
             raise ValueError("max_samples must be at least 2")
+        if isinstance(max_identities, bool) or max_identities < 1:
+            raise ValueError("max_identities must be at least 1")
         self.max_samples = int(max_samples)
-        self._samples: dict[str, deque[AnalyticsSample]] = {}
+        self.max_identities = int(max_identities)
+        self._samples: OrderedDict[str, deque[AnalyticsSample]] = OrderedDict()
 
     def clear(self, identity: str | None = None) -> None:
         if identity is None:
@@ -64,7 +67,10 @@ class AnalyticsEngine:
         """Append a monotonic sample; return False for invalid time ordering."""
         if not identity or not math.isfinite(timestamp):
             return False
+        if identity not in self._samples and len(self._samples) >= self.max_identities:
+            self._samples.popitem(last=False)
         history = self._samples.setdefault(identity, deque(maxlen=self.max_samples))
+        self._samples.move_to_end(identity)
         previous = history[-1] if history else None
         if previous is not None and timestamp <= previous.timestamp:
             return False
