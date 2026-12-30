@@ -62,6 +62,48 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Screen {\n    background: $surface-root;", stylesheet)
         self.assertIn("#topology {\n    width: 62%;\n    height: 1fr;\n    border: round $accent;", stylesheet)
 
+    async def test_command_palette_filters_and_dispatches_existing_action(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            palette = app.screen
+            self.assertEqual(palette.__class__.__name__, "CommandPaletteScreen")
+            search = palette.query_one("#palette-search")
+            search.value = "visual"
+            await pilot.pause()
+            self.assertEqual(len(palette.filtered), 1)
+            self.assertEqual(palette.filtered[0][1], "show_visualisation")
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertEqual(app.screen.__class__.__name__, "DiskVisualisationScreen")
+
+    async def test_help_screen_is_keyboard_accessible_and_describes_guarded_operations(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app.action_show_help()
+            await pilot.pause()
+            help_text = str(app.screen.query_one("#help-content").render())
+            self.assertIn("GUARDED OPERATIONS", help_text)
+            self.assertIn("confirmation required", help_text)
+            self.assertIn("Ctrl+P", help_text)
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
+
+    async def test_search_root_reports_match_count(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            search = app.query_one("#search")
+            search.value = "Fixture SSD"
+            await pilot.pause()
+            root_label = app.query_one("#topology", Tree).root.label
+            self.assertIn("matching", str(root_label).casefold())
+            self.assertIn("2 matching", str(root_label))
+
     async def test_visualisation_is_a_separate_screen(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
