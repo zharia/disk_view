@@ -176,7 +176,10 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.pause(0.1)
                     screen = app.screen
                     self.assertIsInstance(screen.query_one("#usage-tree", Tree), Tree)
-                    self.assertGreater(screen.query_one("#usage-tree", Tree).size.height, 0)
+                    tree = screen.query_one("#usage-tree", Tree)
+                    self.assertGreater(tree.size.height, 0)
+                    if size[0] < 60:
+                        self.assertGreater(tree.max_scroll_y, 0)
                     self.assertIn(directory, str(screen.query_one("#usage-heading").render()))
 
 
