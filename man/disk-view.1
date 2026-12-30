@@ -105,8 +105,22 @@ Open the dedicated disk visualisation screen.
 .B Esc
 Return from the visualisation screen to the topology explorer.
 .TP
+.B Ctrl+P
+Open the searchable command palette on the topology screen. Commands are
+context-sensitive and dispatch through the existing application handlers;
+guarded storage operations retain their confirmations and verification.
+.TP
+.B ?
+Open contextual keyboard help.
+.TP
+.B Enter
+Select the highlighted topology node.
+.TP
+.B Space
+Expand or collapse the highlighted topology node.
+.TP
 .B q
-Quit the application.
+Quit the application or return from a secondary screen.
 .SH REQUIREMENTS
 Linux and Python 3.10 or later. The
 .B lsblk
