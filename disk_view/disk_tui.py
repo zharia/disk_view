@@ -318,7 +318,8 @@ class DiskTuiApp(App):
         ("i", "focus_details", "Details"),
         ("q", "quit", "Quit"),
         Binding("ctrl+p", "command_palette", "Command palette", priority=True),
-        Binding("question_mark", "show_help", "Help"),\n        Binding("b", "previous_selection", "Previous selection"),
+        Binding("question_mark", "show_help", "Help"),
+        Binding("b", "previous_selection", "Previous selection"),
     ]
 
     def __init__(self):
