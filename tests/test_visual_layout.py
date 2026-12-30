@@ -1,4 +1,5 @@
 """Regression coverage for the restored, additive visual disk overview."""
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -107,6 +108,43 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("++++++++++", rendered)
             self.assertNotIn("█", rendered)
             self.assertNotIn("░", rendered)
+
+    async def test_large_inventory_rebuild_and_search_meet_two_second_budget(self):
+        nodes = {}
+        roots = []
+        for disk_index in range(10):
+            disk_id = f"disk:240:{disk_index * 64}"
+            child_ids = []
+            for part_index in range(40):
+                part_id = f"part:240:{disk_index * 64 + part_index + 1}"
+                child_ids.append(part_id)
+                nodes[part_id] = StorageNode(
+                    id=part_id, name=f"fixture{disk_index}p{part_index}",
+                    path=f"/dev/fixture{disk_index}p{part_index}", node_type="part",
+                    size=10_000_000, parent_id=disk_id,
+                    filesystem_type="ext4", filesystem_size=10_000_000,
+                    filesystem_used=4_000_000, filesystem_available=5_000_000,
+                    filesystem_use_percent=40.0,
+                    mount_points=[f"/mnt/fixture{disk_index}/{part_index}"],
+                )
+            nodes[disk_id] = StorageNode(
+                id=disk_id, name=f"fixture{disk_index}", path=f"/dev/fixture{disk_index}",
+                node_type="disk", size=400_000_000, model="Performance fixture",
+                children=child_ids,
+            )
+            roots.append(disk_id)
+        self.manager._storage_nodes = nodes
+        self.manager._roots = roots
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            app.search_query = "fixture"
+            app.sort_mode = "capacity"
+            started = time.perf_counter()
+            app._rebuild_topology()
+            elapsed = time.perf_counter() - started
+            self.assertEqual(len(app._node_tree), 410)
+            self.assertLess(elapsed, 2.0, f"large-inventory rebuild took {elapsed:.3f}s")
 
     async def test_topology_remains_composed_at_small_terminal_height(self):
         app = disk_tui.DiskTuiApp()
