@@ -542,7 +542,7 @@ class DiskTuiApp(App):
                         reserved_units = graph_width - used_units - free_units
                         free_percent = available / total * 100
                         detail.append("  USED      ", style="bold")
-                        used_glyph = "#" if terminal_uses_ascii() else "█"\n                        free_glyph = "." if terminal_uses_ascii() else "█"\n                        reserved_glyph = "." if terminal_uses_ascii() else "░"\n                        detail.append(used_glyph * used_units, style="bright_blue")
+                        used_glyph = "#" if terminal_uses_ascii() else "█"\n                        free_glyph = "+" if terminal_uses_ascii() else "█"\n                        reserved_glyph = "." if terminal_uses_ascii() else "░"\n                        detail.append(used_glyph * used_units, style="bright_blue")
                         detail.append(f"  {percent:.1f}%  {format_bytes(used)}", style="bold")
                         detail.append("\n")
                         detail.append("  FREE      ", style="bold")
