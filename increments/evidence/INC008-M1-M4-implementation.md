@@ -2,8 +2,8 @@
 
 **Increment:** INC-008 — Read-only storage analytics  
 **Implementation state:** Feature implementation and automated regression are in place. Live-host and sustained-resource acceptance remain open.  
-**Verified code commit:** `6b9ec413c6f29e47540a608ba2dbe1acac55b218`  
-**CI evidence:** [Run #52726056936](https://github.com/zharia/disk_view/actions/runs/52726056936) — all four Python jobs passed.
+**Verified code commit:** `6d66fa97581af05f4c45e60f8f1e0674195bec4c`  
+**CI evidence:** [Run #52727098927](https://github.com/zharia/disk_view/actions/runs/52727098927) — all four Python jobs passed.
 
 ## 1. Requirement-to-implementation traceability
 
@@ -20,7 +20,7 @@
 | Device busy percentage | Delta of cumulative I/O busy milliseconds over monotonic elapsed time | `test_device_busy_percentage_is_clamped_and_finite` | Implemented; CI verified |
 | Capacity growth, acceleration and time-to-full | Median filesystem growth rate; two-half median-rate acceleration with a 120-second minimum; conditional available-space forecast | `test_filesystem_growth_and_time_to_full`; zero/negative-growth tests; sparse-capacity and acceleration tests | Implemented; CI verified |
 | Workload ratios and change signal | Read/write byte mix; descriptive device-write/net-growth ratio; sustained write-intensity classifier | ratio and sustained-write classifier tests | Implemented; CI verified |
-| UI and keyboard navigation | `AnalyticsScreen`, `a` shortcut, command-palette action, `Esc`/`q` return, time-window `Select`, ASCII-capable traces | `AnalyticsScreenTests.test_analytics_screen_opens_for_selected_node_and_returns` | Implemented; CI verified |
+| UI and keyboard navigation | `AnalyticsScreen`, `a` shortcut, command-palette action, `Esc`/`q` return, time-window `Select`, ASCII-capable traces and sample-freshness/stale indication | `AnalyticsScreenTests.test_analytics_screen_opens_for_selected_node_and_returns`; monotonic freshness assertion | Implemented; CI verified |
 | Startup and shutdown | Engine is created in application memory; first capacity refresh follows successful inventory; no persisted history or service | sampling cadence test and analytics UI lifecycle test | Implemented; automated lifecycle evidence; real-host boot/exit review open |
 
 ## 2. Sampling and boot-up contract
@@ -37,7 +37,7 @@
 ## 3. Exact automated verification
 
 **Run:** [#52726056936](https://github.com/zharia/disk_view/actions/runs/52726056936)  
-**Head:** `6b9ec413c6f29e47540a608ba2dbe1acac55b218`
+**Head:** `6d66fa97581af05f4c45e60f8f1e0674195bec4c`
 
 | Python | Result |
 |---|---|
