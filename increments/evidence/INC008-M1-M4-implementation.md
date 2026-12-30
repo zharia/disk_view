@@ -1,0 +1,75 @@
+# INC-008 implementation evidence
+
+**Increment:** INC-008 — Read-only storage analytics  
+**Implementation state:** Feature implementation and automated regression are in place. Live-host and sustained-resource acceptance remain open.  
+**Verified code commit:** `6b9ec413c6f29e47540a608ba2dbe1acac55b218`  
+**CI evidence:** [Run #52726056936](https://github.com/zharia/disk_view/actions/runs/52726056936) — all four Python jobs passed.
+
+## 1. Requirement-to-implementation traceability
+
+| Requirement | Implementation | Automated evidence | Status |
+|---|---|---|---|
+| Read-only block telemetry | `DeviceManager.read_io_metrics()` reads Linux sysfs `stat` counters; `read_io_counters()` remains a compatibility projection | `test_sysfs_metrics_include_operation_counts_and_busy_time`; existing malformed/missing source tests | Implemented; CI verified |
+| Stable identity and bounded history | `AnalyticsEngine` uses per-identity deques, 900 samples each, 64 identities globally; selected node is sampled last | `test_history_is_bounded_and_volatile`; `test_total_identity_history_is_bounded_with_recent_use_eviction`; identity-retention test | Implemented; CI verified |
+| No persistent analytics I/O | Analytics engine contains no filesystem or subprocess adapter; calculations use in-memory records | `test_analytics_calculation_never_opens_files`; sysfs parser test asserts the command runner is not called | Implemented; code-path reviewed |
+| Monotonic sampling and counter discontinuity | `AnalyticsEngine.record()` rejects non-monotonic time and marks counter resets/missing intervals | `test_rejects_non_monotonic_timestamps`; `test_counter_reset_starts_a_new_valid_interval`; `test_missing_io_interval_breaks_rate_without_losing_capacity_sample` | Implemented; CI verified |
+| Filesystem sampling independent of block counters | `DiskTuiApp._complete_io_sample()` records capacity observations for mounted inventory nodes even when the sysfs counter is unavailable | `test_filesystem_growth_is_sampled_without_block_io_counters` | Implemented; CI verified |
+| Deltas, throughput and IOPS | `AnalyticsEngine.summary()` derives read/write byte rates and operation rates from cumulative counters | `test_throughput_iops_and_read_write_ratio`; `test_rate_series_returns_windowed_throughput` | Implemented; CI verified |
+| Robust rates and rolling windows | Median aggregation of valid adjacent intervals; 5-minute, 15-minute and 1-hour selectable windows | `test_median_rate_suppresses_an_isolated_spike`; `test_series_respects_requested_window`; UI time-window test | Implemented; CI verified |
+| Latency and queue depth | Read/write milliseconds per operation and weighted I/O milliseconds per elapsed millisecond | `test_average_latency_and_queue_depth`; sysfs parser test | Implemented; CI verified |
+| Device busy percentage | Delta of cumulative I/O busy milliseconds over monotonic elapsed time | `test_device_busy_percentage_is_clamped_and_finite` | Implemented; CI verified |
+| Capacity growth, acceleration and time-to-full | Median filesystem growth rate; two-half median-rate acceleration with a 120-second minimum; conditional available-space forecast | `test_filesystem_growth_and_time_to_full`; zero/negative-growth tests; sparse-capacity and acceleration tests | Implemented; CI verified |
+| Workload ratios and change signal | Read/write byte mix; descriptive device-write/net-growth ratio; sustained write-intensity classifier | ratio and sustained-write classifier tests | Implemented; CI verified |
+| UI and keyboard navigation | `AnalyticsScreen`, `a` shortcut, command-palette action, `Esc`/`q` return, time-window `Select`, ASCII-capable traces | `AnalyticsScreenTests.test_analytics_screen_opens_for_selected_node_and_returns` | Implemented; CI verified |
+| Startup and shutdown | Engine is created in application memory; first capacity refresh follows successful inventory; no persisted history or service | sampling cadence test and analytics UI lifecycle test | Implemented; automated lifecycle evidence; real-host boot/exit review open |
+
+## 2. Sampling and boot-up contract
+
+- Block counters are read through the existing one-second telemetry worker.
+- Analytics admits one in-memory sample every five seconds; it does not create another polling loop.
+- Filesystem capacity is refreshed through `statvfs` every 15 seconds and is not dependent on block-counter availability.
+- The first filesystem-capacity sample is scheduled after the initial inventory succeeds, avoiding premature reads against incomplete topology.
+- At most 900 samples are retained per identity and at most 64 identities per application session. The selected identity is sampled last to keep its history resident.
+- Analytics history exists only in RAM. Application exit discards it; the next launch begins with an empty observation window.
+- The analytics path does not write files, create a database/cache, run a benchmark, recursively scan directories, flush caches, invoke `sync`, or query SMART/NVMe.
+- Existing device-health functionality is a separate pre-existing application path, not a dependency of the analytics engine.
+
+## 3. Exact automated verification
+
+**Run:** [#52726056936](https://github.com/zharia/disk_view/actions/runs/52726056936)  
+**Head:** `6b9ec413c6f29e47540a608ba2dbe1acac55b218`
+
+| Python | Result |
+|---|---|
+| 3.10 | Passed |
+| 3.11 | Passed |
+| 3.12 | Passed |
+| 3.13 | Passed |
+
+Each matrix job ran **195 tests** successfully and also passed:
+
+- `python -m compileall -q disk_view tests`
+- `ruff check --select E4,E7,E9,F disk_view tests`
+- Wheel build and wheel import smoke test
+- Full `python -m unittest discover -s tests -v`
+
+The follow-on documentation commit does not alter executable code. Its exact-head CI run is tracked in the increment status ledger.
+
+## 4. Acceptance still outstanding
+
+Automated CI does not establish real device/kernel behaviour or the physical observer effect. The following work remains open and must not be implied complete:
+
+1. Sustained-session CPU and memory profiling on a real Linux host with a representative multi-device inventory.
+2. Real-host confirmation of startup inventory → first `statvfs` sample → steady sampling → clean exit.
+3. Visual review of the analytics screen at narrow, medium and wide terminal sizes, including a real SSH/ASCII-only terminal.
+4. Naturally occurring workload comparison against host-visible counters; do not manufacture disk writes or run benchmarks for acceptance.
+5. Record actual distribution, kernel, Python, terminal, hardware, duration, overhead and any unavailable metric sources.
+
+## 5. Interpretation limits
+
+- Time-to-full is conditional on recent positive growth continuing; it is not a promise.
+- Acceleration is suppressed until sufficient continuous history exists.
+- The device-write/net-filesystem-growth ratio is descriptive, not write amplification.
+- Queue depth and latency are derived from Linux cumulative block counters and may be unavailable for unsupported devices.
+- No SMART/NVMe temperature, wear or media-error trend is collected by this increment.
+- No file-level attribution or sequential/random workload classification is claimed.
