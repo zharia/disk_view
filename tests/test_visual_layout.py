@@ -93,7 +93,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("check_health", actions)
             self.assertNotIn("eject_device", actions)
             self.assertNotIn("mount_partition", actions)
-            self.assertIn("umount_partition", actions)
+            self.assertNotIn("umount_partition", actions)
 
     async def test_ascii_capacity_graph_uses_only_ascii_segments_and_borders(self):
         app = disk_tui.DiskTuiApp()
