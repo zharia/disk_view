@@ -59,19 +59,11 @@ This is also the recovery route for users whose published 0.4.1 installation is 
 
 ## Supported installation policy for 1.0
 
-The 1.0 release must explicitly support and test each documented installation method. In particular, PEP 668 externally managed system Python environments must not be modified by system-wide pip. Do not use `sudo pip` or `--break-system-packages` to install or update Disk View.
+The recommended standalone installation is the checksum-verifying pipx release installer documented above. It is the bootstrap and upgrade path for GitHub Release wheels; it does not depend on a PyPI publication. The source/virtual-environment method remains supported for development and advanced users. Distribution packages are not currently published.
 
-For a standalone application installation, the intended recommended route is pipx, which creates and manages an isolated environment. Once Disk View is published to PyPI, the expected lifecycle is:
+The 1.0 release must test clean installation, upgrade, launch and uninstall through the pipx installer and the documented virtual-environment route. PEP 668 system Python must never be modified by pip. Do not use `sudo pip` or `--break-system-packages`.
 
-```sh
-pipx install disk-view
-pipx upgrade disk-view
-pipx uninstall disk-view
-```
-
-Until a PyPI package is actually published, these commands are illustrative of the intended lifecycle, not a claim that the package is currently available there. The release plan requires a tested pipx installation from the actual published GitHub Release assets before that route is declared supported. A virtual environment remains the source/developer route.
-
-The published 0.4.1 updater invokes pip using the interpreter running Disk View and predates the PEP 668 preflight guard. It cannot update itself when launched from a PEP 668-managed system interpreter; install a supported isolated version with pipx or use the package manager instead. The unreleased development version now rejects this case before attempting installation. Never recommend `--break-system-packages` as a workaround.
+The published 0.4.1 updater invokes pip using the interpreter running Disk View and predates the PEP 668 preflight guard. It cannot update itself when launched from a PEP 668-managed system interpreter. Use the repository installer to bootstrap that installation into pipx. The development updater rejects the managed base interpreter before downloading assets or invoking pip. Never recommend `--break-system-packages` as a workaround.
 
 ## Environment limitations
 
