@@ -220,6 +220,10 @@ python -m unittest discover -s tests -v
 - Tests that do not require real disks, root privileges, or destructive host operations.
 - A lightweight, keyboard-first terminal experience.
 
+## Licence
+
+No licence is currently declared for this repository. Public availability on GitHub does not itself grant permission to redistribute or modify the software. The licence decision is an explicit blocker for the 1.0 release.
+
 ## Contributing
 
 Ideas, bug reports, and improvements are welcome.
