@@ -56,7 +56,7 @@ class StorageNode(BaseModel):
     path: str = ""
     kernel_name: str = ""
     node_type: str = "unknown"
-    size: int = 0
+    size: Optional[int] = None
     parent_name: str = ""
     parent_id: Optional[str] = None
     children: list[str] = Field(default_factory=list)
