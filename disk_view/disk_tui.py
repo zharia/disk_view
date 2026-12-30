@@ -224,6 +224,38 @@ def validated_usage_percent(node):
     return node.filesystem_use_percent
 
 
+def inventory_snapshot(nodes):
+    """Capture stable user-visible inventory fields for change detection."""
+    return {
+        identity: (
+            node.path, node.node_type, node.size, node.filesystem_size,
+            node.filesystem_used, node.filesystem_available,
+            node.filesystem_type, tuple(sorted(node.mount_points)),
+        )
+        for identity, node in nodes.items()
+    }
+
+
+def compare_inventory_snapshots(previous, current):
+    """Summarise material inventory changes without generating per-poll noise."""
+    added = sorted(current.keys() - previous.keys())
+    removed = sorted(previous.keys() - current.keys())
+    capacity = sorted(
+        identity for identity in previous.keys() & current.keys()
+        if previous[identity][2:6] != current[identity][2:6]
+    )
+    mounts = sorted(
+        identity for identity in previous.keys() & current.keys()
+        if previous[identity][7] != current[identity][7]
+    )
+    return {
+        "added": added,
+        "removed": removed,
+        "capacity": capacity,
+        "mounts": mounts,
+    }
+
+
 def calculate_io_rates(previous, current, elapsed):
     """Calculate byte rates; first samples, resets and missing devices stay unknown."""
     if elapsed <= 0:
@@ -315,7 +347,7 @@ class DiskTuiApp(App):
         self._io_history = {}
         self._health_poll_in_flight = False
         self._last_health_refresh_at = None
-        self._topology_screen = None
+        self._topology_screen = None\n        self._inventory_before_refresh = {}\n        self._last_inventory_changes = {"added": [], "removed": [], "capacity": [], "mounts": []}
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -1207,6 +1239,16 @@ class DiskTuiApp(App):
             )
             return
         self._last_refresh_at = datetime.now().astimezone().strftime("%H:%M:%S %Z")
+        current_snapshot = inventory_snapshot(device_manager.storage_nodes)
+        changes = compare_inventory_snapshots(self._inventory_before_refresh, current_snapshot)
+        self._last_inventory_changes = changes
+        if self._inventory_before_refresh and any(changes.values()):
+            summary = (
+                f"+{len(changes['added'])} added · -{len(changes['removed'])} removed · "
+                f"{len(changes['capacity'])} capacity changed · {len(changes['mounts'])} mount changes"
+            )
+            self.notify(summary, title="Storage inventory changed", severity="warning"
+                        if changes["removed"] else "information")
         self._update_overview()
         if isinstance(self.screen, DiskVisualisationScreen):
             self._build_relationships()
