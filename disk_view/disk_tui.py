@@ -1057,6 +1057,24 @@ class DiskTuiApp(App):
             return
         self.push_screen(AnalyticsScreen(self._analytics_identity(node)))
 
+    def _analytics_rate_trace(self, identity, counter, window_seconds):
+        rates = [value for _, value in self._analytics.rate_series(
+            identity, counter, window_seconds
+        )]
+        if not rates:
+            return "warming"
+        peak = max(rates)
+        if peak <= 0:
+            return "idle"
+        if len(rates) > 60:
+            last_index = len(rates) - 1
+            rates = [rates[round(index * last_index / 59)] for index in range(60)]
+        levels = ".:-=+*#" if terminal_uses_ascii() else "▁▂▃▄▅▆▇█"
+        return "".join(
+            levels[min(len(levels) - 1, int(value / peak * (len(levels) - 1)))]
+            for value in rates
+        )
+
     def _render_analytics(self, identity, window_seconds=300):
         node = next((item for item in device_manager.storage_nodes.values()
                      if self._analytics_identity(item) == identity), None)
@@ -1120,8 +1138,8 @@ class DiskTuiApp(App):
                 levels[min(len(levels) - 1, int((value - low) / (high - low) * (len(levels) - 1)))]
                 for value in capacity_values
             )
-        read_trace = self._io_sparkline(node.id, 0)
-        write_trace = self._io_sparkline(node.id, 1)
+        read_trace = self._analytics_rate_trace(identity, "read_bytes", window_seconds)
+        write_trace = self._analytics_rate_trace(identity, "write_bytes", window_seconds)
         return (
             f"{node.name}  ·  {node.path or 'unknown path'}\n"
             f"OBSERVATION  {window_label}  ·  {summary['window_sample_count']} in-memory samples\n\n"
@@ -1145,7 +1163,7 @@ class DiskTuiApp(App):
             f"  Conditional time-full {forecast_text}\n"
             f"  Write/net-growth      {write_growth}\n"
             f"  Capacity trace        {capacity_trace}\n"
-            "  Block I/O traces      last 5 minutes only\n"
+            f"  Block I/O traces      {window_label}\n"
             f"    Read                {read_trace}\n"
             f"    Write               {write_trace}\n\n"
             "METHOD & LIMITATIONS\\n"
