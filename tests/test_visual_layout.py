@@ -59,8 +59,8 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
                 self.assertGreaterEqual(stylesheet.count(token), 2)
         # Widget rules consume semantic tokens rather than duplicating raw
         # palette values; the literal values live only in the token block.
-        self.assertIn("Screen {\\n    background: $surface-root;", stylesheet)
-        self.assertIn("#topology {\\n    width: 62%;\\n    height: 1fr;\\n    border: round $accent;", stylesheet)
+        self.assertIn("Screen {\n    background: $surface-root;", stylesheet)
+        self.assertIn("#topology {\n    width: 62%;\n    height: 1fr;\n    border: round $accent;", stylesheet)
 
     async def test_visualisation_is_a_separate_screen(self):
         app = disk_tui.DiskTuiApp()
