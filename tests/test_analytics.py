@@ -206,6 +206,34 @@ class AnalyticsEngineTests(unittest.TestCase):
                 engine.summary("disk", value)
 
 
+class AnalyticsSamplingIntegrationTests(unittest.TestCase):
+    def test_filesystem_growth_is_sampled_without_block_io_counters(self):
+        from disk_view import disk_tui
+        from disk_view.models import StorageNode
+
+        manager = disk_tui.device_manager
+        original = manager._storage_nodes
+        node = StorageNode(
+            id="fs:fixture", name="fixturefs", path="/dev/fixturefs",
+            node_type="part", serial="fixturefs-serial",
+            filesystem_uuid="fixturefs-uuid", mount_points=["/fixture"],
+            filesystem_size=10_000, filesystem_used=5_000,
+            filesystem_available=5_000,
+        )
+        manager._storage_nodes = {node.id: node}
+        app = disk_tui.DiskTuiApp()
+        try:
+            app._complete_io_sample({}, 100.0)
+            node.filesystem_used = 5_300
+            node.filesystem_available = 4_700
+            app._complete_io_sample({}, 115.0)
+            result = app._analytics.summary(app._analytics_identity(node), 300)
+            self.assertEqual(result["filesystem_growth_bytes_per_second"], 20)
+            self.assertIsNone(result["read_bytes_per_second"])
+        finally:
+            manager._storage_nodes = original
+
+
 class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
     async def test_analytics_screen_opens_for_selected_node_and_returns(self):
         from unittest.mock import patch
