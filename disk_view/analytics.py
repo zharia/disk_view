@@ -63,6 +63,7 @@ class AnalyticsEngine:
         busy_ms: int | None = None, weighted_io_ms: int | None = None,
         fs_total: int | None = None,
         fs_used: int | None = None, fs_available: int | None = None,
+        io_discontinuity: bool = False,
     ) -> bool:
         """Append a monotonic sample; return False for invalid time ordering."""
         if not identity or not math.isfinite(timestamp):
@@ -74,7 +75,7 @@ class AnalyticsEngine:
         previous = history[-1] if history else None
         if previous is not None and timestamp <= previous.timestamp:
             return False
-        io_discontinuity = bool(previous and any(
+        io_discontinuity = bool(io_discontinuity or (previous and any(
             old is not None and new is not None and new < old
             for old, new in (
                 (previous.read_bytes, read_bytes),
@@ -86,7 +87,7 @@ class AnalyticsEngine:
                 (previous.busy_ms, busy_ms),
                 (previous.weighted_io_ms, weighted_io_ms),
             )
-        ))
+        )))
         previous_capacity = next(
             (point for point in reversed(history) if point.fs_total is not None),
             None,
