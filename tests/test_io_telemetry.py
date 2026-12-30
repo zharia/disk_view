@@ -38,6 +38,13 @@ class IOTelemetryTests(unittest.TestCase):
         self.assertEqual(set(rates), {"disk"})
         self.assertNotIn("gone", rates)
 
+    def test_ascii_terminal_detection_is_explicit_and_portable(self):
+        from disk_view.disk_tui import terminal_uses_ascii
+
+        self.assertTrue(terminal_uses_ascii("ascii", "xterm"))
+        self.assertTrue(terminal_uses_ascii("utf-8", "dumb"))
+        self.assertFalse(terminal_uses_ascii("utf-8", "xterm-256color"))
+
     def test_read_and_write_traces_are_separate_five_minute_windows(self):
         from disk_view.disk_tui import DiskTuiApp
 
