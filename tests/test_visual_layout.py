@@ -317,6 +317,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             await pilot.press("v")
             await pilot.pause()
+            self.assertIsNone(app.focused)
             await pilot.press("s")
             await pilot.pause()
             self.assertEqual(app.focused.id, "visual-sort")
