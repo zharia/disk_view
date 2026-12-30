@@ -181,6 +181,9 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(app.selected_node_id, "disk:8:0")
             self.assertEqual(tree.cursor_node.data, "disk:8:0")
+            await pilot.press("b")
+            await pilot.pause()
+            self.assertEqual(app.selected_node_id, "disk:8:0")
 
     async def test_search_root_reports_match_count(self):
         app = disk_tui.DiskTuiApp()
