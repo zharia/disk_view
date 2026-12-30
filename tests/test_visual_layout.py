@@ -108,6 +108,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("open_mount_point", actions)
             self.assertNotIn("check_health", actions)
             self.assertNotIn("eject_device", actions)
+            self.assertNotIn("previous_selection", actions)
             self.assertNotIn("mount_partition", actions)
             self.assertNotIn("umount_partition", actions)
 
