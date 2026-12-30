@@ -91,10 +91,17 @@ class DeviceManager:
 
     @staticmethod
     def _optional_int(value):
-        if value in (None, "", "-", "null"):
+        if value in (None, "", "-", "null") or isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float):
+            return int(value) if math.isfinite(value) and value.is_integer() else None
+        text = str(value).strip()
+        if not re.fullmatch(r"[+-]?\\d+", text):
             return None
         try:
-            return int(value)
+            return int(text)
         except (TypeError, ValueError):
             return None
 
