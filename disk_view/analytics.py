@@ -6,6 +6,7 @@ never opens devices, filesystems, subprocesses or persistent storage.
 from collections import deque
 from dataclasses import dataclass
 import math
+from statistics import median
 
 
 @dataclass(frozen=True)
@@ -103,12 +104,12 @@ class AnalyticsEngine:
                   if getattr(point, field) is not None]
         if len(values) < 2:
             return None
-        first_time, first_value = values[0]
-        last_time, last_value = values[-1]
-        elapsed = last_time - first_time
-        if elapsed <= 0 or last_value < first_value:
-            return None
-        return (last_value - first_value) / elapsed
+        interval_rates = []
+        for (first_time, first_value), (last_time, last_value) in zip(values, values[1:]):
+            elapsed = last_time - first_time
+            if elapsed > 0 and last_value >= first_value:
+                interval_rates.append((last_value - first_value) / elapsed)
+        return median(interval_rates) if interval_rates else None
 
     @staticmethod
     def _capacity_acceleration(points):
@@ -124,12 +125,18 @@ class AnalyticsEngine:
         second = [(t, v) for t, v in values if t >= midpoint]
         if len(first) < 2 or len(second) < 2:
             return None
-        first_elapsed = first[-1][0] - first[0][0]
-        second_elapsed = second[-1][0] - second[0][0]
-        if first_elapsed <= 0 or second_elapsed <= 0:
+        def robust_rate(segment):
+            rates = []
+            for (first_time, first_value), (last_time, last_value) in zip(segment, segment[1:]):
+                elapsed = last_time - first_time
+                if elapsed > 0 and last_value >= first_value:
+                    rates.append((last_value - first_value) / elapsed)
+            return median(rates) if rates else None
+
+        first_rate = robust_rate(first)
+        second_rate = robust_rate(second)
+        if first_rate is None or second_rate is None:
             return None
-        first_rate = (first[-1][1] - first[0][1]) / first_elapsed
-        second_rate = (second[-1][1] - second[0][1]) / second_elapsed
         return (second_rate - first_rate) / (duration / 2)
 
     def summary(self, identity: str, window_seconds: float = 300) -> dict:
