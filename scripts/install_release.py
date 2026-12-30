@@ -53,7 +53,7 @@ def _asset_url(value: object, name: str) -> str:
     return value
 
 
-def latest_release(read_url: Callable[..., bytes] = _read_url) -> tuple[str, str, str]:
+def latest_release(read_url: Callable[..., bytes] = _read_url) -> tuple[str, str, str, str]:
     """Return (version, wheel name, wheel URL, checksum URL) for the stable release."""
     try:
         payload = json.loads(read_url(LATEST_RELEASE_API, limit=MAX_CHECKSUM_BYTES))
