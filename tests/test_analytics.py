@@ -237,6 +237,7 @@ class AnalyticsSamplingIntegrationTests(unittest.TestCase):
 class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
     async def test_analytics_screen_opens_for_selected_node_and_returns(self):
         from unittest.mock import patch
+        import time
         from disk_view import disk_tui
         from disk_view.models import StorageNode
 
@@ -266,13 +267,14 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.pause()
                     app.selected_node_id = node.id
                     identity = app._analytics_identity(node)
+                    sample_start = time.monotonic() + 1_000.0
                     app._analytics.record(
-                        identity, 10.0, read_bytes=1_000, write_bytes=2_000,
+                        identity, sample_start, read_bytes=1_000, write_bytes=2_000,
                         read_ops=10, write_ops=20, fs_total=10_000,
                         fs_used=5_000, fs_available=5_000,
                     )
                     app._analytics.record(
-                        identity, 20.0, read_bytes=3_000, write_bytes=6_000,
+                        identity, sample_start + 10.0, read_bytes=3_000, write_bytes=6_000,
                         read_ops=30, write_ops=60, fs_total=10_000,
                         fs_used=6_000, fs_available=4_000,
                     )
