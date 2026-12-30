@@ -38,6 +38,18 @@ class IOTelemetryTests(unittest.TestCase):
         self.assertEqual(set(rates), {"disk"})
         self.assertNotIn("gone", rates)
 
+    def test_read_and_write_traces_are_separate_five_minute_windows(self):
+        from disk_view.disk_tui import DiskTuiApp
+
+        app = DiskTuiApp()
+        app._io_history["disk"] = [(10.0, 0.0)] * 300
+        read_trace = app._io_sparkline("disk", 0)
+        write_trace = app._io_sparkline("disk", 1)
+        self.assertEqual(len(read_trace), 30)
+        self.assertEqual(len(write_trace), 30)
+        self.assertNotEqual(read_trace, write_trace)
+        self.assertEqual(write_trace, "idle")
+
     def test_sysfs_counter_reader_converts_sectors_to_bytes(self):
         manager = DeviceManager()
         node = StorageNode(
