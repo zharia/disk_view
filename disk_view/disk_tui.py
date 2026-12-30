@@ -1483,7 +1483,11 @@ class DiskTuiApp(App):
         )
         capacity_recorded = False
         if analytics_due:
-            for node_id, node in nodes_by_id.items():
+            sample_nodes = list(nodes_by_id.items())
+            # Keep the currently selected identity freshest when the global
+            # history ceiling is reached on unusually large inventories.
+            sample_nodes.sort(key=lambda item: item[0] == self.selected_node_id)
+            for node_id, node in sample_nodes:
                 values = metrics.get(node_id)
                 sample_capacity = (
                     capacity_due and bool(node.mount_points)
