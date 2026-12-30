@@ -114,7 +114,7 @@ def fetch_latest_release(
     """Fetch the latest stable tag and validate its wheel/checksum assets."""
     tag = latest_tag()
     if not isinstance(tag, str) or not re.fullmatch(
-        r"v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)", tag
+        r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag
     ):
         raise UpdateError("The latest release tag must use the vMAJOR.MINOR.PATCH form.")
     release_version = tag[1:]
