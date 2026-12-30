@@ -622,13 +622,14 @@ class DeviceManager:
                             partition.free_size_str = self._human_bytes(free)
         return updated
 
-    def read_io_counters(self, sysfs_root="/sys/class/block"):
-        """Read cumulative Linux block-device byte counters from sysfs.
+    def read_io_metrics(self, sysfs_root="/sys/class/block"):
+        """Read cumulative block counters from sysfs without issuing device I/O.
 
-        Linux reports sectors in fixed 512-byte units. Missing, malformed or
-        disappearing devices are omitted; callers must not infer zero activity.
+        Linux sector counters use fixed 512-byte units. The returned tuple is
+        (read_bytes, write_bytes, read_ops, write_ops, busy_ms). Missing,
+        malformed or disappearing devices are omitted, never treated as zero.
         """
-        counters = {}
+        metrics = {}
         for identity, node in list(self._storage_nodes.items()):
             kernel_name = node.kernel_name or node.name
             if not re.fullmatch(r"[A-Za-z0-9._!+-]+", kernel_name or ""):
@@ -637,16 +638,27 @@ class DeviceManager:
             try:
                 with open(stat_path, "r", encoding="ascii") as stream:
                     fields = stream.read().split()
-                if len(fields) < 7:
+                if len(fields) < 11:
                     continue
-                sectors_read = int(fields[2])
-                sectors_written = int(fields[6])
-                if sectors_read < 0 or sectors_written < 0:
+                read_ops, sectors_read = int(fields[0]), int(fields[2])
+                write_ops, sectors_written = int(fields[4]), int(fields[6])
+                busy_ms = int(fields[9])
+                if min(read_ops, sectors_read, write_ops, sectors_written, busy_ms) < 0:
                     continue
             except (OSError, ValueError):
                 continue
-            counters[identity] = (sectors_read * 512, sectors_written * 512)
-        return counters
+            metrics[identity] = (
+                sectors_read * 512, sectors_written * 512,
+                read_ops, write_ops, busy_ms,
+            )
+        return metrics
+
+    def read_io_counters(self, sysfs_root="/sys/class/block"):
+        """Compatibility view of cumulative read/write byte counters."""
+        return {
+            identity: (values[0], values[1])
+            for identity, values in self.read_io_metrics(sysfs_root).items()
+        }
 
     def _mount_targets(self, path):
         try:
