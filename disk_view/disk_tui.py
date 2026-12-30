@@ -855,6 +855,8 @@ class DiskTuiApp(App):
 
     def action_previous_selection(self):
         """Return to the most recent still-visible storage identity."""
+        if self.screen is not self._topology_screen:
+            return
         tree = self.query_one("#topology", Tree)
         while self._selection_history:
             identity = self._selection_history.pop()
