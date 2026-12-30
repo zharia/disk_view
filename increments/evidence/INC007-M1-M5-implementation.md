@@ -99,3 +99,10 @@
 - Added regressions for long device paths/UUIDs in the details panel, no-match and filter-clear recovery, and previous-selection behaviour.
 - Added a 410-node topology fixture with a two-second rebuild budget to exercise the representative large-inventory path.
 - These tests establish bounded automated criteria; they do not replace host performance profiling or live terminal acceptance.
+
+
+## Keyboard traversal follow-up
+
+- Added a direct keyboard focus-order regression for search → sort → topology → details.
+- Added command-palette cancellation coverage proving Escape returns to the topology screen with the current stable selection intact.
+- The focus matrix now has concrete coverage for the primary topology controls and palette lifecycle; other screens and dialogs still require full traversal review and live acceptance.
