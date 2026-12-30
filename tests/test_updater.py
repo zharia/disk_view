@@ -32,7 +32,7 @@ class ReleaseVersionTests(unittest.TestCase):
 
     def test_latest_release_uses_manifest_for_wheel_selection(self):
         wheel_name = "disk_view-0.4.1-py3-none-any.whl"
-        manifest = f"{'a' * 64}  {wheel_name}\\n".encode()
+        manifest = f"{'a' * 64}  {wheel_name}\n".encode()
         read_url = Mock(return_value=manifest)
         release = updater.fetch_latest_release(lambda: "v0.4.1", read_url=read_url)
         self.assertEqual(release.version, "0.4.1")
