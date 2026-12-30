@@ -318,7 +318,7 @@ class DiskTuiApp(App):
         ("i", "focus_details", "Details"),
         ("q", "quit", "Quit"),
         Binding("ctrl+p", "command_palette", "Command palette", priority=True),
-        Binding("question_mark", "show_help", "Help"),
+        Binding("question_mark", "show_help", "Help"),\n        Binding("b", "previous_selection", "Previous selection"),
     ]
 
     def __init__(self):
@@ -785,8 +785,15 @@ class DiskTuiApp(App):
 
     def on_tree_node_highlighted(self, event: Tree.NodeHighlighted):
         if event.node.data in device_manager.storage_nodes:
-            self.selected_node_id = event.node.data
-            self._show_node_details(self.selected_node_id)
+            identity = event.node.data
+            previous = self.selected_node_id
+            if previous and previous != identity and previous in device_manager.storage_nodes:
+                if not self._selection_history or self._selection_history[-1] != previous:
+                    self._selection_history.append(previous)
+                    del self._selection_history[:-50]
+            self.selected_node_id = identity
+            self._show_node_details(identity)
+
 
     def on_input_changed(self, event: Input.Changed):
         if event.input.id == "search":
@@ -834,6 +841,29 @@ class DiskTuiApp(App):
             tree.styles.height = "1fr"
             details.styles.width = "38%"
             details.styles.height = "1fr"
+
+    def action_previous_selection(self):
+        """Return to the most recent still-visible storage identity."""
+        tree = self.query_one("#topology", Tree)
+        while self._selection_history:
+            identity = self._selection_history.pop()
+            if identity not in device_manager.storage_nodes:
+                continue
+            node_ids = self._tree_node_ids
+            if identity not in node_ids:
+                continue
+            node = device_manager.storage_nodes[identity]
+            ancestor = node.parent_id
+            seen = set()
+            while ancestor in device_manager.storage_nodes and ancestor not in seen:
+                seen.add(ancestor)
+                parent_id = node_ids.get(ancestor)
+                if parent_id is not None:
+                    tree.get_node_by_id(parent_id).expand()
+                ancestor = device_manager.storage_nodes[ancestor].parent_id
+            tree.move_cursor(tree.get_node_by_id(node_ids[identity]))
+            return
+        self.notify("No previous visible storage selection.", severity="information")
 
     def action_move_down(self):
         self.query_one("#topology", Tree).action_cursor_down()
