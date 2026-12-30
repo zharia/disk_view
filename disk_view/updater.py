@@ -96,7 +96,7 @@ def _wheel_name_from_manifest(manifest: bytes, version: str) -> str:
     prefix = f"disk_view-{version}-"
     wheels = []
     for line in content.splitlines():
-        match = re.fullmatch(r"([0-9a-fA-F]{64})\\s+\\*?(.+)", line.strip())
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(.+)", line.strip())
         if match and match.group(2).startswith(prefix) and match.group(2).endswith(".whl"):
             wheels.append(match.group(2))
     if len(wheels) != 1:
@@ -113,10 +113,12 @@ def fetch_latest_release(
 ) -> Release:
     """Fetch the latest stable tag and validate its wheel/checksum assets."""
     tag = latest_tag()
-    release_version = tag[1:] if isinstance(tag, str) and tag.startswith("v") else tag
-    _version_key(release_version)
-    if not isinstance(tag, str) or not tag.startswith("v"):
+    if not isinstance(tag, str) or not re.fullmatch(
+        r"v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)", tag
+    ):
         raise UpdateError("The latest release tag must use the vMAJOR.MINOR.PATCH form.")
+    release_version = tag[1:]
+    _version_key(release_version)
     checksums_url = (
         f"https://github.com/{REPOSITORY}/releases/download/{tag}/SHA256SUMS"
     )
