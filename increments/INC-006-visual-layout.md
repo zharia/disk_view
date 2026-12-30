@@ -1,6 +1,6 @@
 # INC-006 — Restore the visual disk layout
 
-**Status:** Dedicated visualisation screen, independently scrollable disk list, quiet background inventory polling, low-overhead filesystem telemetry and live block I/O display implemented; automated CI verification pending. Live-host validation and screenshot refresh remain outstanding
+**Status:** Dedicated visualisation screen, independently scrollable disk list, quiet background inventory polling, low-overhead filesystem telemetry and live block I/O display implemented; automated CI verification recorded in the 1.0 programme. Live-host validation and screenshot refresh remain outstanding. See [1.0 Golden Path](../docs/RELEASE-1.0-PLAN.md), W2.
 **Depends on:** INC-002 / M1, INC-003 / M2, post-audit hardening
 
 ## Objective
