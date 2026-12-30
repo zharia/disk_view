@@ -32,6 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate version and prepare release source
+        id: prepare
         shell: bash
         env:
           RELEASE_VERSION: ${{ inputs.version }}
