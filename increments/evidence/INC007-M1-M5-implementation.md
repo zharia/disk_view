@@ -1,6 +1,6 @@
 # INC-007 implementation evidence — M1 through M5 progress
 
-**Implementation source verified:** `18c4e3d577528231e746adcda9de1e68743aceb8`  
+**Implementation source verified:** `baa406c6ee55f293c128dab8e4a828fe799e53d0`  
 **Latest programme documentation before this packet update:** `dde844af5fa07e9279d0fdac36ba3dfdcc4901cb`  
 **Programme:** INC-007, Terminal-native Product Polish  
 **Disposition:** Implementation is in progress across all five milestones. No milestone is accepted or complete. Exact-commit CI and live-host evidence are required before any higher claim.
@@ -64,8 +64,8 @@
 - Exact implementation commits are on `master`; no branch or pull request was created.
 - The CI workflow includes Python 3.10, 3.11, 3.12 and 3.13, compile, Ruff, distribution build, wheel smoke test, install/upgrade/removal checks, pipx smoke test, dependency audit and regression tests.
 - Earlier intermediate CI runs failed. Their logs identified syntax errors and Ruff findings introduced during implementation; those defects were corrected in subsequent commits. Those failed runs are retained as evidence and are not represented as passes.
-- CI run [#584](https://github.com/zharia/disk_view/actions/runs/52709931456) passed against implementation commit `18c4e3d577528231e746adcda9de1e68743aceb8`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 168 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
-- Documentation integration also passed CI run [#586](https://github.com/zharia/disk_view/actions/runs/52709973231) against `9d3fd167ff5666a6c526b1615f490dd5a272739b`; subsequent README/roadmap/release-plan updates are being checked on the current branch head.
+- CI run [#604](https://github.com/zharia/disk_view/actions/runs/52710825833) passed against the current implementation commit `baa406c6ee55f293c128dab8e4a828fe799e53d0`: Python 3.10, 3.11, 3.12 and 3.13 all passed, with 169 regression tests on each version. Compile, Ruff, build, wheel smoke tests, virtual-environment install/upgrade/removal, pipx installation and runtime dependency audit all passed (the install/upgrade/pipx/audit gates run on Python 3.12).
+- The earlier [#584](https://github.com/zharia/disk_view/actions/runs/52709931456) and [#586](https://github.com/zharia/disk_view/actions/runs/52709973231) runs also passed their respective implementation and documentation revisions.
 - Local test execution is not claimed.
 - No live terminal, distro, SSH, monochrome or hardware acceptance is claimed.
 - No destructive storage operation was performed.
@@ -132,3 +132,8 @@
 - Added a regression that presses Enter immediately after opening a mount confirmation and proves the operation is not invoked.
 - In-app help, CLI reference and manual page explain the Cancel-first default and Tab navigation to Confirm.
 - This strengthens the existing confirmation/revalidation/verification path without adding or changing any storage operation.
+
+
+## Material change-notification threshold
+
+Inventory capacity notifications deliberately suppress routine write churn. A change is material when block/filesystem total capacity changes, a measurement moves between unknown and known, or used/available capacity shifts by at least the greater of 64 MiB and 1% of filesystem total. Smaller changes still appear in the live capacity data but do not generate an inventory-change notification. The regression verifies both a material multi-gigabyte change and suppression of a small write delta.
