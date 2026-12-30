@@ -170,6 +170,18 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(app.query_one("#topology", Tree))
             self.assertIsNotNone(app.query_one("#details"))
 
+    async def test_command_palette_cancellation_returns_to_topology(self):
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            self.assertEqual(app.focused.id, "palette-search")
+            await pilot.press("escape")
+            await pilot.pause()
+            self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
+            self.assertIsNone(app.screen.query_one("#topology", Tree).cursor_node.data is None and app.selected_node_id)
+
     async def test_help_screen_is_keyboard_accessible_and_describes_guarded_operations(self):
         app = disk_tui.DiskTuiApp()
         async with app.run_test() as pilot:
