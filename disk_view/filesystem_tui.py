@@ -64,14 +64,12 @@ class FilesystemScreen(Screen):
                         "kind": "mount", "filesystem": filesystem, "target": target,
                         "subvolume": subvolume,
                     })
-                    pass
             for mount in filesystem.mounts:
                 if any(mount.target in item.mount_targets for item in filesystem.subvolumes):
                     continue
                 mount_node = fs_node.add(f"Mounted at {mount.target}", data={
                     "kind": "mount", "filesystem": filesystem, "target": mount.target,
                 })
-                pass
             if filesystem.member_node_ids:
                 members = [
                     self.storage_nodes[identity].path or self.storage_nodes[identity].name
