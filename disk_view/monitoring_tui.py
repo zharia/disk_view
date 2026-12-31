@@ -32,14 +32,18 @@ class FileMonitorScreen(Screen):
     ]
 
     def __init__(self, root: str, *, interval_seconds: int = 300,
-                 max_files: int = 100_000):
+                 max_files: int = 100_000, max_samples_per_file: int = 288,
+                 max_total_samples: int = 100_000, max_roots: int = 16):
         super().__init__()
         if interval_seconds < 10 or max_files < 1:
             raise ValueError("interval must be >=10 seconds and max_files positive")
         self.root = os.path.abspath(root)
         self.interval_seconds = interval_seconds
         self.max_files = max_files
-        self._store = InMemoryGrowthStore()
+        self._store = InMemoryGrowthStore(
+            max_samples_per_file=max_samples_per_file,
+            max_total_samples=max_total_samples, max_roots=max_roots,
+        )
         self._lifecycle_lock = threading.Lock()
         self._closed = False
         self._known_paths = {}
@@ -224,6 +228,7 @@ class FileMonitorScreen(Screen):
         )
 
     def action_clear_history(self):
+        self._sample_cancel.set()
         with self._lifecycle_lock:
             self._store.clear()
         with self._activity_lock:
