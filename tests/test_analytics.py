@@ -464,9 +464,14 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Unique mounted filesystems", output)
                 self.assertIn("1 identities", output)
                 self.assertIn("No universal drive score", output)
+                # Rich wraps panel text with border glyphs between visual lines.
+                # Remove those glyphs before checking the semantic sentence.
+                normalized_output = " ".join(
+                    output.replace("│", " ").split()
+                )
                 self.assertIn(
                     "IOPS means completed operations per second",
-                    " ".join(output.split()),
+                    normalized_output,
                 )
                 self.assertIn("average number of outstanding requests", output)
                 self.assertNotIn("loop0", output)
