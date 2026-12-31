@@ -4,6 +4,7 @@ import unittest
 from textual.app import App, ComposeResult
 from textual.widgets import Static, Tree
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from disk_view.disk_utils import DeviceManager
 from disk_view.models import BtrfsSubvolumeInfo, FilesystemInfo, MountInstance, StorageNode
@@ -127,6 +128,27 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.manager._discover_btrfs_subvolumes([filesystem])
         self.assertEqual(filesystem.subvolumes, [])
         self.assertFalse(self.manager.capabilities["btrfs_subvolume_list"])
+
+    def test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value(self):
+        from disk_view.models import FilesystemInfo
+        first = self.node("node-a", "/dev/sda2", "shared-uuid")
+        second = self.node("node-b", "/dev/sdb2", "shared-uuid")
+        first.mount_points = ["/"]
+        second.mount_points = ["/"]
+        self.manager._storage_nodes = {first.id: first, second.id: second}
+        self.manager._filesystems = [FilesystemInfo(
+            identity="uuid:shared-uuid", uuid="shared-uuid",
+            filesystem_type="btrfs", member_node_ids=["node-a", "node-b"],
+        )]
+        stats = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_blocks=100,
+                                f_bfree=40, f_bavail=30)
+        with patch("disk_view.disk_utils.os.statvfs", return_value=stats):
+            updated = self.manager.refresh_filesystem_capacity()
+        self.assertEqual(updated, 2)
+        filesystem = self.manager.filesystems[0]
+        self.assertEqual(filesystem.size, 409600)
+        self.assertEqual(filesystem.used, 245760)
+        self.assertEqual(filesystem.available, 122880)
 
     def test_findmnt_metadata_populates_mount_and_subvolume_identity(self):
         payload = {
