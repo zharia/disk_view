@@ -138,7 +138,7 @@ def scan_directory(
     mount_points: Optional[set[str]] = None,
     max_entries: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int], None]] = None,
-    progress_detail_callback: Optional[Callable[[int, int, int, str], None]] = None,
+    progress_detail_callback: Optional[Callable[[int, int, int, str, int, int], None]] = None,
     mount_metadata: Optional[dict[str, dict]] = None,
 ) -> UsageScanResult:
     """Scan a filesystem using descriptor-relative, no-follow directory traversal.
@@ -225,6 +225,8 @@ def scan_directory(
     seen_files = set()
     scanned_files = 0
     scanned_dirs = 0
+    scanned_apparent_bytes = 0
+    scanned_allocated_bytes = 0
     entries_seen = 0
     truncated = False
     cancelled = False
@@ -255,7 +257,7 @@ def scan_directory(
     def walk(
         directory_fd: int, path: str, name: str, directory_mount_id: Optional[int],
     ) -> UsageEntry:
-        nonlocal scanned_files, scanned_dirs, entries_seen, truncated, cancelled
+        nonlocal scanned_files, scanned_dirs, scanned_apparent_bytes, scanned_allocated_bytes, entries_seen, truncated, cancelled
         directory = UsageEntry(name=name, path=path, is_directory=True)
         directory_mount = mount_table.get(directory_mount_id)
         directory_subvolume_id = _btrfs_subvolume_id(directory_mount)
@@ -279,7 +281,7 @@ def scan_directory(
                         if progress_callback is not None:
                             progress_callback(scanned_files, scanned_dirs)
                         if progress_detail_callback is not None:
-                            progress_detail_callback(scanned_files, scanned_dirs, entries_seen, path)
+                            progress_detail_callback(scanned_files, scanned_dirs, entries_seen, path, scanned_apparent_bytes, scanned_allocated_bytes)
                     if max_entries is not None and entries_seen > max_entries:
                         truncated = True
                         break
@@ -346,6 +348,8 @@ def scan_directory(
                         scanned_files += 1
                         apparent = max(0, int(info.st_size))
                         allocated = max(0, int(getattr(info, "st_blocks", 0)) * 512)
+                        scanned_apparent_bytes += apparent
+                        scanned_allocated_bytes += allocated
                         directory.children.append(UsageEntry(
                             name=child_name, path=child_path, is_directory=False,
                             apparent_bytes=apparent, allocated_bytes=allocated,
