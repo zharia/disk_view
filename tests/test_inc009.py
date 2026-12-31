@@ -251,6 +251,10 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
                 {child.data["mount_id"] for child in subvolume.children}, {42, 43},
             )
             self.assertEqual(subvolume.children[0].data["target"], "/home")
+            tree.move_cursor(subvolume.children[0])
+            app.screen.action_usage()
+            await pilot.pause()
+            self.assertIsInstance(app.screen, FilesystemScreen)
             app.screen.action_move_down()
             app.screen.action_move_up()
 
