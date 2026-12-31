@@ -429,6 +429,14 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNotNone(screen.query_one("#usage-map"))
                     tree = screen.query_one("#usage-tree", Tree)
                     self.assertGreater(tree.size.height, 0)
+                    nested_node = next(
+                        node for node in tree.root.children
+                        if getattr(node.data, "name", None) == "nested"
+                    )
+                    self.assertEqual(len(nested_node.children), 0)
+                    nested_node.expand()
+                    await pilot.pause()
+                    self.assertEqual(len(nested_node.children), 1)
                     self.assertEqual(app.focused.id, "usage-tree")
                     if size[0] < 60:
                         self.assertGreater(tree.max_scroll_y, 0)
