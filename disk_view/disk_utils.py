@@ -601,10 +601,26 @@ class DeviceManager:
             current.mounts.append(mount)
             if mount.target not in current.mount_targets:
                 current.mount_targets.append(mount.target)
-            for source in mount.sources or ([mount.source] if mount.source else []):
+            # Preserve the many-to-many relationship: the same block node may
+            # be reported as a source for more than one independently
+            # mount-confirmed filesystem. Never collapse this edge into the
+            # single node_filesystems lookup used for fallback identity.
+            source_values = mount.sources or ([mount.source] if mount.source else [])
+            for source in source_values:
                 clean = source.split("[", 1)[0]
                 if clean and clean not in current.sources:
                     current.sources.append(clean)
+                matched_nodes = [
+                    node for node in nodes.values()
+                    if clean in {node.path, node.name, node.kernel_name}
+                    or (
+                        clean.startswith("UUID=") and node.filesystem_uuid
+                        and clean[5:].casefold() == node.filesystem_uuid.casefold()
+                    )
+                ]
+                for member in matched_nodes:
+                    if member.id not in current.member_node_ids:
+                        current.member_node_ids.append(member.id)
             if mount.filesystem_type != "unknown" and current.filesystem_type == "unknown":
                 current.filesystem_type = mount.filesystem_type.lower()
             if mount.filesystem_type.lower() == "btrfs":
