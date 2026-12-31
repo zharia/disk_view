@@ -403,6 +403,16 @@ tracepoint:vfs:vfs_write
     def start(self):
         if self.process is not None:
             raise RuntimeError("observer is already running")
+        try:
+            check = subprocess.run(
+                [self.executable, "-d", "-e", self.SCRIPT],
+                capture_output=True, text=True, timeout=10, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(f"bpftrace compile check failed: {exc}") from exc
+        if check.returncode != 0:
+            detail = (check.stderr or check.stdout or "unknown compiler error").strip()
+            raise RuntimeError(f"bpftrace probe compilation failed: {detail[-800:]}")
         self.process = subprocess.Popen(
             [self.executable, "-q", "-e", self.SCRIPT],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
