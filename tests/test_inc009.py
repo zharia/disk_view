@@ -105,7 +105,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         )
         self.manager._run_readonly = lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
-            stdout="\\n".join([\n                "ID 256 gen 42 top level 5 path @home",\n                "ID 257 gen 43 top level 5 path @snapshots",\n            ]),
+            stdout=chr(10).join(("ID 256 gen 42 top level 5 path @home", "ID 257 gen 43 top level 5 path @snapshots")),
             stderr="",
         )
         self.manager._discover_btrfs_subvolumes([filesystem])
