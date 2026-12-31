@@ -225,10 +225,12 @@ def scan_directory(
             and child_mount_id != root_mount_id
         )
 
-    def walk(directory_fd: int, path: str, name: str) -> UsageEntry:
+    def walk(
+        directory_fd: int, path: str, name: str, directory_mount_id: Optional[int],
+    ) -> UsageEntry:
         nonlocal scanned_files, scanned_dirs, entries_seen, truncated, cancelled
         directory = UsageEntry(name=name, path=path, is_directory=True)
-        directory_mount = mount_table.get(_fd_mount_id(directory_fd))
+        directory_mount = mount_table.get(directory_mount_id)
         directory_subvolume_id = _btrfs_subvolume_id(directory_mount)
         if cancel_event.is_set():
             cancelled = True
@@ -289,11 +291,12 @@ def scan_directory(
                     ):
                         issues.append(ScanIssue(child_path, "Directory changed during scan; descent skipped"))
                         continue
-                    if is_mount_boundary(child_path, opened, _fd_mount_id(child_fd)):
+                    child_mount_id = _fd_mount_id(child_fd)
+                    if is_mount_boundary(child_path, opened, child_mount_id):
                         skipped.append(child_path)
                         continue
                     try:
-                        child = walk(child_fd, child_path, child_name)
+                        child = walk(child_fd, child_path, child_name, child_mount_id)
                     except RecursionError:
                         issues.append(ScanIssue(child_path, "Directory nesting exceeds safe recursion depth"))
                         continue
