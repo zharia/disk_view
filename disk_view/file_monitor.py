@@ -79,6 +79,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
     if not root_is_file and not stat.S_ISDIR(root_stat.st_mode):
         raise ValueError("Monitoring root must be a regular file or directory")
     root_dev = root_stat.st_dev
+    nested_mountpoints = _nested_mountpoints(root_path)
     samples: list[FileSample] = []
     sample_time = time.time()
     seen_identities: set[str] = set()
@@ -102,7 +103,8 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             path = os.path.join(current, name)
             try:
                 info = os.lstat(path)
-                if os.path.islink(path) or info.st_dev != root_dev or os.path.ismount(path):
+                if (os.path.islink(path) or info.st_dev != root_dev or
+                        path in nested_mountpoints or os.path.ismount(path)):
                     continue
                 kept_dirs.append(name)
             except OSError as exc:
@@ -119,7 +121,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
                 continue
             if not stat.S_ISREG(info.st_mode):
                 continue
-            if info.st_dev != root_dev:
+            if info.st_dev != root_dev or path in nested_mountpoints:
                 continue
             seen += 1
             if seen > max_files:
@@ -313,6 +315,42 @@ def _kernel_dev_to_st_dev(device: int) -> int:
     major = ((device & 0x000FFF00) >> 8) | ((device >> 32) & 0xFFFFF000)
     minor = (device & 0x000000FF) | ((device >> 12) & 0xFFFFFF00)
     return os.makedev(major, minor)
+
+
+def _parse_mountinfo_mountpoints(lines: Iterable[str]) -> set[str]:
+    """Return decoded mountpoint paths from Linux /proc/self/mountinfo."""
+    mountpoints = set()
+    escapes = {"040": " ", "011": "\t", "012": "\n", "134": "\\"}
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 6:
+            continue
+        path = fields[4]
+        for encoded, decoded in escapes.items():
+            path = path.replace("\\" + encoded, decoded)
+        if os.path.isabs(path):
+            mountpoints.add(os.path.normpath(path))
+    return mountpoints
+
+
+def _nested_mountpoints(root: Path) -> set[str]:
+    """Find mountpoints strictly below root, including same-device Btrfs subvolumes."""
+    root_text = os.path.normpath(str(root))
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as stream:
+            mountpoints = _parse_mountinfo_mountpoints(stream)
+    except OSError:
+        return set()
+    nested = set()
+    for mountpoint in mountpoints:
+        if mountpoint == root_text:
+            continue
+        try:
+            if os.path.commonpath((root_text, mountpoint)) == root_text:
+                nested.add(mountpoint)
+        except ValueError:
+            continue
+    return nested
 
 
 class BpftraceObserver:
