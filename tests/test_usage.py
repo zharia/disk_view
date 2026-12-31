@@ -142,6 +142,30 @@ class UsageScannerTests(unittest.TestCase):
         self.assertEqual(result.root.apparent_bytes, 123)
         self.assertEqual(result.skipped_mounts, [])
 
+    def test_partial_inventory_metadata_preserves_mountinfo_subvolume_ids(self):
+        nested = self.root / "home"
+        nested.mkdir()
+        (nested / "profile").write_bytes(b"x" * 123)
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=5"},
+            11: {"major_minor": "0:42", "root": "/@home", "target": str(nested),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=256"},
+        }
+        metadata = {
+            str(self.root): {"uuid": "fs-uuid"},
+            str(nested): {"uuid": "fs-uuid"},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \
+             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
+            result = scan_directory(
+                self.root, mount_points={str(nested)}, mount_metadata=metadata,
+            )
+        self.assertEqual(result.root.apparent_bytes, 123)
+        self.assertEqual(result.skipped_mounts, [])
+
     def test_btrfs_inode_numbers_are_scoped_to_subvolume_for_hardlink_deduplication(self):
         nested = self.root / "home"
         nested.mkdir()
