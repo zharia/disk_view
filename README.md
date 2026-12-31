@@ -162,6 +162,7 @@ disk-view
 | `i` | Focus the selected-node details panel |
 | `b` | Return to the previous visible storage selection |
 | `u` | Open filesystem usage analysis for the selected mounted node (prompts for a root when ambiguous) |
+| `g` (usage screen) | Monitor growth and optional live file activity for the selected file/directory |
 | `f` | Open the filesystem/subvolume navigator |
 | `v` | Open the dedicated disk visualisation screen |
 | `A` | Open aggregate system storage analytics |
