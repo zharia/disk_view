@@ -554,6 +554,49 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(app.screen, FilesystemScreen)
 
 
+    async def test_path_scan_refuses_stacked_mounts_within_one_filesystem(self):
+        first_mount = MountInstance(
+            source="/dev/sda2", target="/mnt/shared", filesystem_type="btrfs",
+            uuid="shared", mount_id=20, subvolume_id=256, subvolume_path="/@home",
+        )
+        second_mount = MountInstance(
+            source="/dev/sda2", target="/mnt/shared", filesystem_type="btrfs",
+            uuid="shared", mount_id=21, subvolume_id=257, subvolume_path="/@data",
+        )
+        filesystem = FilesystemInfo(
+            identity="uuid:shared", uuid="shared", filesystem_type="btrfs",
+            mounts=[first_mount, second_mount],
+            subvolumes=[
+                BtrfsSubvolumeInfo(
+                    identity="uuid:shared:subvol:256", subvolume_id=256,
+                    path="/@home", mount_targets=["/mnt/shared"], mounted=True,
+                ),
+                BtrfsSubvolumeInfo(
+                    identity="uuid:shared:subvol:257", subvolume_id=257,
+                    path="/@data", mount_targets=["/mnt/shared"], mounted=True,
+                ),
+            ],
+        )
+
+        class Harness(App):
+            def compose(self) -> ComposeResult:
+                yield Static("Harness")
+
+        app = Harness()
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.push_screen(FilesystemScreen([filesystem], {}))
+            await pilot.pause()
+            tree = app.screen.query_one("#filesystem-tree", Tree)
+            fs_node = tree.root.children[0]
+            mount_node = next(
+                child for subvolume in fs_node.children for child in subvolume.children
+                if (child.data or {}).get("kind") == "mount"
+            )
+            tree.move_cursor(mount_node)
+            app.screen.action_usage()
+            await pilot.pause()
+            self.assertIsInstance(app.screen, FilesystemScreen)
+
     async def test_backing_device_navigation_returns_to_the_linked_block_node(self):
         node = StorageNode(
             id="node-a", name="sda2", path="/dev/sda2", node_type="part",
