@@ -2470,6 +2470,7 @@ class DiskTuiApp(App):
 
     def action_show_filesystems(self):
         """Open the filesystem-first view without changing block topology."""
+        device_manager.discover_filesystem_subvolumes()
         self.push_screen(FilesystemScreen(
             device_manager.filesystems, device_manager.storage_nodes, self.selected_node_id,
             device_manager.warnings,
