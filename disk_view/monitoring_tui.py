@@ -4,8 +4,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import shutil
-import time
 import threading
+import time
 
 from textual.binding import Binding
 from textual.screen import Screen
@@ -79,10 +79,17 @@ class FileMonitorScreen(Screen):
     def _sample_and_record(self):
         samples, status = sample_filesystem(self.root, max_files=self.max_files)
         store = GrowthStore(self._store_path)
+        forecast = {"available": False, "reason": "inventory is incomplete"}
         try:
-            # Incomplete inventories must never be recorded as complete baselines.
             if status["complete"] and not status["truncated"]:
-                store.record(self.root, samples)
+                usage = shutil.disk_usage(self.root)
+                sampled_at = samples[0].sampled_at if samples else time.time()
+                store.record(
+                    self.root, samples,
+                    capacity=(usage.total, usage.used, usage.free),
+                    sampled_at=sampled_at,
+                )
+                forecast = store.capacity_forecast(self.root)
             growth = store.growth(self.root, window_seconds=7 * 86400, limit=20)
         finally:
             store.close()
@@ -98,27 +105,28 @@ class FileMonitorScreen(Screen):
             f"{state}  ·  {count:,} files sampled  ·  {len(status['issues']):,} issues  ·  "
             f"history: {self._store_path}  ·  interval: {self.interval_seconds}s"
         )
-        lines = ["FASTEST GROWING FILES  ·  apparent-size delta over up to 7 days"]
+        lines = ["FASTEST GROWING FILES  ·  apparent and allocated size"]
         positive = [item for item in growth if item.delta_bytes > 0]
         if not positive:
             lines.append("No positive growth measured yet. A second complete sample is required.")
         for item in positive:
             rate = _format_bytes(round(item.bytes_per_second))
             percentage = f"  {item.percentage:+.1f}%" if item.percentage is not None else ""
-            allocated = f"  allocated { _format_bytes(item.allocated_delta_bytes) }" 
+            allocated = f"  allocated {_format_bytes(item.allocated_delta_bytes)}"
             acceleration = (
                 f"  accel={item.acceleration_bytes_per_second2:+.2f} B/s²"
                 if item.acceleration_bytes_per_second2 is not None else ""
             )
             lines.append(
-                f"+{_format_bytes(item.delta_bytes):>10}  {rate:>10}/s{percentage}{allocated}{acceleration}  "
-                f"{item.path}"
+                f"+{_format_bytes(item.delta_bytes):>10}  {rate:>10}/s"
+                f"{percentage}{allocated}{acceleration}  {item.path}"
             )
         if forecast["available"]:
             lines.extend([
                 "",
                 f"CAPACITY FORECAST  ·  {_format_duration(forecast['time_to_full_seconds'])} to full",
-                f"Observed free-space decline: {_format_bytes(round(forecast['consumption_bytes_per_second']))}/s",
+                f"Observed free-space decline: "
+                f"{_format_bytes(round(forecast['consumption_bytes_per_second']))}/s",
                 f"Confidence: {forecast['quality']}  ·  {forecast['sample_count']} samples",
             ])
         else:
@@ -170,12 +178,15 @@ class FileMonitorScreen(Screen):
                 continue
             key = (event.device, event.inode, event.operation)
             with self._activity_lock:
-                values = self._activity.setdefault(key, [0, 0, event.pid, event.comm])
+                values = self._activity.setdefault(
+                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp]
+                )
                 values[0] += event.requested_bytes
                 values[1] += 1
-                values[2:] = [event.pid, event.comm]
+                values[2:] = [event.pid, event.comm, values[4], event.timestamp]
                 snapshot = sorted(
-                    ((dev, ino, op, value[0], value[1], value[2], value[3])
+                    ((dev, ino, op, value[0], value[1], value[2], value[3],
+                      value[0] / max(0.001, value[5] - value[4]))
                      for (dev, ino, op), value in self._activity.items()),
                     key=lambda item: item[3], reverse=True,
                 )[:12]
@@ -194,16 +205,17 @@ class FileMonitorScreen(Screen):
                 pass
 
     def _show_activity(self, snapshot):
-        lines = ["LIVE VFS ACTIVITY  ·  requested bytes (not physical device traffic)"]
+        lines = ["LIVE VFS ACTIVITY  ·  requested VFS bytes, not physical device traffic"]
         if not snapshot:
             lines.append("Waiting for file operations…")
-        for device, inode, operation, byte_count, count, pid, comm in snapshot:
+        for device, inode, operation, byte_count, count, pid, comm, rate in snapshot:
             path = self._known_paths.get(
                 f"{device}:{inode}", f"dev={device} inode={inode}"
             )
             lines.append(
-                f"{operation.upper():5}  {_format_bytes(byte_count):>10}  "
-                f"{count:,} events  pid={pid} {comm}  {path}"
+                f"{operation.upper():5}  {_format_bytes(round(rate))}/s  "
+                f"{_format_bytes(byte_count):>10} total  {count:,} events  "
+                f"pid={pid} {comm}  {path}"
             )
         self.query_one("#file-monitor-activity", Static).update("\n".join(lines))
 
