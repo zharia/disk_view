@@ -303,6 +303,14 @@ class InMemoryGrowthStore:
             "window_seconds": duration,
         }
 
+    def set_max_total_samples(self, value: int):
+        """Adjust the volatile global history ceiling and evict oldest samples."""
+        if isinstance(value, bool) or value < 2:
+            raise ValueError("max_total_samples must be at least 2")
+        with self._lock:
+            self.max_total_samples = int(value)
+            self._enforce_global_limit()
+
     def clear(self):
         """Discard all volatile monitoring history."""
         with self._lock:
