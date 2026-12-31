@@ -102,11 +102,13 @@ def _is_distinct_btrfs_subvolume(first, second) -> bool:
     Requiring distinct, positively identified subvolume IDs deliberately
     excludes same-subvolume bind mounts and ambiguous mount records.
     """
-    first_id = _btrfs_subvolume_id(first)
-    second_id = _btrfs_subvolume_id(second)
+    first_id = str(first.get("subvolume_id") or _btrfs_subvolume_id(first) or "")
+    second_id = str(second.get("subvolume_id") or _btrfs_subvolume_id(second) or "")
+    first_uuid = str(first.get("filesystem_uuid") or "").lower()
+    second_uuid = str(second.get("filesystem_uuid") or "").lower()
     return bool(
         first_id and second_id and first_id != second_id
-        and first["major_minor"] == second["major_minor"]
+        and first_uuid and second_uuid and first_uuid == second_uuid
     )
 
 
@@ -129,6 +131,7 @@ def scan_directory(
     mount_points: Optional[set[str]] = None,
     max_entries: int = 2_000_000,
     progress_callback: Optional[Callable[[int, int], None]] = None,
+    mount_metadata: Optional[dict[str, dict]] = None,
 ) -> UsageScanResult:
     """Scan a filesystem using descriptor-relative, no-follow directory traversal.
 
@@ -157,6 +160,14 @@ def scan_directory(
     root_dev = root_stat.st_dev
     root_mount_id = _fd_mount_id(root_fd)
     mount_table = _mount_table()
+    # findmnt provides UUIDs that mountinfo itself does not expose. Enrich the
+    # mountinfo records by target, never by major:minor alone.
+    for record in mount_table.values():
+        supplied = (mount_metadata or {}).get(record["target"], {})
+        if supplied:
+            record["filesystem_uuid"] = supplied.get("uuid") or ""
+            record["subvolume_id"] = str(supplied.get("subvolume_id") or "") or None
+            record["filesystem_identity"] = supplied.get("filesystem_identity") or ""
     root_mount = mount_table.get(root_mount_id)
     all_mounts = {
         os.path.abspath(os.path.normpath(os.fspath(point)))
