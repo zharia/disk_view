@@ -221,7 +221,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
 
     def test_bpftrace_parser_preserves_commas_and_sanitizes_controls(self):
         event = BpftraceObserver.parse_line(
-            "READ,1000000000,123,proc,name\x1b,2049,77,4096"
+            "READ,1000000000,123,proc,name" + chr(27) + ",2049,77,4096"
         )
         self.assertEqual(event.comm, "proc,name?")
 
