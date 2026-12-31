@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -57,14 +58,19 @@ def _run_bpftrace_probe() -> dict:
             "os.write(fd, b'B'*1048576); os.fsync(fd); os.close(fd); "
             "fd=os.open(p, os.O_RDONLY); os.read(fd, 1048576); os.close(fd)"
         )
-        baseline_started = time.monotonic()
-        baseline_child = subprocess.run(
-            [sys.executable, "-c", workload, str(path)],
-            capture_output=True, text=True, timeout=10, check=False,
-        )
-        baseline_seconds = time.monotonic() - baseline_started
-        if baseline_child.returncode:
-            raise RuntimeError(f"baseline buffered workload failed: {baseline_child.stderr[-500:]}")
+        baseline_samples = []
+        for _ in range(5):
+            baseline_started = time.monotonic()
+            baseline_child = subprocess.run(
+                [sys.executable, "-c", workload, str(path)],
+                capture_output=True, text=True, timeout=10, check=False,
+            )
+            baseline_samples.append(time.monotonic() - baseline_started)
+            if baseline_child.returncode:
+                raise RuntimeError(
+                    f"baseline buffered workload failed: {baseline_child.stderr[-500:]}"
+                )
+        baseline_seconds = statistics.median(baseline_samples)
 
         try:
             observer = BpftraceObserver()
@@ -107,16 +113,19 @@ def _run_bpftrace_probe() -> dict:
             raise RuntimeError(f"bpftrace exited during startup with status {process.returncode}")
         metrics_before = _proc_metrics(process.pid)
         started = time.monotonic()
-        traced_buffered_started = time.monotonic()
-        child = subprocess.run(
-            [sys.executable, "-c", workload, str(path)],
-            capture_output=True, text=True, timeout=10, check=False,
-        )
-        if child.returncode:
-            observer.stop()
-            reader.join(timeout=2)
-            raise RuntimeError(f"buffered workload failed: {child.stderr[-500:]}")
-        traced_buffered_seconds = time.monotonic() - traced_buffered_started
+        traced_samples = []
+        for _ in range(5):
+            traced_buffered_started = time.monotonic()
+            child = subprocess.run(
+                [sys.executable, "-c", workload, str(path)],
+                capture_output=True, text=True, timeout=10, check=False,
+            )
+            traced_samples.append(time.monotonic() - traced_buffered_started)
+            if child.returncode:
+                observer.stop()
+                reader.join(timeout=2)
+                raise RuntimeError(f"buffered workload failed: {child.stderr[-500:]}")
+        traced_buffered_seconds = statistics.median(traced_samples)
 
         direct_io = "unsupported"
         if hasattr(os, "O_DIRECT"):
@@ -195,12 +204,14 @@ def _run_bpftrace_probe() -> dict:
             "read_requested_bytes": sum(item.requested_bytes for item in reads),
             "write_requested_bytes": sum(item.requested_bytes for item in writes),
             "reported_lost_events": lost,
-            "buffered_baseline_seconds": round(baseline_seconds, 4),
-            "buffered_traced_seconds": round(traced_buffered_seconds, 4),
+            "buffered_baseline_median_seconds": round(baseline_seconds, 4),
+            "buffered_baseline_runs_seconds": [round(value, 4) for value in baseline_samples],
+            "buffered_traced_median_seconds": round(traced_buffered_seconds, 4),
+            "buffered_traced_runs_seconds": [round(value, 4) for value in traced_samples],
             "buffered_wall_time_ratio": round(
                 traced_buffered_seconds / baseline_seconds, 3
             ) if baseline_seconds else None,
-            "overhead_note": "single-run diagnostic ratio; not a benchmark-grade estimate",
+            "overhead_note": "five-run median diagnostic; not a benchmark-grade estimate",
             "direct_io": direct_io,
             "mmap_write": mmap_result,
             "elapsed_seconds": round(elapsed, 3),
@@ -415,9 +426,14 @@ def _run_large_tree_probe() -> dict:
                 (child / f"file-{file_index:03d}.dat").write_bytes(b"x" * 64)
 
         before = _proc_metrics(os.getpid())
-        started = time.monotonic()
-        samples, status = sample_filesystem(root, max_files=10_001)
-        elapsed = time.monotonic() - started
+        scan_samples = []
+        samples = []
+        status = {}
+        for _ in range(5):
+            started = time.monotonic()
+            samples, status = sample_filesystem(root, max_files=10_001)
+            scan_samples.append(time.monotonic() - started)
+        elapsed = statistics.median(scan_samples)
         after = _proc_metrics(os.getpid())
         if (not status["complete"] or status["truncated"] or
                 len(samples) != 10_000 or status["files_seen"] != 10_000):
@@ -427,7 +443,8 @@ def _run_large_tree_probe() -> dict:
         return {
             "status": "PASS",
             "files": len(samples),
-            "elapsed_seconds": round(elapsed, 3),
+            "median_elapsed_seconds": round(elapsed, 4),
+            "scan_runs_seconds": [round(value, 4) for value in scan_samples],
             "rss_kib_before_after": [before["rss_kib"], after["rss_kib"]],
             "cpu_ticks_before_after": [before["cpu_ticks"], after["cpu_ticks"]],
         }
