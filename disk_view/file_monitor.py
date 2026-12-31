@@ -486,7 +486,9 @@ kprobe:vfs_write
                     [self.executable, "--dry-run", "-e", script],
                     capture_output=True, text=True, timeout=10, check=False,
                 )
-                detail = (check.stderr or check.stdout or "").strip()
+                detail = "\n".join(
+                    part for part in (check.stderr, check.stdout) if part
+                ).strip()
                 # --dry-run was introduced in bpftrace 0.22. Older distro
                 # packages print their usage text for this unknown option.
                 # Their legacy -d mode still parses/compiles the script, while
