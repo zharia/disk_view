@@ -497,7 +497,6 @@ kprobe:vfs_write
                 if (
                     check.returncode != 0
                     and "usage:" in detail.lower()
-                    and "--dry-run" not in detail
                 ):
                     check = subprocess.run(
                         [self.executable, "-d", "-e", script],
