@@ -32,7 +32,7 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-003 | TUI interaction and storage overview | **Complete — M2 passed** |
 | INC-004 | Filesystem usage analysis | **Complete — M3 passed** |
 | INC-005 | Safe, advanced storage operations | **Complete — M4 passed** |
-| INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual review outstanding** |
+| INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual usage scan completeness and responsive usage-screen improvements passed run 1097 (252 tests per Python 3.10–3.13); live-host, terminal review and independent review outstanding** |
 | INC-007 | Terminal-native product polish | **In progress — implementation across all five milestones; 171 tests pass on Python 3.10–3.13; independent review and live-host acceptance outstanding** |
 | INC-008 | Read-only storage analytics | **Active — implementation and 195-test Python 3.10–3.13 CI matrix verified; sustained resource profiling and live-host acceptance pending** |
 | INC-009 | Filesystem identity and subvolume awareness | **Active — canonical cross-view identity, single-sample capacity, stacked-mount refusal, capacity-status propagation and analytics reporting verified on run 1020 (240 tests per Python version); mountinfo preservation, no-findmnt navigator roots (including unknown mounted filesystems), stacked-root refusal and capacity-status propagation passed run 1048 (245 tests on Python 3.10–3.13); live-host, terminal review and independent review outstanding** |
@@ -68,7 +68,7 @@ All increments, milestones and sprints must follow the [Quality and completeness
 
 INC-009 now has CI-verified canonical cross-view identity, filesystem-wide capacity sampling, precise capacity-failure propagation, analytics deduplication and unavailable-capacity reporting. The scanner preserves mountinfo-derived Btrfs subvolume IDs, refuses ambiguous stacked mount targets (including the selected root), and the filesystem navigator retains `lsblk` mount roots when `findmnt` is unavailable, including unknown mounted block signatures.
 
-Latest verified commit: `63a97011ccb3c453b3e0284e96fbede6eda41f7d`. [CI run 1055](https://github.com/zharia/disk_view/actions/runs/52961425773) passed on Python 3.10–3.13, 245 tests per version, with Ruff, compilation and package checks successful.
+Latest filesystem-usage implementation: `73af44f6d4d2af24e657d685a17f75f768cef017`. [CI run 1097](https://github.com/zharia/disk_view/actions/runs/52974719818) passed on Python 3.10–3.13, 252 tests per version, with static checks, compilation and package checks successful. The earlier host-evidence collector remains verified by run 1055.
 
 Local host evidence can be collected with `python scripts/inc009_host_audit.py --output inc009-host-evidence.json`. The collector is read-only, writes locally with mode 0600 and never uploads. Its report contains device paths, mount paths, UUIDs and subvolume names; review/redact before sharing.
 
