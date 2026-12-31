@@ -1,6 +1,6 @@
 # INC-009 — Filesystem Identity and Subvolume Awareness
 
-**Status:** Implementation in progress; latest reconciliation correction awaits exact-commit verification; live-host acceptance outstanding  
+**Status:** Implementation in progress; canonical cross-view work is CI-verified through `5d07fa8a`; latest capacity-projection and stacked-mount scanner corrections await exact-commit verification; live-host acceptance outstanding  
 **Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
 **Priority:** Correctness and storage-model integrity  
 **Scope owner:** Disk View storage model
@@ -329,7 +329,7 @@ Any newly discovered requirement that changes the scope above must be recorded a
 ## 10. Definition of complete
 
 INC-009 is complete only when all six milestone gates pass, the implementation is traceable to the acceptance criteria, exact-commit automated evidence is recorded, and live-host acceptance limitations are documented. A passing unit-test suite alone is insufficient.
-## 7. Progress and verification
+## 11. Progress and verification
 
 Latest cross-view audit and implementation:
 
@@ -340,3 +340,11 @@ Latest cross-view audit and implementation:
 
 Implementation commits: e403c2171231b04825b016e8c5462ad1c28c802b and bdc29ba1c46e2e099353bd511977929b1fb72d44. Regression-test commits: a7e9237003f2aab8d9e591f76b001b9f2f0dae04 and 73d1f5165586770df45e51187a71078904cb728a. The implementation, visual regression fixture and increment documentation passed [Tests — run 989](https://github.com/zharia/disk_view/actions/runs/52955981719): all four Python versions, 234 tests each, plus static checks and packaging. The later evidence-packet-only commit is being checked separately; live Btrfs host and terminal acceptance remain outstanding.
 \nThe first CI execution after the visual overview change exposed an obsolete regression fixture that patched block nodes but omitted the canonical FilesystemInfo inventory. The new visual logic correctly relies on canonical membership; the fixture now supplies the multi-device filesystem and its two member IDs, preserving the intended assertion against the current data contract. This is a test-fixture correction, not a relaxation of the implementation.\n
+
+Latest implementation continuation:
+
+- Removed the independent `statvfs` call from `DeviceManager._partition_from_node`. Inventory construction now projects the last `lsblk` observation, while the canonical filesystem refresh is the sole live capacity sampler and updates member/partition projections. This prevents multiple legacy partition records from sampling the same filesystem independently or selecting the first of several mount targets.
+- Hardened `scan_directory` against stacked mount targets. If a nested target has anything other than exactly one mount record, it remains a boundary even when one candidate appears to be a distinct Btrfs subvolume. The path cannot identify a hidden lower mount.
+- Added regressions `test_partition_projection_does_not_resample_filesystem_capacity`, `test_stacked_mount_target_is_a_boundary_even_with_distinct_btrfs_candidate`, and `test_path_scan_refuses_stacked_mounts_within_one_filesystem`.
+
+Implementation commits: `a51fe1fd287cd1656efc15b1fd573168bc6b04b9`, `0890239b57ab64e51cee52564c149a5b5940437b`. Test commits: `834b5f8e576f03853220abd1e267cb63d99d4c84`, `13e12b0ffdf442d4c156af2510a32e96172159de`, `e7b7411e4cb9155d795145dc0f7770ef8a1fd5df`. Exact-commit CI is pending. The previous cross-view implementation and documentation passed runs 989 and 992 respectively; those results do not cover these newer changes.
