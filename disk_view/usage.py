@@ -3,8 +3,8 @@
 Apparent size is the sum of regular-file st_size values. Allocated size is
 st_blocks * 512 (Linux stat semantics). Symlinks are reported but never followed.
 Unrelated nested filesystems and bind mounts remain boundaries. Btrfs
-subvolume mounts on the same superblock are included, with duplicate subvolume
-mounts excluded from the scan.
+subvolume mounts are included only when canonical filesystem UUID and distinct
+subvolume IDs confirm their relationship; repeated subvolume roots are excluded.
 """
 from __future__ import annotations
 
@@ -145,10 +145,11 @@ def scan_directory(
     descent. This prevents a concurrent rename/symlink substitution from
     redirecting traversal outside the selected tree.
 
-    Mount IDs, mountinfo filesystem identity, explicit mount targets, and
-    st_dev enforce traversal boundaries. Same-superblock Btrfs subvolume
-    mounts are traversed; unrelated mounts and duplicate subvolume mounts are
-    skipped. Permission and race errors are retained per path.
+    Mount IDs, canonical filesystem UUID metadata, explicit mount targets, and
+    st_dev enforce traversal boundaries. Btrfs subvolume mounts are traversed
+    only when UUID and distinct subvolume IDs confirm their relationship;
+    unrelated mounts and duplicate subvolume mounts are skipped. Permission
+    and race errors are retained per path.
     """
     cancel_event = cancel_event or threading.Event()
     root = os.path.abspath(os.fspath(root_path))
