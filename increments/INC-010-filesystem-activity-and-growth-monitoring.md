@@ -372,7 +372,7 @@ This order separates the broadly available, low-privilege growth capability from
 - [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
 - [ ] Verify Btrfs subvolume and nested mount boundaries on the user's host. The sampler excludes mountpoints using Linux mount detection and same-device checks, but does not yet consume INC-009's canonical mount identity metadata directly.
 - [ ] Complete TUI visual review at narrow and wide terminal sizes; verify shutdown while scans and observer workers are active.
-- [x] Add session controls for sampling interval, in-session history clearing and adjustable growth/activity alert thresholds. Scan limit and memory ceilings remain bounded constructor settings; a general settings surface is not part of the current TUI tranche.
+- [x] Add session controls for sampling interval, in-session history clearing and adjustable growth/activity alert thresholds. Scan limit remains a bounded constructor setting; the volatile global sample ceiling can also be adjusted in-session.
 - [ ] Add host performance, event-loss, memory-bound and independent-review evidence.
 
 ### Current limitations / explicit non-claims
