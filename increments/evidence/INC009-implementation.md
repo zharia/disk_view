@@ -174,3 +174,22 @@ Test commit: `3e34f06ebcdf1180c1247c050dcdd8e9108a7202`.
 
 **Verification pending:** the exact-commit CI workflow result has not yet been returned. This fix is not recorded as CI-verified until that result is available. The live terminal review should be repeated after installing the updated package.
 
+## 12. Filesystem usage scan completeness and presentation
+
+A live Btrfs subvolume usage review exposed that the usage screen called `scan_directory(..., max_entries=50000)`. This was an application-imposed ceiling, not a Btrfs limitation. The scanner's default is now unbounded; callers may still supply a positive explicit `max_entries` limit when they deliberately need one. Zero and negative explicit limits are rejected. Cancellation and explicit truncated-result reporting remain in place.
+
+Directory enumeration now streams directly from `os.scandir` rather than first materialising and sorting every name in a directory. This permits progress callbacks while a large directory is being enumerated instead of appearing idle until enumeration and sorting finish. Progress events report entries examined, regular files counted, directories visited, current directory, and accumulated apparent/allocated bytes. The scan result records total entries examined and elapsed time.
+
+The usage explorer has been redesigned as a responsive two-pane view: a space map and directory breakdown at wider terminal widths, and a compact stacked layout at narrow widths. The screen displays the selected mount and filesystem/subvolume identity, live scan counters and byte totals, final apparent versus allocated usage, file/directory counts, elapsed time, and explicit completeness status. Unreadable/changed paths and excluded nested mountpoints are listed rather than buried in a generic status line. Cancelled or explicitly truncated results are labelled incomplete; results with scan issues or excluded mountpoints are labelled partial/requires review. Btrfs allocated usage remains clearly distinguished from unique physical extent consumption.
+
+Regression coverage added for default unbounded scans, explicit invalid limits, detailed progress callbacks during large-directory enumeration, live byte totals, and the screen's scan invocation. Existing explicit-limit truncation and cancellation tests remain.
+
+Implementation commits:
+- `f722aaf776be95acef825383a55e58910a1fc898` — remove the default 50,000-entry ceiling.
+- `92d92de1cafd46123afde20141b38da233b299a0` — stream directory enumeration and emit progress while traversing.
+- `31e42546521e713fa69fb4917240b0237ffa5611` / `5e03cbd733ff5df661a35fe2caea2101c9551072` — accumulate and report live byte totals correctly.
+- `ce9b1c090b2ebb89180dba7d18b14b4dfb121ca3` / `2e3eda90aa9ae7446dd394408fd45c3b8e20dcf8` — responsive two-pane/compact layout and scan-result presentation.
+- `d1b303726771f7c026d127d60df19b5aa38909f2` / `89c9d475ddb2a5bbd602c9084138ecb790422661` / `06c8648c2dfe87bc5cab12e16fcb06ebbecc78e5` — scanner and progress regression tests.
+
+Exact-commit CI: run 1082 is in progress. Do not treat this change as CI-verified until the run completes successfully. A real Btrfs host scan and terminal visual review are still required to establish host-specific completeness and usability.
+
