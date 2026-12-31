@@ -41,8 +41,8 @@ class TreemapRenderingTests(unittest.TestCase):
         empty = UsageEntry(name="empty", path="/root/empty", is_directory=True)
         zero = UsageEntry(name="zero", path="/root/zero", is_directory=False)
         rendered = render_treemap([empty, zero], 24, 8)
-        self.assertIsNotNone(rendered)
-        self.assertGreaterEqual(len(rendered.plain.splitlines()), 8)
+        self.assertIn("empty", rendered.plain)
+        self.assertIn("zero", rendered.plain)
 
 
 class UsageScannerTests(unittest.TestCase):
