@@ -1,6 +1,6 @@
 # INC-010 — Filesystem Activity and Growth Monitoring
 
-**Status:** Active — implementation and Linux host acceptance delivered; 279-test exact-commit CI passed on run 1278. Five-run performance probes are committed and follow-up CI run 1282 is in progress. Independent review, target-node acceptance and inode-generation handling remain open  
+**Status:** Active — implementation, corrected same-device Btrfs mount acceptance and repeated Linux performance probes delivered; exact-commit CI run 1282 passed all 279 tests on Python 3.10–3.13. Independent review, target-node acceptance, additional host/kernel characterisation and inode-generation handling remain open  
 **Depends on:** INC-004 (filesystem usage analysis), INC-008 (read-only storage analytics), INC-009 (filesystem identity and subvolume awareness)  
 **Priority:** Observability, capacity intelligence and operational diagnosis  
 **Scope owner:** Filesystem monitoring and analytics
