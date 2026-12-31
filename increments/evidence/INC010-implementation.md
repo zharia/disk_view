@@ -18,7 +18,7 @@
 - Symlinks are not followed. Nested mountpoints are identified from `/proc/self/mountinfo` (including same-device Btrfs subvolume mounts) and different-device descendants are excluded.
 - In-memory history is created only after the user opens monitoring. No database, cache, log or monitoring file is created. History is capped at 288 samples per file identity and 100,000 total file samples across at most 16 roots; capacity history is capped at 288 samples per root and discarded when the screen closes.
 - Capacity forecasting uses the filesystem's reported user-available-byte trend from `statvfs.f_bavail`, requires at least three samples over at least 15 minutes, suppresses capacity changes and non-growing trends, and labels confidence.
-- Optional bpftrace observation attributes requested VFS read/write sizes to device/inode and process ID/comm. It does not measure physical media traffic or guarantee completed bytes.
+- Optional bpftrace observation compile-checks its probes before attachment and attributes requested VFS read/write sizes to normalised device/inode and process ID/comm. It does not measure physical media traffic or guarantee completed bytes.
 
 ## Verification
 
