@@ -106,11 +106,14 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             path = os.path.join(current, name)
             try:
                 info = os.lstat(path)
-                if (os.path.islink(path) or info.st_dev != root_dev or
-                        path in nested_mountpoints or os.path.ismount(path)):
+                if os.path.islink(path) or info.st_dev != root_dev:
                     continue
+                # Check Btrfs identity before generic mount pruning: Linux may
+                # classify a subvolume root itself as a mount boundary.
                 if root_filesystem_type == "btrfs" and info.st_ino == 256:
                     excluded_subvolumes += 1
+                    continue
+                if path in nested_mountpoints or os.path.ismount(path):
                     continue
                 kept_dirs.append(name)
             except OSError as exc:
