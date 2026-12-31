@@ -36,6 +36,7 @@ class TreemapRenderingTests(unittest.TestCase):
         self.assertIn("large-directory", rendered.plain)
         self.assertIn("large-data.bin", rendered.plain)
         self.assertIn("small.log", rendered.plain)
+        self.assertEqual(len(rendered.plain.splitlines()), 30)
 
     def test_treemap_handles_empty_and_zero_allocation_entries(self):
         empty = UsageEntry(name="empty", path="/root/empty", is_directory=True)
