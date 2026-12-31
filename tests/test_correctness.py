@@ -34,6 +34,18 @@ class CapacityModelTests(unittest.TestCase):
         self.assertEqual(part.free_percent, 30.0)
         self.assertEqual(part.available_size, 200)
 
+    def test_capacity_validation_prefers_explicit_observation_failure(self):
+        node = disk_tui.StorageNode(
+            id="dev:8:1", name="sda1", node_type="part",
+            filesystem_size=None, filesystem_used=None,
+            filesystem_available=None,
+            capacity_issue="Capacity unavailable; permission denied.",
+        )
+        self.assertEqual(
+            disk_tui.filesystem_capacity_validation_error(node),
+            "Capacity unavailable; permission denied.",
+        )
+
     def test_unknown_and_zero_measurements_are_not_fabricated(self):
         unknown = self.make_partition(filesystem_size=None, free_size=None)
         self.assertIsNone(unknown.used_size)
