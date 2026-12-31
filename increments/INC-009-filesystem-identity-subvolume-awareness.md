@@ -1,6 +1,6 @@
 # INC-009 — Filesystem Identity and Subvolume Awareness
 
-**Status:** Implemented; exact-commit automated verification passed; live-host acceptance outstanding  
+**Status:** Implementation in progress; latest reconciliation correction awaits exact-commit verification; live-host acceptance outstanding  
 **Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
 **Priority:** Correctness and storage-model integrity  
 **Scope owner:** Disk View storage model
