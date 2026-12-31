@@ -12,13 +12,30 @@ class MountInstance(BaseModel):
     filesystem_type: str = "unknown"
     options: str = ""
     uuid: str = ""
+    filesystem_identity: str = ""
+    mount_id: Optional[int] = None
+    major_minor: str = ""
+    filesystem_root: str = ""
+    subvolume_id: Optional[int] = None
+    subvolume_path: str = ""
+
+
+class BtrfsSubvolumeInfo(BaseModel):
+    """A Btrfs subvolume, identified only within its parent filesystem."""
+    identity: str
+    subvolume_id: Optional[int] = None
+    path: str = ""
+    mount_targets: list[str] = Field(default_factory=list)
+    mounted: bool = False
 
 
 class FilesystemInfo(BaseModel):
     """Filesystem identity and capacity, independent of its backing block node."""
     identity: str
+    identity_source: str = "inferred"
     source: str = ""
     sources: list[str] = Field(default_factory=list)
+    member_node_ids: list[str] = Field(default_factory=list)
     filesystem_type: str = "unknown"
     version: str = ""
     label: str = ""
@@ -27,6 +44,8 @@ class FilesystemInfo(BaseModel):
     used: Optional[int] = None
     available: Optional[int] = None
     mount_targets: list[str] = Field(default_factory=list)
+    mounts: list[MountInstance] = Field(default_factory=list)
+    subvolumes: list[BtrfsSubvolumeInfo] = Field(default_factory=list)
 
 
 class HealthMetric(BaseModel):
