@@ -397,3 +397,14 @@ Regression tests: `3e34f06ebcdf1180c1247c050dcdd8e9108a7202`.
 Evidence record: [INC-009 implementation evidence](evidence/INC009-implementation.md), section 11.
 
 Exact-commit CI verification for this terminal defect fix is pending. Re-run the interactive terminal review after installing the updated build; this incident does not close the outstanding host/visual acceptance gate.
+
+## Filesystem usage completeness and responsive presentation
+
+The live usage screen's fixed `max_entries=50000` call has been removed. The scanner defaults to a complete traversal without an arbitrary entry ceiling; an explicit positive limit remains available to callers that intentionally request one. Cancellation remains supported, and any explicit limit reached is still reported as a truncated/partial result.
+
+Directory entries are now consumed directly from `os.scandir`, so progress is emitted during enumeration rather than after first building and sorting an entire directory listing. Live metrics include entries examined, files and directories counted, current path, and accumulated apparent/allocated bytes. Final results include elapsed time and make inaccessible paths and excluded nested mountpoints visible.
+
+The usage screen now presents a responsive space-map/directory-breakdown layout, compacting to a stacked arrangement on narrow terminals. It distinguishes apparent size from allocated blocks, displays live and final totals, and explicitly identifies complete versus partial/review-required results. This does not claim Btrfs allocated bytes are unique physical extent consumption.
+
+Evidence and regression tests are recorded in [INC-009 implementation evidence, section 12](evidence/INC009-implementation.md#12-filesystem-usage-scan-completeness-and-presentation). Exact-commit CI run 1082 is pending; host validation and terminal visual review remain outstanding.
+
