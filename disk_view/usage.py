@@ -339,7 +339,9 @@ def scan_directory(
         return directory
 
     try:
-        result_root = walk(root_fd, root_real, os.path.basename(root_real) or root_real)
+        result_root = walk(
+            root_fd, root_real, os.path.basename(root_real) or root_real, root_mount_id,
+        )
     finally:
         os.close(root_fd)
     if progress_callback is not None:
