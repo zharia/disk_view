@@ -941,20 +941,32 @@ class DeviceManager:
             # inventory), and one block node may participate in more than one
             # mount-confirmed filesystem relationship.
             for filesystem in self._filesystems:
+                # Clear the prior observation before sampling. A failed refresh
+                # must never leave yesterday's capacity looking current.
+                filesystem.size = None
+                filesystem.used = None
+                filesystem.available = None
+                filesystem.capacity_issue = ""
                 targets = list(dict.fromkeys(
                     list(filesystem.mount_targets)
                     + [mount.target for mount in filesystem.mounts]
                 ))
                 if not targets:
+                    filesystem.capacity_issue = "No mounted target is available for a capacity observation."
                     continue
                 stats = None
+                failures = []
                 for target in targets:
                     try:
                         stats = os.statvfs(target)
                         break
-                    except OSError:
-                        continue
+                    except OSError as error:
+                        failures.append(f"{target}: {error.strerror or error}")
                 if stats is None:
+                    filesystem.capacity_issue = (
+                        "Capacity unavailable; all known mount targets failed: "
+                        + "; ".join(failures)
+                    )
                     continue
                 block_bytes = stats.f_frsize or stats.f_bsize
                 total = stats.f_blocks * block_bytes
@@ -964,6 +976,9 @@ class DeviceManager:
                     block_bytes <= 0 or total <= 0 or free < 0
                     or available < 0 or free > total or available > free
                 ):
+                    filesystem.capacity_issue = (
+                        "Capacity unavailable; statvfs returned inconsistent values."
+                    )
                     continue
                 used = total - free
                 filesystem.size = total
