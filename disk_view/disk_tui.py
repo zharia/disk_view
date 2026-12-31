@@ -1261,6 +1261,100 @@ class DiskTuiApp(App):
             key=lambda node: min(node.mount_points) if node.mount_points else "",
         )
 
+    def _analytics_local_reference(self, identity, counter, window_seconds):
+        """Compare a device's selected-window median with its preceding retained history.
+
+        The reference is deliberately device-local. Its median and 95th percentile
+        describe observed rates, not a hardware capability or vendor specification.
+        """
+        if counter not in {"read_bytes", "write_bytes"}:
+            raise ValueError("unsupported reference counter")
+        summary = self._analytics.summary(identity, window_seconds)
+        latest = summary.get("latest_sample_timestamp")
+        if latest is None:
+            return {"available": False, "reason": "waiting for samples"}
+
+        current_key = f"{counter}_per_second"
+        current = summary.get(current_key)
+        history_window = (
+            self._analytics.max_samples * self._analytics_sample_interval_seconds
+        )
+        observed = self._analytics.rate_series(identity, counter, history_window)
+        if len(observed) < 2:
+            return {"available": False, "reason": "insufficient retained history"}
+
+        first_timestamp = observed[0][0]
+        preceding_end = latest - window_seconds
+        preceding_span = preceding_end - first_timestamp
+        baseline_window = min(window_seconds, preceding_span)
+        if baseline_window < 60:
+            return {"available": False, "reason": "waiting for a preceding comparison window"}
+
+        baseline_start = preceding_end - baseline_window
+        baseline_values = [
+            value for timestamp, value in observed
+            if baseline_start < timestamp <= preceding_end
+        ]
+        if len(baseline_values) < 12:
+            return {
+                "available": False,
+                "reason": "need at least 12 valid prior intervals",
+                "sample_count": len(baseline_values),
+                "window_seconds": baseline_window,
+                "current": current,
+            }
+
+        ordered = sorted(baseline_values)
+        count = len(ordered)
+        middle = count // 2
+        baseline_median = (
+            ordered[middle] if count % 2
+            else (ordered[middle - 1] + ordered[middle]) / 2
+        )
+        p95 = ordered[round((count - 1) * 0.95)]
+        change_percent = (
+            ((current / baseline_median) - 1) * 100
+            if current is not None and baseline_median > 0 else None
+        )
+        return {
+            "available": True,
+            "current": current,
+            "median": baseline_median,
+            "p95": p95,
+            "change_percent": change_percent,
+            "window_seconds": baseline_window,
+            "sample_count": count,
+        }
+
+    @staticmethod
+    def _format_reference_change(reference):
+        if not reference.get("available"):
+            return "warming"
+        current = reference.get("current")
+        baseline = reference.get("median")
+        if current is None:
+            return "current unavailable"
+        if baseline == 0:
+            return "new activity" if current > 0 else "idle"
+        change = reference.get("change_percent")
+        return "—" if change is None else f"{change:+.0f}%"
+
+    def _aggregate_rate_trace(self, identities, counter, window_seconds):
+        """Sum only timestamps for which every included disk has a valid rate."""
+        series = [
+            dict(self._analytics.rate_series(identity, counter, window_seconds))
+            for identity in identities
+        ]
+        if not series or any(not item for item in series):
+            return ()
+        common_times = set(series[0])
+        for item in series[1:]:
+            common_times.intersection_update(item)
+        return tuple(
+            (timestamp, sum(item[timestamp] for item in series))
+            for timestamp in sorted(common_times)
+        )
+
     def _render_system_analytics(self, window_seconds=300):
         """Render a host overview with explicit aggregation coverage and visual comparisons."""
         panel_box = box.ASCII if terminal_uses_ascii() else box.ROUNDED
