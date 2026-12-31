@@ -970,6 +970,18 @@ class DeviceManager:
                     + [mount.target for mount in filesystem.mounts]
                 ))
                 if not targets:
+                    # Preserve the lsblk-only compatibility path when a
+                    # canonical filesystem record exists but findmnt did not
+                    # contribute mount instances. Do not choose a target from
+                    # a block node with ambiguous filesystem membership.
+                    for member_id in filesystem.member_node_ids:
+                        if member_id in ambiguous_member_ids:
+                            continue
+                        member = self._storage_nodes.get(member_id)
+                        if member is not None:
+                            targets.extend(member.mount_points)
+                    targets = list(dict.fromkeys(targets))
+                if not targets:
                     filesystem.capacity_issue = "No mounted target is available for a capacity observation."
                     continue
                 stats = None
