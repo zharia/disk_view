@@ -763,8 +763,7 @@ class DiskTuiApp(App):
                 children = self._children.get(identity, [])
                 filesystem_identity = (node.filesystem_uuid or "").casefold()
                 if (
-                    filesystem_identity and node.filesystem_type != "unknown"
-                    and filesystem_identity in seen_filesystem_cards
+                    filesystem_identity and filesystem_identity in seen_filesystem_cards
                 ):
                     first_member = seen_filesystem_cards[filesystem_identity]
                     cards.append(Panel(
@@ -780,7 +779,7 @@ class DiskTuiApp(App):
                     ))
                     pending.extend(sorted(children, key=lambda child_id: self._sort_key(child_id, sort_mode)))
                     continue
-                if filesystem_identity and node.filesystem_type != "unknown":
+                if filesystem_identity:
                     seen_filesystem_cards[filesystem_identity] = node.path or node.name
                 if node.is_partition or node.filesystem_type != "unknown" or not children:
                     visual_ids.append(identity)
