@@ -1,5 +1,6 @@
 """Tests for opt-in per-file growth monitoring and VFS event parsing."""
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -42,17 +43,20 @@ class FileGrowthMonitorTests(unittest.TestCase):
             try:
                 from disk_view.file_monitor import FileIdentity, FileSample
                 ident = FileIdentity(1, 42)
+                base = time.time()
                 store.record(tmp, [
-                    FileSample(ident, "/x/file", 100.0, 100, 80, 1),
+                    FileSample(ident, "/x/file", base, 100, 80, 1),
                 ])
                 store.record(tmp, [
-                    FileSample(ident, "/x/file", 110.0, 300, 240, 2),
+                    FileSample(ident, "/x/file", base + 10, 300, 240, 2),
                 ])
                 result = store.growth(tmp, window_seconds=60)
                 self.assertEqual(len(result), 1)
                 self.assertEqual(result[0].delta_bytes, 200)
                 self.assertEqual(result[0].bytes_per_second, 20)
                 self.assertEqual(result[0].percentage, 200)
+                self.assertEqual(result[0].allocated_delta_bytes, 160)
+                self.assertEqual(result[0].allocated_bytes_per_second, 16)
                 self.assertEqual(len(store.history(tmp, ident.key)), 2)
             finally:
                 store.close()
@@ -63,8 +67,9 @@ class FileGrowthMonitorTests(unittest.TestCase):
             try:
                 from disk_view.file_monitor import FileIdentity, FileSample
                 ident = FileIdentity(1, 99)
-                store.record(tmp, [FileSample(ident, "/x/new", 1, 0, 0, 0)])
-                store.record(tmp, [FileSample(ident, "/x/new", 2, 10, 8, 1)])
+                base = time.time()
+                store.record(tmp, [FileSample(ident, "/x/new", base, 0, 0, 0)])
+                store.record(tmp, [FileSample(ident, "/x/new", base + 1, 10, 8, 1)])
                 self.assertIsNone(store.growth(tmp, window_seconds=10)[0].percentage)
             finally:
                 store.close()
@@ -73,9 +78,10 @@ class FileGrowthMonitorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             store = GrowthStore(Path(tmp) / "history.sqlite3")
             try:
+                base = time.time() - 1200
                 for timestamp, free in ((0, 9000), (600, 8000), (1200, 7000)):
                     store.record(tmp, [], capacity=(10000, 10000 - free, free),
-                                 sampled_at=timestamp + 100000)
+                                 sampled_at=base + timestamp)
                 result = store.capacity_forecast(tmp)
                 self.assertTrue(result["available"])
                 self.assertEqual(result["quality"], "medium")
