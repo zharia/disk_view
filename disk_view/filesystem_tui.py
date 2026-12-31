@@ -54,7 +54,10 @@ class FilesystemScreen(Screen):
         selected_filesystem_node = None
         for filesystem in sorted(self.filesystems, key=lambda item: (item.filesystem_type, item.identity)):
             uuid = filesystem.uuid or "UUID unavailable"
-            label = f"{filesystem.filesystem_type.upper()}  ·  {uuid}  ·  {len(filesystem.mount_targets)} mount(s)"
+            label = (
+                f"{filesystem.filesystem_type.upper()}  ·  {uuid}  ·  "
+                f"{len(filesystem.mounts)} mount instance(s)"
+            )
             fs_node = tree.root.add(label, data={"kind": "filesystem", "filesystem": filesystem})
             fs_node.expand()
             if self.selected_node_id in filesystem.member_node_ids:
