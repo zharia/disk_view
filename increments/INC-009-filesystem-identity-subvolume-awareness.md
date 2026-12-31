@@ -382,7 +382,18 @@ The latest presentation pass also wires `StorageNode.capacity_issue` into the sh
 
 The mountinfo metadata-preservation, lsblk-only navigator-root fallback, stacked-root refusal, and exact capacity-status propagation changes passed run 1037 on Python 3.10–3.13 (244 tests per version). Live-host and terminal acceptance remain outstanding.
 
-The no-`findmnt` fallback now also retains a mounted block node whose filesystem type and UUID are both unknown. Its source path becomes an explicitly inferred identity; the navigator shows the mount root as unknown rather than dropping the mounted filesystem. Regression: `test_unknown_mounted_block_signature_remains_navigable_without_findmnt`. Commits: `e68e65ec28a10093b4b266afe903af1fef0bb09e`, `c23886e3ebf2d7d6b4b1578c98f0864c7db569a5`. Exact-commit CI pending.
+The no-`findmnt` fallback now also retains a mounted block node whose filesystem type and UUID are both unknown. Its source path becomes an explicitly inferred identity; the navigator shows the mount root as unknown rather than dropping the mounted filesystem. Regression: `test_unknown_mounted_block_signature_remains_navigable_without_findmnt`. Commits: `e68e65ec28a10093b4b266afe903af1fef0bb09e`, `c23886e3ebf2d7d6b4b1578c98f0864c7db569a5`. The host evidence collector and unknown-mounted-filesystem fallback passed run 1055 on Python 3.10–3.13 (245 tests per version), with Ruff, compilation and package checks successful.
 
 
 A local read-only host evidence collector has been added at `scripts/inc009_host_audit.py` (commit `63a97011ccb3c453b3e0284e96fbede6eda41f7d`). Run it from the repository root with `python scripts/inc009_host_audit.py --output inc009-host-evidence.json`. It captures `lsblk`, `findmnt`, `/proc/self/mountinfo`, the application's canonical filesystem/member/capacity records, and read-only Btrfs filesystem/subvolume listings. It performs no mount or filesystem mutation, does not collect device serial numbers, writes the report with mode 0600, and never uploads it. The report still contains device paths, mount paths, UUIDs and subvolume names; review/redact before sharing. This automates evidence collection, not the interactive terminal review or acceptance decision. The collector passed run 1055 (245 tests per Python version, Ruff and packaging checks).
+
+
+## Live terminal defect — tree-node payload validation
+
+A live `disk-view` launch exposed a Textual structural-node payload (dictionary) being used as a storage-inventory dictionary key during highlight handling. The same unsafe assumption was present in expanded-node restoration and tree-node ID mapping. All three consumers now pass payloads through `storage_identity_from_tree_data`, which accepts only known string storage IDs. Regression coverage is in `tests/test_tree_node_payloads.py`.
+
+Implementation: `efbf0c7b442c64851cce1b2a975ee2ed5d72e1f0`.
+Regression tests: `3e34f06ebcdf1180c1247c050dcdd8e9108a7202`.
+Evidence record: [INC-009 implementation evidence](evidence/INC009-implementation.md), section 11.
+
+Exact-commit CI verification for this terminal defect fix is pending. Re-run the interactive terminal review after installing the updated build; this incident does not close the outstanding host/visual acceptance gate.
