@@ -796,6 +796,19 @@ class DeviceManager:
                             partition.available_size = available
                             partition.capacity_issue = ""
                             partition.free_size_str = self._human_bytes(free)
+            # Capacity belongs to the filesystem identity, not to each member
+            # device or mount instance. Copy one valid observation only.
+            for filesystem in self._filesystems:
+                for member_id in filesystem.member_node_ids:
+                    member = self._storage_nodes.get(member_id)
+                    if member is None or not member.mount_points:
+                        continue
+                    if member.filesystem_size is None or member.filesystem_size <= 0:
+                        continue
+                    filesystem.size = member.filesystem_size
+                    filesystem.used = member.filesystem_used
+                    filesystem.available = member.filesystem_available
+                    break
         return updated
 
     def read_io_metrics(self, sysfs_root="/sys/class/block"):
