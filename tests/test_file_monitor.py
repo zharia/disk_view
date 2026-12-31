@@ -72,7 +72,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 store.record(tmp, [FileSample(ident, "/x/new", base + 1, 10, 8, 1)])
                 self.assertIsNone(store.growth(tmp, window_seconds=10)[0].percentage)
             finally:
-                store.close()
+                store.clear()
 
     def test_capacity_forecast_requires_sustained_in_session_free_space_decline(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,7 +88,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 self.assertAlmostEqual(result["consumption_bytes_per_second"], 1000 / 600)
                 self.assertAlmostEqual(result["time_to_full_seconds"], 7000 / (1000 / 600))
             finally:
-                store.close()
+                store.clear()
 
     def test_history_is_bounded_and_volatile(self):
         from disk_view.file_monitor import FileIdentity, FileSample
