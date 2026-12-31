@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 
-from disk_view.file_monitor import BpftraceObserver, sample_filesystem
+from disk_view.file_monitor import BpftraceObserver, _filesystem_type_for_path, sample_filesystem
 
 
 def _proc_metrics(pid: int) -> dict:
@@ -261,13 +261,18 @@ def _run_btrfs_probe() -> dict:
                 same_device = os.stat(mountpoint).st_dev == os.stat(mounted_child).st_dev
                 child_mount_status = "PASS (same device)" if same_device else "PASS (different device)"
 
+            root_type = _filesystem_type_for_path(mountpoint)
+            nested_inode = nested.stat().st_ino
+            nested_is_mount = os.path.ismount(nested)
             samples, status = sample_filesystem(mountpoint)
             names = {Path(item.path).name for item in samples}
             expected_excluded = 2 if child_mounted else 1
             if (not status["complete"] or
                     status["excluded_subvolumes"] != expected_excluded):
                 raise RuntimeError(
-                    f"Btrfs sample incomplete or subvolume boundary not counted: {status}"
+                    "Btrfs sample incomplete or subvolume boundary not counted: "
+                    f"root_type={root_type}, nested_inode={nested_inode}, "
+                    f"nested_is_mount={nested_is_mount}, status={status}"
                 )
             if "must-not-appear.bin" in names or "mounted-must-not-appear.bin" in names:
                 raise RuntimeError(f"nested Btrfs contents leaked into selected-root sample: {names}")
