@@ -240,11 +240,12 @@ class FileGrowthMonitorTests(unittest.TestCase):
         failed = subprocess.CompletedProcess(
             args=[], returncode=1, stdout="", stderr="unknown tracepoint"
         )
-        with patch("disk_view.file_monitor.subprocess.run", return_value=failed):
+        with patch("disk_view.file_monitor.subprocess.run", return_value=failed) as run:
             with patch("disk_view.file_monitor.subprocess.Popen") as popen:
                 with self.assertRaisesRegex(RuntimeError, "probe compilation failed"):
                     observer.start()
                 popen.assert_not_called()
+                self.assertIn("--dry-run", run.call_args.args[0])
 
     def test_bpftrace_probe_compile_success_starts_observer(self):
         observer = BpftraceObserver.__new__(BpftraceObserver)
