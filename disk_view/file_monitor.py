@@ -49,6 +49,8 @@ class GrowthRecord:
     percentage: float | None
     acceleration_bytes_per_second2: float | None
     elapsed_seconds: float
+    allocated_delta_bytes: int = 0
+    allocated_bytes_per_second: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -134,12 +136,11 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
 class GrowthStore:
     """Bounded SQLite history for file samples; writes only when explicitly used."""
 
-    def __init__(self, path: str | os.PathLike, *, max_samples_per_file: int = 288):
+    def __init__(self, path: str | os.PathLike, *, max_samples_per_file: int = 288,\n                 max_total_samples: int = 1_000_000):
         if isinstance(max_samples_per_file, bool) or max_samples_per_file < 2:
             raise ValueError("max_samples_per_file must be at least 2")
         self.path = os.fspath(path)
-        self.max_samples_per_file = int(max_samples_per_file)
-        self._lock = threading.RLock()
+        if isinstance(max_total_samples, bool) or max_total_samples < 2:\n            raise ValueError("max_total_samples must be at least 2")\n        self.max_samples_per_file = int(max_samples_per_file)\n        self.max_total_samples = int(max_total_samples)\n        self._lock = threading.RLock()
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
         self._connection = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         try:
@@ -210,13 +211,13 @@ class GrowthStore:
             grouped.setdefault(identity, []).append((path, timestamp, size))
         output = []
         for identity, points in grouped.items():
-            latest_path, latest_time, latest_size = points[-1]
+            latest_path, latest_time, latest_size, latest_allocated = points[-1]
             eligible = [p for p in points if latest_time - p[1] <= window_seconds]
             eligible = list({point[1]: point for point in eligible}.values())
             eligible.sort(key=lambda point: point[1])
             if len(eligible) < 2:
                 continue
-            first_size, first_time = eligible[0][2], eligible[0][1]
+            first_size, first_allocated, first_time = eligible[0][2], eligible[0][3], eligible[0][1]
             elapsed = latest_time - first_time
             if elapsed <= 0:
                 continue
