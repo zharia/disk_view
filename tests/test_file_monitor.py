@@ -196,6 +196,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
             (nested / "foreign.bin").write_bytes(b"not part of this subvolume")
             (root / "local.bin").write_bytes(b"local")
             real_lstat = os.lstat
+            real_ismount = os.path.ismount
 
             def fake_lstat(path):
                 result = real_lstat(path)
@@ -207,10 +208,17 @@ class FileGrowthMonitorTests(unittest.TestCase):
                     )
                 return result
 
+            def fake_ismount(path):
+                if os.fspath(path) == str(nested):
+                    return True
+                return real_ismount(path)
+
             with patch("disk_view.file_monitor._filesystem_type_for_path",
                        return_value="btrfs"):
                 with patch("disk_view.file_monitor.os.lstat", side_effect=fake_lstat):
-                    samples, status = sample_filesystem(root)
+                    with patch("disk_view.file_monitor.os.path.ismount",
+                               side_effect=fake_ismount):
+                        samples, status = sample_filesystem(root)
             self.assertTrue(status["complete"])
             self.assertEqual(status["excluded_subvolumes"], 1)
             self.assertEqual([Path(item.path).name for item in samples], ["local.bin"])
