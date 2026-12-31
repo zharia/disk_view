@@ -136,11 +136,14 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
 class GrowthStore:
     """Bounded SQLite history for file samples; writes only when explicitly used."""
 
-    def __init__(self, path: str | os.PathLike, *, max_samples_per_file: int = 288,\n                 max_total_samples: int = 1_000_000):
+    def __init__(self, path: str | os.PathLike, *, max_samples_per_file: int = 288,
+                 max_total_samples: int = 1_000_000):
         if isinstance(max_samples_per_file, bool) or max_samples_per_file < 2:
             raise ValueError("max_samples_per_file must be at least 2")
         self.path = os.fspath(path)
-        if isinstance(max_total_samples, bool) or max_total_samples < 2:\n            raise ValueError("max_total_samples must be at least 2")\n        self.max_samples_per_file = int(max_samples_per_file)\n        self.max_total_samples = int(max_total_samples)\n        self._lock = threading.RLock()
+        if isinstance(max_total_samples, bool) or max_total_samples < 2:
+            raise ValueError("max_total_samples must be at least 2")
+        self.max_samples_per_file = int(max_samples_per_file)\n        self.max_total_samples = int(max_total_samples)\n        self._lock = threading.RLock()
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
         self._connection = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         try:
@@ -195,6 +198,15 @@ class GrowthStore:
                     ) WHERE rank > ?
                 )
             """, (root, self.max_samples_per_file))
+            count = self._connection.execute("SELECT COUNT(*) FROM file_samples").fetchone()[0]
+            excess = count - self.max_total_samples
+            if excess > 0:
+                self._connection.execute(
+                    "DELETE FROM file_samples WHERE id IN "
+                    "(SELECT id FROM file_samples ORDER BY sampled_at ASC LIMIT ?)",
+                    (excess,),
+                )
+
 
     def growth(self, root: str, *, window_seconds: float = 3600,
                limit: int = 50) -> list[GrowthRecord]:
@@ -202,13 +214,13 @@ class GrowthStore:
             raise ValueError("window_seconds and limit must be positive")
         with self._lock:
             rows = self._connection.execute(
-                """SELECT identity, path, sampled_at, apparent_bytes
+                """SELECT identity, path, sampled_at, apparent_bytes, allocated_bytes
                    FROM file_samples WHERE root=? ORDER BY identity, sampled_at""",
                 (root,),
             ).fetchall()
-        grouped: dict[str, list[tuple[str, float, int]]] = {}
-        for identity, path, timestamp, size in rows:
-            grouped.setdefault(identity, []).append((path, timestamp, size))
+        grouped: dict[str, list[tuple[str, float, int, int]]] = {}
+        for identity, path, timestamp, size, allocated in rows:
+            grouped.setdefault(identity, []).append((path, timestamp, size, allocated))
         output = []
         for identity, points in grouped.items():
             latest_path, latest_time, latest_size, latest_allocated = points[-1]
@@ -222,7 +234,9 @@ class GrowthStore:
             if elapsed <= 0:
                 continue
             delta = latest_size - first_size
+            allocated_delta = latest_allocated - first_allocated
             rate = delta / elapsed
+            allocated_rate = allocated_delta / elapsed
             percentage = delta * 100 / first_size if first_size > 0 else None
             acceleration = None
             if len(eligible) >= 3:
@@ -233,7 +247,8 @@ class GrowthStore:
                 if first_rate is not None and second_rate is not None:
                     acceleration = (second_rate - first_rate) / max(1.0, (d[1] - a[1]) / 2)
             output.append(GrowthRecord(identity, latest_path, first_size,
-                latest_size, delta, rate, percentage, acceleration, elapsed))
+                latest_size, delta, rate, percentage, acceleration, elapsed,
+                allocated_delta, allocated_rate))
         return sorted(output, key=lambda item: item.bytes_per_second, reverse=True)[:limit]
 
     def history(self, root: str, identity: str) -> list[dict]:
