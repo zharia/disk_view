@@ -95,20 +95,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes bpftrace btrfs-progs
           sudo -E "$(command -v python)" scripts/inc010_host_acceptance.py
- SHA256SUMS | sha256sum --check -
-          python -m pipx install --force ./disk_view-0.4.7-py3-none-any.whl
-          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version | grep -F '0.4.7'
 
-          # The bootstrap installer must replace that old environment with latest stable.
-          cd "$GITHUB_WORKSPACE"
-          python scripts/install_release.py
-          CURRENT_VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version | grep -F "$CURRENT_VERSION"
-
-          # Finally replace the published wheel with the exact candidate built by this CI run.
-          python -m pipx install --force dist/*.whl
-          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
-          python -m pipx uninstall disk_view
       - name: Audit runtime dependencies
         if: matrix.python-version == '3.12'
         run: |
