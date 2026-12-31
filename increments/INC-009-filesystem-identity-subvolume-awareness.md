@@ -252,6 +252,18 @@ Milestones are sequential quality gates. Sprint labels indicate order, not calen
 - Confirm the application makes no mount or filesystem mutations.
 - Record unavailable environments and limitations; do not claim multi-device live acceptance without a suitable host.
 
+**Read-only live-host comparison procedure**
+
+On a Btrfs host, capture the following from a mounted Btrfs target (for example `/`):
+
+```bash
+findmnt --json --list --output SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT,ID,MAJ:MIN
+btrfs filesystem show --raw /
+btrfs subvolume list -a /
+```
+
+Then open Disk View's filesystem navigator with `f`. Compare the canonical UUID, member devices, mount IDs/targets, subvolume IDs/paths and filesystem-wide capacity. Select each mounted subvolume and run `u`; confirm the displayed root matches the selected mount. Check that a repeated mount of the same subvolume is not counted twice, and that stacked mounts sharing a target are shown separately but refused for path-based scanning. Do not run mount, unmount, delete, snapshot, balance, scrub or repair operations as part of this acceptance procedure.
+
 **M6 acceptance gate**
 - [ ] Synthetic tests cover the identity, mount, subvolume and accounting cases listed above.
 - [ ] Existing non-Btrfs behaviour and all current regression tests pass.
