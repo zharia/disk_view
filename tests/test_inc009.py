@@ -324,6 +324,28 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertIsNone(node.filesystem_available)
         self.assertIsNone(node.filesystem_use_percent)
 
+    def test_canonical_filesystem_uses_lsblk_mountpoint_when_findmnt_is_absent(self):
+        from disk_view.models import FilesystemInfo
+        node = self.node("node-a", "/dev/sda2", "lsblk-only-uuid")
+        node.mount_points = ["/mnt/legacy"]
+        filesystem = FilesystemInfo(
+            identity="uuid:lsblk-only-uuid", uuid="lsblk-only-uuid",
+            filesystem_type="ext4", member_node_ids=[node.id],
+        )
+        self.manager._storage_nodes = {node.id: node}
+        self.manager._filesystems = [filesystem]
+        stats = SimpleNamespace(
+            f_frsize=4096, f_bsize=4096, f_blocks=100,
+            f_bfree=25, f_bavail=20,
+        )
+        with patch("disk_view.disk_utils.os.statvfs", return_value=stats) as statvfs:
+            updated = self.manager.refresh_filesystem_capacity()
+        self.assertEqual(updated, 1)
+        statvfs.assert_called_once_with("/mnt/legacy")
+        self.assertEqual(filesystem.size, 409600)
+        self.assertEqual(filesystem.capacity_issue, "")
+        self.assertEqual(node.filesystem_size, 409600)
+
     def test_mount_only_filesystem_capacity_is_sampled_without_block_members(self):
         from disk_view.models import FilesystemInfo, MountInstance
         filesystem = FilesystemInfo(
