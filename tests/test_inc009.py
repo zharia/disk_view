@@ -9,6 +9,7 @@ from unittest.mock import patch
 from disk_view.disk_utils import DeviceManager
 from disk_view.models import BtrfsSubvolumeInfo, FilesystemInfo, MountInstance, StorageNode
 from disk_view.filesystem_tui import FilesystemScreen
+from disk_view.disk_tui import DiskTuiApp, device_manager
 
 
 class FilesystemIdentityTests(unittest.TestCase):
@@ -166,6 +167,26 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.manager._discover_btrfs_subvolumes([filesystem])
         self.assertEqual(filesystem.subvolumes, [])
         self.assertFalse(self.manager.capabilities["btrfs_subvolume_list"])
+
+    def test_aggregate_analytics_deduplicates_multi_device_filesystems_by_uuid(self):
+        first = self.node("node-a", "/dev/sda2", "ABC-UUID")
+        second = self.node("node-b", "/dev/sdb2", "abc-uuid")
+        third = self.node("node-c", "/dev/sdc2", "other-uuid")
+        first.mount_points = ["/"]
+        second.mount_points = ["/home"]
+        third.mount_points = ["/data"]
+        second.filesystem_size = 1000
+        second.filesystem_used = 500
+        app = DiskTuiApp()
+        with patch.object(
+            device_manager, "_storage_nodes",
+            {first.id: first, second.id: second, third.id: third},
+        ):
+            result = app._analytics_unique_mounted_filesystems()
+        self.assertEqual(len(result), 2)
+        by_uuid = {node.filesystem_uuid.casefold(): node for node in result}
+        self.assertEqual(by_uuid["abc-uuid"].id, "node-b")
+        self.assertEqual(by_uuid["other-uuid"].id, "node-c")
 
     def test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value(self):
         from disk_view.models import FilesystemInfo
