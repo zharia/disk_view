@@ -661,9 +661,19 @@ class DeviceManager:
                 if subvolume_id is None:
                     continue
                 existing = known.get(subvolume_id)
+                if existing is None:
+                    normalised_path = path.strip("/")
+                    existing = next((
+                        item for item in filesystem.subvolumes
+                        if item.path.strip("/") == normalised_path
+                    ), None)
                 if existing is not None:
+                    existing.subvolume_id = subvolume_id
+                    existing.identity = f"{filesystem.identity}:subvol:{subvolume_id}"
                     if not existing.path:
                         existing.path = path
+                    existing.mounted = bool(existing.mounted or existing.mount_targets)
+                    known[subvolume_id] = existing
                     continue
                 filesystem.subvolumes.append(BtrfsSubvolumeInfo(
                     identity=f"{filesystem.identity}:subvol:{subvolume_id}",
