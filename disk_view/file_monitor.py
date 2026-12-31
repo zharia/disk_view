@@ -438,7 +438,7 @@ kprobe:vfs_write
             return {"available": False, "reason": "bpftrace is not installed"}
         try:
             result = subprocess.run([executable, "--version"], capture_output=True,
-                                    text=True, timeout=3, check=False)
+                                    text=True, timeout=10, check=False)
             return {"available": result.returncode == 0, "executable": executable,
                     "version": (result.stdout or result.stderr).strip(),
                     "reason": None if result.returncode == 0 else "bpftrace version check failed"}
