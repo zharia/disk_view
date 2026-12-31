@@ -1197,7 +1197,7 @@ class DiskTuiApp(App):
         for node in device_manager.storage_nodes.values():
             if not node.mount_points:
                 continue
-            identity = node.filesystem_uuid or node.path or node.id
+            identity = node.filesystem_uuid.casefold() if node.filesystem_uuid else (node.path or node.id)
             current = unique.get(identity)
             if current is None:
                 unique[identity] = node
