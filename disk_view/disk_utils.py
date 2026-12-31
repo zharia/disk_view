@@ -537,7 +537,7 @@ class DeviceManager:
                     mount.filesystem_identity = "source:" + (node.path or node.id)
 
     def _build_filesystems(self, nodes, mounts):
-        """Build filesystem records by canonical UUID, retaining all mount/member edges."""
+        """Build filesystem records by canonical identity, retaining all mount/member edges."""
         filesystems = {}
         node_filesystems = {}
         mount_identities_by_source = {}
@@ -567,7 +567,7 @@ class DeviceManager:
             if fstype in self.NON_FILESYSTEM_SIGNATURES:
                 continue
             uuid = (node.filesystem_uuid or "").strip()
-            if fstype in ("", "unknown") and not uuid:
+            if fstype in ("", "unknown") and not uuid and not node.mount_points:
                 continue
             # When mount records for any alias of one source assert different
             # identities, an unlabelled block signature cannot disambiguate
