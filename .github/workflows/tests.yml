@@ -62,15 +62,25 @@ jobs:
           export PIPX_MAN_DIR="$RUNNER_TEMP/pipx-man"
           export PIPX_DEFAULT_PYTHON="/usr/bin/python3"
 
-          # Exercise a genuine version transition, not a reinstall of the same wheel.
-          # v0.4.7 is the stable release immediately preceding the current v0.4.8.
+          # Install the preceding stable release, then upgrade through the bootstrap.
           mkdir -p "$RUNNER_TEMP/disk-view-old-release"
           cd "$RUNNER_TEMP/disk-view-old-release"
-          curl --fail --silent --show-error --location --output SHA256SUMS \
-            https://github.com/zharia/disk_view/releases/download/v0.4.7/SHA256SUMS
-          curl --fail --silent --show-error --location --output disk_view-0.4.7-py3-none-any.whl \
-            https://github.com/zharia/disk_view/releases/download/v0.4.7/disk_view-0.4.7-py3-none-any.whl
-          grep 'disk_view-0.4.7-py3-none-any.whl
+          curl --fail --silent --show-error --location --output SHA256SUMS https://github.com/zharia/disk_view/releases/download/v0.4.7/SHA256SUMS
+          curl --fail --silent --show-error --location --output disk_view-0.4.7-py3-none-any.whl https://github.com/zharia/disk_view/releases/download/v0.4.7/disk_view-0.4.7-py3-none-any.whl
+          sha256sum --check --ignore-missing SHA256SUMS
+          python -m pipx install --force ./disk_view-0.4.7-py3-none-any.whl
+          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version | grep -F '0.4.7'
+
+          # The bootstrap installer must replace that old environment with latest stable.
+          cd "$GITHUB_WORKSPACE"
+          python scripts/install_release.py
+          CURRENT_VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version | grep -F "$CURRENT_VERSION"
+
+          # Replace the published wheel with the exact candidate built by this CI run.
+          python -m pipx install --force dist/*.whl
+          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
+          python -m pipx uninstall disk_view
       - name: Audit runtime dependencies
         if: matrix.python-version == '3.12'
         run: |
