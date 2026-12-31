@@ -1,6 +1,6 @@
 # INC-009 — Filesystem Identity and Subvolume Awareness
 
-**Status:** Implementation in progress; canonical cross-view, capacity freshness, stacked-mount refusal, no-findmnt fallback and capacity-status propagation are CI-verified through `c23886e3` (run 1048); live-host, terminal and independent review acceptance outstanding  
+**Status:** Implementation in progress; canonical cross-view, capacity freshness, stacked-mount refusal, no-findmnt fallback and capacity-status propagation are CI-verified through run 1048; usage scan completeness and responsive screen improvements are CI-verified through run 1097 (252 tests on Python 3.10–3.13); live-host, terminal and independent review acceptance outstanding  
 **Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
 **Priority:** Correctness and storage-model integrity  
 **Scope owner:** Disk View storage model
