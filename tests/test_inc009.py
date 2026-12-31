@@ -313,7 +313,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(filesystem.used, 491520)
         self.assertEqual(filesystem.available, 286720)
 
-    def test_ambiguous_block_member_does_not_receive_last_filesystem_capacity(self):
+    def test_conflicting_mount_identities_remain_unlinked_and_capacity_separate(self):
         node = self.node("node-a", "/dev/sda2", "")
         mounts = [
             MountInstance(
@@ -347,6 +347,8 @@ class FilesystemIdentityTests(unittest.TestCase):
         by_uuid = {filesystem.uuid: filesystem for filesystem in filesystems}
         self.assertEqual(by_uuid["first-fs"].size, 409600)
         self.assertEqual(by_uuid["second-fs"].size, 819200)
+        self.assertEqual(by_uuid["first-fs"].member_node_ids, [])
+        self.assertEqual(by_uuid["second-fs"].member_node_ids, [])
         self.assertIsNone(node.filesystem_size)
         self.assertIsNone(node.filesystem_used)
         self.assertIsNone(node.filesystem_available)
