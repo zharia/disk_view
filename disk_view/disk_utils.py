@@ -973,6 +973,10 @@ class DeviceManager:
                         member = self._storage_nodes.get(member_id)
                         if member is not None and member_id not in ambiguous_member_ids:
                             member.capacity_issue = filesystem.capacity_issue
+                            for partitions in self._partitions.values():
+                                for partition in partitions:
+                                    if partition.path == member.path:
+                                        partition.capacity_issue = filesystem.capacity_issue
                     continue
                 stats = None
                 failures = []
@@ -991,6 +995,10 @@ class DeviceManager:
                         member = self._storage_nodes.get(member_id)
                         if member is not None and member_id not in ambiguous_member_ids:
                             member.capacity_issue = filesystem.capacity_issue
+                            for partitions in self._partitions.values():
+                                for partition in partitions:
+                                    if partition.path == member.path:
+                                        partition.capacity_issue = filesystem.capacity_issue
                     continue
                 block_bytes = stats.f_frsize or stats.f_bsize
                 total = stats.f_blocks * block_bytes
@@ -1007,6 +1015,10 @@ class DeviceManager:
                         member = self._storage_nodes.get(member_id)
                         if member is not None and member_id not in ambiguous_member_ids:
                             member.capacity_issue = filesystem.capacity_issue
+                            for partitions in self._partitions.values():
+                                for partition in partitions:
+                                    if partition.path == member.path:
+                                        partition.capacity_issue = filesystem.capacity_issue
                     continue
                 used = total - free
                 filesystem.size = total
