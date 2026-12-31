@@ -89,7 +89,12 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
         samples.append(FileSample(identity, str(root_path), sample_time,
             root_stat.st_size, root_stat.st_blocks * 512, root_stat.st_mtime_ns))
         seen = 1
-    for current, dirs, files in (() if root_is_file else os.walk(\n        root_path, topdown=True, followlinks=False,\n        onerror=lambda exc: issues.append({\n            "path": exc.filename or str(root_path), "error": str(exc)\n        }),\n    )):
+    for current, dirs, files in (() if root_is_file else os.walk(
+        root_path, topdown=True, followlinks=False,
+        onerror=lambda exc: issues.append({
+            "path": exc.filename or str(root_path), "error": str(exc)
+        }),
+    )):
         if cancel_event.is_set():
             break
         kept_dirs = []
@@ -143,7 +148,9 @@ class GrowthStore:
         self.path = os.fspath(path)
         if isinstance(max_total_samples, bool) or max_total_samples < 2:
             raise ValueError("max_total_samples must be at least 2")
-        self.max_samples_per_file = int(max_samples_per_file)\n        self.max_total_samples = int(max_total_samples)\n        self._lock = threading.RLock()
+        self.max_samples_per_file = int(max_samples_per_file)
+        self.max_total_samples = int(max_total_samples)
+        self._lock = threading.RLock()
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
         self._connection = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         try:
@@ -198,6 +205,14 @@ class GrowthStore:
                     ) WHERE rank > ?
                 )
             """, (root, self.max_samples_per_file))
+            count = self._connection.execute("SELECT COUNT(*) FROM file_samples").fetchone()[0]
+            excess = count - self.max_total_samples
+            if excess > 0:
+                self._connection.execute(
+                    "DELETE FROM file_samples WHERE id IN "
+                    "(SELECT id FROM file_samples ORDER BY sampled_at ASC LIMIT ?)",
+                    (excess,),
+                )
             count = self._connection.execute("SELECT COUNT(*) FROM file_samples").fetchone()[0]
             excess = count - self.max_total_samples
             if excess > 0:
