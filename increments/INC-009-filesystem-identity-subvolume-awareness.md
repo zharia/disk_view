@@ -1,6 +1,6 @@
 # INC-009 — Filesystem Identity and Subvolume Awareness
 
-**Status:** Implementation in progress; canonical cross-view work is CI-verified through `5d07fa8a`; latest capacity-projection and stacked-mount scanner corrections await exact-commit verification; live-host acceptance outstanding  
+**Status:** Implementation in progress; canonical cross-view, capacity freshness, stacked-mount refusal, no-findmnt fallback and capacity-status propagation are CI-verified through `3d5e650e` (run 1037); live-host, terminal and independent review acceptance outstanding  
 **Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
 **Priority:** Correctness and storage-model integrity  
 **Scope owner:** Disk View storage model
@@ -335,11 +335,14 @@ Latest cross-view audit and implementation:
 
 - The topology detail panel now resolves filesystem relationships through canonical member_node_ids first. UUID matching is retained only as a unique compatibility fallback, preventing fallback-identity records from disappearing and avoiding arbitrary selection where UUID matches are ambiguous.
 - Host analytics now includes mounted canonical filesystem records even when no block-device member was resolved. Such remote, virtual or mount-only filesystems receive one synthetic display record keyed by the canonical filesystem identity, so their filesystem-wide capacity is not omitted.
-- Canonical members remain eligible for aggregate capacity when the older node-level mount-point projection is absent; FilesystemInfo.mount_targets is authoritative for the displayed targets.\n- The visual overview now deduplicates shared filesystem capacity through canonical member relationships, including fallback identities; UUID is used only where it identifies exactly one canonical filesystem. Ambiguous membership is left unmerged rather than guessed.
+- Canonical members remain eligible for aggregate capacity when the older node-level mount-point projection is absent; FilesystemInfo.mount_targets is authoritative for the displayed targets.
+- The visual overview now deduplicates shared filesystem capacity through canonical member relationships, including fallback identities; UUID is used only where it identifies exactly one canonical filesystem. Ambiguous membership is left unmerged rather than guessed.
 - Added regression tests: test_mount_only_filesystem_is_included_in_aggregate_capacity, test_canonical_member_is_retained_without_node_mountpoint_projection and test_visual_overview_deduplicates_by_fallback_canonical_identity.
 
 Implementation commits: e403c2171231b04825b016e8c5462ad1c28c802b and bdc29ba1c46e2e099353bd511977929b1fb72d44. Regression-test commits: a7e9237003f2aab8d9e591f76b001b9f2f0dae04 and 73d1f5165586770df45e51187a71078904cb728a. The implementation, visual regression fixture and increment documentation passed [Tests — run 989](https://github.com/zharia/disk_view/actions/runs/52955981719): all four Python versions, 234 tests each, plus static checks and packaging. The later evidence-packet-only commit is being checked separately; live Btrfs host and terminal acceptance remain outstanding.
-\nThe first CI execution after the visual overview change exposed an obsolete regression fixture that patched block nodes but omitted the canonical FilesystemInfo inventory. The new visual logic correctly relies on canonical membership; the fixture now supplies the multi-device filesystem and its two member IDs, preserving the intended assertion against the current data contract. This is a test-fixture correction, not a relaxation of the implementation.\n
+
+The first CI execution after the visual overview change exposed an obsolete regression fixture that patched block nodes but omitted the canonical FilesystemInfo inventory. The new visual logic correctly relies on canonical membership; the fixture now supplies the multi-device filesystem and its two member IDs, preserving the intended assertion against the current data contract. This is a test-fixture correction, not a relaxation of the implementation.
+
 
 Latest implementation continuation:
 
@@ -354,7 +357,7 @@ Latest cross-view continuation (CI pending):
 - Capacity observation failures now propagate the same reason through canonical filesystem, block-node and legacy partition projections; successful refresh clears the issue. The topology detail view therefore reports the actual failed observation rather than only a generic missing-capacity warning.
 - Analytics projections are now uniquely keyed by canonical filesystem identity even when one block node appears in multiple filesystem records. The aggregate capacity panel explicitly counts unavailable observations and displays representative failure reasons.
 - Added regression coverage for ambiguous-member analytics projection and exact capacity-failure propagation.
-- Current commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`, `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. Exact-commit CI pending.
+- Current commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`, `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. These changes passed run 1037 on Python 3.10–3.13 (244 tests per version), with Ruff and package checks successful.
 
 
 CI findings and corrections for the capacity-status propagation pass:
