@@ -200,6 +200,7 @@ Disk View is developed incrementally, with correctness and trustworthy inventory
 | **INC-003** | TUI interaction and storage overview |
 | **INC-004** | Filesystem usage analysis |
 | **INC-005** | Advanced and safe storage operations |
+| **INC-009** | Filesystem identity and subvolume awareness |
 
 Each increment is divided into sprints with deliverables and testable acceptance criteria.
 
