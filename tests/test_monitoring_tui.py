@@ -63,14 +63,19 @@ class MonitoringScreenTests(unittest.IsolatedAsyncioTestCase):
         stopped = threading.Event()
 
         class EmptyStream:
+            def __init__(self):
+                self.closed = threading.Event()
+
             def readline(self):
+                self.closed.wait(timeout=5)
                 return ""
 
         class FakeProcess:
-            stdout = EmptyStream()
+            def __init__(self):
+                self.stdout = EmptyStream()
 
             def poll(self):
-                return None
+                return -15 if self.stdout.closed.is_set() else None
 
         class FakeObserver:
             def __init__(self):
@@ -81,6 +86,8 @@ class MonitoringScreenTests(unittest.IsolatedAsyncioTestCase):
                 return self.process
 
             def stop(self):
+                if self.process is not None:
+                    self.process.stdout.closed.set()
                 self.process = None
                 stopped.set()
 
