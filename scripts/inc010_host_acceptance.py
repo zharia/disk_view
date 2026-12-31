@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Optional real-Linux acceptance probes for INC-010.
+
+The script writes only short-lived test workload files in temporary directories.
+It never persists monitoring samples or reports. Unsupported kernel/container
+capabilities are reported as SKIP rather than represented as successful tests.
+"""
+from __future__ import annotations
+
+import json
+import mmap
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+from disk_view.file_monitor import BpftraceObserver, sample_filesystem
+
+
+def _proc_metrics(pid: int) -> dict:
+    """Best-effort observer CPU and resident-memory snapshot from procfs."""
+    try:
+        status = Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split()
+        rss = re.search(r"^VmRSS:\s+(\d+)\s+kB", status, re.MULTILINE)
+        return {
+            "rss_kib": int(rss.group(1)) if rss else None,
+            "cpu_ticks": int(stat[13]) + int(stat[14]) if len(stat) > 14 else None,
+        }
+    except (OSError, ValueError, IndexError):
+        return {"rss_kib": None, "cpu_ticks": None}
+
+
+def _run_bpftrace_probe() -> dict:
+    if not sys.platform.startswith("linux"):
+        return {"status": "SKIP", "reason": "Linux is required"}
+    if os.geteuid() != 0:
+        return {"status": "SKIP", "reason": "root/CAP_BPF tracing privilege is required"}
+    if not shutil.which("bpftrace"):
+        return {"status": "SKIP", "reason": "bpftrace is not installed"}
+
+    with tempfile.TemporaryDirectory(prefix="disk-view-inc010-vfs-") as directory:
+        path = Path(directory) / "activity.bin"
+        path.write_bytes(b"\0" * 4096)
+        identity = path.stat()
+        observer = BpftraceObserver()
+        try:
+            process = observer.start()
+        except RuntimeError as exc:
+            reason = str(exc)
+            if re.search(r"permission|not permitted|capabilit|BTF.*not found|lockdown",
+                         reason, re.IGNORECASE):
+                return {"status": "SKIP", "reason": reason[:500]}
+            raise
+
+        events = []
+        diagnostics = []
+        reader_done = threading.Event()
+
+        def read_events():
+            try:
+                for line in iter(process.stdout.readline, ""):
+                    event = BpftraceObserver.parse_line(line)
+                    if event is not None:
+                        events.append(event)
+                    else:
+                        diagnostic = BpftraceObserver.parse_diagnostic_line(line)
+                        if diagnostic is not None:
+                            diagnostics.append(diagnostic)
+            finally:
+                reader_done.set()
+
+        reader = threading.Thread(target=read_events, daemon=True)
+        reader.start()
+        metrics_before = _proc_metrics(process.pid)
+        started = time.monotonic()
+
+        workload = (
+            "import os, pathlib, sys; p=pathlib.Path(sys.argv[1]); "
+            "p.write_bytes(b'B'*1048576); "
+            "f=p.open('rb'); f.read(); f.close()"
+        )
+        child = subprocess.run(
+            [sys.executable, "-c", workload, str(path)],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        if child.returncode:
+            observer.stop()
+            reader.join(timeout=2)
+            raise RuntimeError(f"buffered workload failed: {child.stderr[-500:]}")
+
+        direct_io = "unsupported"
+        if hasattr(os, "O_DIRECT"):
+            descriptor = None
+            aligned = mmap.mmap(-1, 4096)
+            try:
+                aligned[:] = b"D" * 4096
+                descriptor = os.open(path, os.O_WRONLY | os.O_DIRECT)
+                os.write(descriptor, aligned)
+                direct_io = "completed"
+            except OSError as exc:
+                direct_io = f"unsupported: {exc}"
+            finally:
+                if descriptor is not None:
+                    os.close(descriptor)
+                aligned.close()
+
+        mmap_result = "completed"
+        descriptor = os.open(path, os.O_RDWR)
+        try:
+            with mmap.mmap(descriptor, 4096, access=mmap.ACCESS_WRITE) as mapped:
+                mapped[0:1] = b"M"
+                mapped.flush()
+        except (OSError, ValueError) as exc:
+            mmap_result = f"unsupported: {exc}"
+        finally:
+            os.close(descriptor)
+
+        time.sleep(0.5)
+        metrics_after = _proc_metrics(process.pid)
+        elapsed = time.monotonic() - started
+        observer.stop()
+        reader.join(timeout=3)
+        if not reader_done.is_set():
+            raise RuntimeError("bpftrace event reader did not terminate after observer stop")
+
+        matching = [
+            event for event in events
+            if event.device == identity.st_dev and event.inode == identity.st_ino
+        ]
+        reads = [event for event in matching if event.operation == "read"]
+        writes = [event for event in matching if event.operation == "write"]
+        lost = sum(item["lost_events"] for item in diagnostics)
+        if not reads or not writes:
+            messages = [item["message"] for item in diagnostics]
+            if any(re.search(r"permission|not permitted|capabilit|lockdown",
+                             message, re.IGNORECASE) for message in messages):
+                return {
+                    "status": "SKIP",
+                    "reason": "; ".join(messages[-3:])[:500],
+                }
+            raise RuntimeError(
+                "live VFS probe did not attribute both read and write events "
+                f"to the test inode (read={len(reads)}, write={len(writes)}, "
+                f"diagnostics={messages[-3:]})"
+            )
+        return {
+            "status": "PASS",
+            "read_events": len(reads),
+            "write_events": len(writes),
+            "read_requested_bytes": sum(item.requested_bytes for item in reads),
+            "write_requested_bytes": sum(item.requested_bytes for item in writes),
+            "reported_lost_events": lost,
+            "direct_io": direct_io,
+            "mmap_write": mmap_result,
+            "elapsed_seconds": round(elapsed, 3),
+            "observer_rss_kib_before_after": [
+                metrics_before["rss_kib"], metrics_after["rss_kib"]
+            ],
+            "observer_cpu_ticks_before_after": [
+                metrics_before["cpu_ticks"], metrics_after["cpu_ticks"]
+            ],
+            "diagnostics": [item["message"] for item in diagnostics[-5:]],
+        }
+
+
+def _run_btrfs_probe() -> dict:
+    if not sys.platform.startswith("linux"):
+        return {"status": "SKIP", "reason": "Linux is required"}
+    if os.geteuid() != 0:
+        return {"status": "SKIP", "reason": "root mount privilege is required"}
+    if not shutil.which("mkfs.btrfs") or not shutil.which("btrfs"):
+        return {"status": "SKIP", "reason": "btrfs-progs is not installed"}
+
+    with tempfile.TemporaryDirectory(prefix="disk-view-inc010-btrfs-") as directory:
+        base = Path(directory)
+        image = base / "filesystem.img"
+        mountpoint = base / "mount"
+        mounted_child = mountpoint / "mounted-child"
+        mountpoint.mkdir()
+        image.touch()
+        with image.open("r+b") as stream:
+            stream.truncate(256 * 1024 * 1024)
+
+        mkfs = subprocess.run(
+            ["mkfs.btrfs", "-f", "-q", str(image)],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        if mkfs.returncode:
+            return {"status": "SKIP", "reason": f"mkfs.btrfs unavailable: {mkfs.stderr[-300:]}"}
+
+        mounted = False
+        child_mounted = False
+        try:
+            mount = subprocess.run(
+                ["mount", "-o", "loop", str(image), str(mountpoint)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if mount.returncode:
+                return {"status": "SKIP", "reason": f"Btrfs loop mount unavailable: {mount.stderr[-300:]}"}
+            mounted = True
+
+            local_file = mountpoint / "local.bin"
+            local_file.write_bytes(b"local")
+            nested = mountpoint / "nested-subvolume"
+            child = subprocess.run(
+                ["btrfs", "subvolume", "create", str(nested)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if child.returncode:
+                raise RuntimeError(f"nested subvolume creation failed: {child.stderr[-300:]}")
+            (nested / "must-not-appear.bin").write_bytes(b"nested")
+
+            mounted_child.mkdir()
+            second = mountpoint / "mounted-subvolume"
+            child = subprocess.run(
+                ["btrfs", "subvolume", "create", str(second)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if child.returncode:
+                raise RuntimeError(f"mounted subvolume creation failed: {child.stderr[-300:]}")
+            source = subprocess.run(
+                ["findmnt", "-n", "-o", "SOURCE", "--target", str(mountpoint)],
+                capture_output=True, text=True, timeout=5, check=False,
+            )
+            if source.returncode:
+                raise RuntimeError("findmnt could not resolve the Btrfs loop device")
+            device = source.stdout.strip().split("[", 1)[0]
+            child_mount = subprocess.run(
+                ["mount", "-o", "subvol=mounted-subvolume", device, str(mounted_child)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if child_mount.returncode:
+                # A second mount may be restricted by the runner. The unmounted
+                # subvolume boundary is still tested; report the limitation.
+                mounted_child.rmdir()
+                child_mount_status = f"SKIP: {child_mount.stderr[-250:]}"
+            else:
+                child_mounted = True
+                (mounted_child / "mounted-must-not-appear.bin").write_bytes(b"mounted")
+                child_mount_status = "PASS"
+
+            samples, status = sample_filesystem(mountpoint)
+            names = {Path(item.path).name for item in samples}
+            if not status["complete"] or status["excluded_subvolumes"] != 1:
+                raise RuntimeError(
+                    f"Btrfs sample incomplete or subvolume boundary not counted: {status}"
+                )
+            if "must-not-appear.bin" in names or "mounted-must-not-appear.bin" in names:
+                raise RuntimeError(f"nested Btrfs contents leaked into selected-root sample: {names}")
+            if "local.bin" not in names:
+                raise RuntimeError(f"selected-subvolume file missing from sample: {names}")
+            return {
+                "status": "PASS",
+                "excluded_subvolumes": status["excluded_subvolumes"],
+                "selected_root_files": len(samples),
+                "same_device_nested_mount": child_mount_status,
+            }
+        finally:
+            if child_mounted:
+                subprocess.run(["umount", str(mounted_child)], check=False, timeout=15)
+            if mounted:
+                subprocess.run(["umount", str(mountpoint)], check=False, timeout=15)
+
+
+def main() -> int:
+    results = {}
+    for name, probe in (("bpftrace", _run_bpftrace_probe), ("btrfs", _run_btrfs_probe)):
+        try:
+            results[name] = probe()
+        except Exception as exc:  # host evidence must preserve the actual failure
+            results[name] = {"status": "FAIL", "reason": str(exc)[:1000]}
+    print(json.dumps(results, indent=2, sort_keys=True))
+    return 1 if any(item["status"] == "FAIL" for item in results.values()) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
