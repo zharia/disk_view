@@ -1,6 +1,6 @@
 # INC-009 — Filesystem Identity and Subvolume Awareness
 
-**Status:** Implementation in progress; canonical cross-view, capacity freshness, stacked-mount refusal, no-findmnt fallback and capacity-status propagation are CI-verified through `3d5e650e` (run 1037); live-host, terminal and independent review acceptance outstanding  
+**Status:** Implementation in progress; canonical cross-view, capacity freshness, stacked-mount refusal, no-findmnt fallback and capacity-status propagation are CI-verified through `c23886e3` (run 1048); live-host, terminal and independent review acceptance outstanding  
 **Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
 **Priority:** Correctness and storage-model integrity  
 **Scope owner:** Disk View storage model
@@ -375,7 +375,7 @@ Latest mount/scanner continuation (CI pending):
 - If `findmnt` is unavailable but `lsblk` supplies mount points, canonical filesystem records now expose conservative fallback mount instances so the navigator retains selectable roots. Missing mount/subvolume IDs are not fabricated; the scanner obtains them from mountinfo where possible.
 - `scan_directory` now refuses a selected root whose target has multiple mount records, complementing the existing nested stacked-target boundary. This closes the top-level case where the navigator cannot distinguish hidden lower mounts from a path alone.
 - Regressions: `test_partial_inventory_metadata_preserves_mountinfo_subvolume_ids`, `test_lsblk_mount_points_remain_navigable_when_findmnt_is_unavailable`, `test_scan_refuses_selected_root_when_mount_target_is_stacked`.
-- Commits: `0f8c0e0a09e0c661e597091db5f578f3d3237845`, `43de5f13824d06c3879407526655f302cb945f61`, `e46bf0ab488bafb1e5a5934b24ce4a0b085d2428`, `908a9969a3529b1ff65e6618a2a2d04f7e26f739`, `469d9f5fa26a0cb40d0761b373320a5a307d6b4b`, `86ba60104ce00911c8168af6eaeeeec76e58c3eb`. Exact-commit CI pending.
+- Commits: `0f8c0e0a09e0c661e597091db5f578f3d3237845`, `43de5f13824d06c3879407526655f302cb945f61`, `e46bf0ab488bafb1e5a5934b24ce4a0b085d2428`, `908a9969a3529b1ff65e6618a2a2d04f7e26f739`, `469d9f5fa26a0cb40d0761b373320a5a307d6b4b`, `86ba60104ce00911c8168af6eaeeeec76e58c3eb`. The unknown-mounted-filesystem fallback also passed [run 1048](https://github.com/zharia/disk_view/actions/runs/52960709586), with all four Python versions and 245 tests each.
 
 
 The latest presentation pass also wires `StorageNode.capacity_issue` into the shared `filesystem_capacity_validation_error` path. The topology detail panel and visual usage validation now show the exact observation failure instead of replacing it with a generic missing-capacity message. The failed-refresh regression additionally asserts that the same reason reaches `PartitionInfo`. Tests: `test_capacity_validation_prefers_explicit_observation_failure` and the extended `test_failed_capacity_refresh_invalidates_stale_filesystem_and_member_values`. Commits: `4d77f7d84c5ca5bf752dd0aa38f40bfde9973cc5`, `8e09de36b551b54f2d3d5b546fbd3fbbd2060c9e`, `3d5e650e30bda8751c834f064cb341729713c3c9`. Exact-commit CI pending.
