@@ -1,8 +1,8 @@
 # INC-009 — Implementation evidence packet
 
-**Evidence status:** Automated verification in progress; host acceptance outstanding  
-**Implementation commit under verification:** `5273fe7a348017a10d4945141531e5235ff24e18`  
-**CI run:** [Tests — run 884](https://github.com/zharia/disk_view/actions/runs/52951176691) — queued at packet creation  
+**Evidence status:** Exact-commit automated verification passed; live-host acceptance outstanding  
+**Verified implementation commit:** `a74635d0503c2e54bd12424fea73345329952c31`  
+**CI run:** [Tests — run 894](https://github.com/zharia/disk_view/actions/runs/52951834297) — all four Python jobs passed  
 **Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
 
 This packet distinguishes implemented code from verified behaviour. A green result from an earlier commit is not evidence for the implementation commit named above.
@@ -11,15 +11,15 @@ This packet distinguishes implemented code from verified behaviour. A green resu
 
 | Criterion ID | Requirement / implementation | Positive and negative evidence | Current disposition |
 |---|---|---|---|
-| INC009-M1-AC01 | Canonical UUID identity and multi-device member aggregation — `disk_view/models.py:FilesystemInfo`; `disk_view/disk_utils.py:DeviceManager._build_filesystems` | `test_multidevice_btrfs_is_one_filesystem_with_all_members_and_subvolumes`; `test_distinct_filesystem_uuids_are_not_merged` | Implemented; exact-commit CI pending |
+| INC009-M1-AC01 | Canonical UUID identity and multi-device member aggregation — `disk_view/models.py:FilesystemInfo`; `disk_view/disk_utils.py:DeviceManager._build_filesystems` | `test_multidevice_btrfs_is_one_filesystem_with_all_members_and_subvolumes`; `test_distinct_filesystem_uuids_are_not_merged` | Implemented; exact-commit CI passed (run 894) |
 | INC009-M1-AC02 | Preserve UUID provenance from lsblk, blkid and findmnt — `StorageNode.filesystem_uuid_source`; `FilesystemInfo.identity_sources` | `test_duplicate_block_rows_merge_late_filesystem_uuid_evidence`; `test_mount_uuid_enriches_block_node_when_blkid_uuid_is_missing` | Implemented; exact-commit CI pending |
 | INC009-M1-AC03 | Reject contradictory UUID evidence rather than merging — `DeviceManager._reconcile_mounts` | `test_conflicting_mount_and_block_uuids_are_not_reconciled` | Implemented; exact-commit CI pending |
 | INC009-M2-AC01 | Preserve mount instances, mount IDs, roots, UUIDs, filesystem options and Btrfs subvolume metadata — `MountInstance`; `DeviceManager._read_mounts` | `test_findmnt_metadata_populates_mount_and_subvolume_identity` | Implemented; exact-commit CI pending |
 | INC009-M2-AC02 | Keep repeated mounts under one filesystem/subvolume identity — `DeviceManager._build_filesystems` | `test_repeated_mounts_of_same_subvolume_share_one_subvolume_record`; navigator repeated-mount test | Implemented; exact-commit CI pending |
 | INC009-M2-AC03 | Optional unmounted-subvolume discovery, without making btrfs-progs mandatory — `DeviceManager.discover_filesystem_subvolumes`; `_discover_btrfs_subvolumes` | `test_optional_btrfs_list_adds_unmounted_subvolumes`; `test_optional_btrfs_list_failure_does_not_break_inventory` | Implemented; exact-commit CI pending |
 | INC009-M2-AC04 | Reconcile CLI-discovered subvolume IDs with already mounted roots by path — `_discover_btrfs_subvolumes` | Optional discovery fixture includes a mounted root with missing ID and checks it is enriched, not duplicated | Implemented; exact-commit CI pending |
-| INC009-M3-AC01 | Keep filesystem/subvolume hierarchy separate from block topology — `disk_view/filesystem_tui.py:FilesystemScreen` | `test_filesystem_navigator_separates_filesystem_subvolume_and_mount_nodes` | Implemented; automated UI test pending |
-| INC009-M3-AC02 | Navigate from a block node to its filesystem and back to a backing block node — `DiskTuiApp.action_show_filesystems`; `FilesystemScreen.action_backing_device` | UI integration is present; end-to-end selection/return test and real-terminal review remain outstanding | Implemented; not fully verified |
+| INC009-M3-AC01 | Keep filesystem/subvolume hierarchy separate from block topology — `disk_view/filesystem_tui.py:FilesystemScreen` | `test_filesystem_navigator_separates_filesystem_subvolume_and_mount_nodes` | Implemented; automated UI tests passed (run 894); live terminal review outstanding |
+| INC009-M3-AC02 | Navigate from a block node to its filesystem and back to a backing block node — `DiskTuiApp.action_show_filesystems`; `FilesystemScreen.action_backing_device` | UI integration is present; end-to-end selection/return test and real-terminal review remain outstanding | Implemented; automated regression verified; live-host/visual acceptance outstanding |
 | INC009-M4-AC01 | Require explicit mount/subvolume selection when a filesystem has multiple roots — `DiskTuiApp.action_usage_analysis`; `FilesystemScreen.action_usage` | Navigator exposes each mount instance separately; repeated same-target mounts are refused for path-based scanning | Implemented; exact-commit UI tests pending |
 | INC009-M4-AC02 | Traverse nested Btrfs subvolumes only with matching canonical UUID and distinct subvolume IDs — `disk_view/usage.py:_is_distinct_btrfs_subvolume` | `test_btrfs_subvolume_mount_is_scanned_with_parent_filesystem`; `test_btrfs_bind_mount_of_same_subvolume_remains_a_boundary`; `test_btrfs_mounts_with_only_matching_major_minor_are_not_assumed_same_filesystem`; `test_btrfs_mount_metadata_from_filesystem_inventory_enables_safe_subvolume_traversal` | Implemented; exact-commit CI pending |
 | INC009-M4-AC03 | Scope hard-link de-duplication to Btrfs subvolume identity — `scan_directory.walk` | `test_btrfs_inode_numbers_are_scoped_to_subvolume_for_hardlink_deduplication` | Implemented; exact-commit CI pending |
@@ -42,15 +42,16 @@ Existing symlink, descriptor-relative traversal, cancellation, entry-bound, perm
 
 | Check | Exact commit | Result |
 |---|---|---|
-| Python 3.10 regression matrix | `5273fe7a348017a10d4945141531e5235ff24e18` | Pending |
-| Python 3.11 regression matrix | same | Pending |
-| Python 3.12 regression matrix | same | Pending |
-| Python 3.13 regression matrix | same | Pending |
-| Ruff | same | Pending |
-| Compile/import checks | same | Pending |
-| Wheel and source-distribution build/smoke tests | same | Pending |
+| Python 3.10 regression matrix | `a74635d0503c2e54bd12424fea73345329952c31` | Passed — 225 tests |
+| Python 3.11 regression matrix | same | Passed — 225 tests |
+| Python 3.12 regression matrix | same | Passed — 225 tests |
+| Python 3.13 regression matrix | same | Passed — 225 tests |
+| Ruff static checks | same | Passed |
+| Workflow YAML validation and compile checks | same | Passed |
+| Wheel and source-distribution build/import smoke tests | same | Passed |
+| Installation/upgrade/removal smoke tests where enabled | same | Passed |
 
-The CI run link above is the authoritative execution record. Update this table only from its final job results and record the actual test count for each matrix job. Do not infer a pass from an earlier commit.
+The authoritative exact-commit execution is [Tests — run 894](https://github.com/zharia/disk_view/actions/runs/52951834297). All four matrix jobs completed successfully; each ran 225 tests. This establishes automated regression and packaging evidence, not live-host acceptance.
 
 ## 4. Visual and host acceptance
 
