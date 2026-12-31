@@ -337,6 +337,22 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 10. Updated user documentation, increment evidence packet and release notes.
 
 
+## 10. Completion rule
+
+INC-010 is Complete only when every milestone gate is satisfied, exact-commit CI passes across the supported Python matrix, performance and event-loss evidence is recorded, real-host acceptance covers supported and unsupported observer capabilities, Btrfs accounting limitations are verified, terminal review passes, and independent review is recorded.
+
+A working growth sampler does not establish completion of live activity monitoring. A process-level view does not establish per-file attribution. An eBPF prototype does not establish acceptable overhead or coverage. Unsupported cases remain explicit in the UI and evidence ledger.
+
+## 11. Initial implementation order
+
+1. Complete M1 measurement and identity contract before choosing a tracing implementation.
+2. Deliver M2 growth sampling and history first; this provides useful functionality without elevated privileges or eBPF.
+3. Prototype and validate M3 observer semantics independently before TUI integration.
+4. Deliver M4 analytics only against verified measurement semantics.
+5. Integrate controls and presentation in M5, then perform host and performance acceptance.
+
+This order separates the broadly available, low-privilege growth capability from optional kernel-level activity observation. It prevents a sophisticated tracing backend from becoming a prerequisite for the core user value.
+
 ## 12. Implementation progress (2026-12-31)
 
 ### Delivered implementation tranche
@@ -366,19 +382,3 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - The first TUI implementation ranks file growth and live activity, but does not yet provide configurable alerts or history export/clear controls.
 - Capacity forecasts are filesystem-level and based on observed free-space decline, not a sum of per-file allocations. Btrfs snapshots/shared extents therefore do not get misrepresented as unique per-file physical consumption.
 - No real-host eBPF/bpftrace acceptance is claimed by this implementation record.
-
-## 10. Completion rule
-
-INC-010 is Complete only when every milestone gate is satisfied, exact-commit CI passes across the supported Python matrix, performance and event-loss evidence is recorded, real-host acceptance covers supported and unsupported observer capabilities, Btrfs accounting limitations are verified, terminal review passes, and independent review is recorded.
-
-A working growth sampler does not establish completion of live activity monitoring. A process-level view does not establish per-file attribution. An eBPF prototype does not establish acceptable overhead or coverage. Unsupported cases remain explicit in the UI and evidence ledger.
-
-## 11. Initial implementation order
-
-1. Complete M1 measurement and identity contract before choosing a tracing implementation.
-2. Deliver M2 growth sampling and history first; this provides useful functionality without elevated privileges or eBPF.
-3. Prototype and validate M3 observer semantics independently before TUI integration.
-4. Deliver M4 analytics only against verified measurement semantics.
-5. Integrate controls and presentation in M5, then perform host and performance acceptance.
-
-This order separates the broadly available, low-privilege growth capability from optional kernel-level activity observation. It prevents a sophisticated tracing backend from becoming a prerequisite for the core user value.
