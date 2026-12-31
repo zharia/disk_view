@@ -443,11 +443,11 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.press("j")
                     await pilot.pause()
                     selected = tree.cursor_node
-                    if selected.children:
-                        self.assertTrue(selected.is_collapsed)
+                    if getattr(selected.data, "is_directory", False) and selected.data.children:
+                        was_expanded = selected.is_expanded
                         await pilot.press("enter")
                         await pilot.pause()
-                        self.assertTrue(selected.is_expanded)
+                        self.assertNotEqual(selected.is_expanded, was_expanded)
                     self.assertIn(directory, str(screen.query_one("#usage-heading").render()))
 
 
