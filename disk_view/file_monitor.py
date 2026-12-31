@@ -452,7 +452,7 @@ tracepoint:vfs:vfs_write
             raise RuntimeError(f"bpftrace compile check failed: {exc}") from exc
         if check.returncode != 0:
             detail = (check.stderr or check.stdout or "unknown compiler error").strip()
-            raise RuntimeError(f"bpftrace probe compilation failed: {detail[-800:]}")
+            raise RuntimeError(f"bpftrace probe preflight failed: {detail[-800:]}")
         # Merge diagnostics into the event stream. A separately piped stderr
         # that is not drained can fill and deadlock the observer under warnings.
         self.process = subprocess.Popen(
