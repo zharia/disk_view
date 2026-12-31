@@ -1,5 +1,4 @@
 """Tests for opt-in per-file growth monitoring and VFS event parsing."""
-import os
 import tempfile
 import unittest
 from pathlib import Path
