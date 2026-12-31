@@ -25,6 +25,17 @@ class PipxUpgradeWorkflowTests(unittest.TestCase):
         self.assertIn('grep -F "$CURRENT_VERSION"', step)
         self.assertIn("python -m pipx uninstall disk_view", step)
 
+    def test_ci_exercises_the_in_application_updater_across_versions(self):
+        workflow = Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
+        step = workflow.split(
+            "- name: Smoke-test virtual-environment install, in-app upgrade and removal", 1
+        )[1].split("- name: Smoke-test pipx installation", 1)[0]
+        self.assertIn("releases/download/v0.4.7/SHA256SUMS", step)
+        self.assertIn("sha256sum --check --ignore-missing SHA256SUMS", step)
+        self.assertIn('"$VENV/bin/disk-view" --update', step)
+        self.assertLess(step.index("--update"), step.index('grep -F "$CURRENT_VERSION"'))
+        self.assertIn('"$VENV/bin/pip" uninstall --yes disk_view', step)
+
 
 if __name__ == "__main__":
     unittest.main()
