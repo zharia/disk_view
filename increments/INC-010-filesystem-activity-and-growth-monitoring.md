@@ -366,7 +366,7 @@ This order separates the broadly available, low-privilege growth capability from
 
 ### Acceptance still outstanding
 
-- [x] Exact-commit CI run 1150 passed all 259 tests on Python 3.10–3.13, plus compilation, Ruff static checks, distribution build/package smoke tests and dependency audit. Run: https://github.com/zharia/disk_view/actions/runs/53039389444 (commit `e9d687310ff3411c7eaa84f65ef67a29449c79e8`).
+- [x] Exact-commit CI run 1167 passed all 261 tests on Python 3.10–3.13, plus compilation, Ruff static checks, distribution build/package smoke tests, virtual-environment and pipx installation checks, and dependency audit. Run: https://github.com/zharia/disk_view/actions/runs/53042684567 (commit `09de9fd475cf56b7700601c2951d6968e4af15db`).
 - [ ] Validate bpftrace script compilation and live attribution on a real supported Linux host, including actual permissions, kernel tracepoint availability and event loss.
 - [ ] Compare VFS requested-byte counters against controlled buffered, direct-I/O and mmap workloads; document known gaps.
 - [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
