@@ -12,6 +12,7 @@ import os
 import re
 import stat
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -47,6 +48,8 @@ class UsageScanResult:
     issues: list[ScanIssue]
     cancelled: bool = False
     truncated: bool = False
+    entries_seen: int = 0
+    elapsed_seconds: float = 0.0
 
 
 def _decode_mount_field(value: str) -> str:
@@ -133,8 +136,9 @@ def scan_directory(
     *,
     cancel_event: Optional[threading.Event] = None,
     mount_points: Optional[set[str]] = None,
-    max_entries: int = 2_000_000,
+    max_entries: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int], None]] = None,
+    progress_detail_callback: Optional[Callable[[int, int, int, str], None]] = None,
     mount_metadata: Optional[dict[str, dict]] = None,
 ) -> UsageScanResult:
     """Scan a filesystem using descriptor-relative, no-follow directory traversal.
@@ -152,6 +156,9 @@ def scan_directory(
     and race errors are retained per path.
     """
     cancel_event = cancel_event or threading.Event()
+    if max_entries is not None and max_entries < 1:
+        raise ValueError("max_entries must be positive or None")
+    started_at = time.monotonic()
     root = os.path.abspath(os.fspath(root_path))
     root_real = os.path.realpath(root)
     root_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
@@ -274,9 +281,12 @@ def scan_directory(
             if truncated:
                 break
             entries_seen += 1
-            if progress_callback is not None and entries_seen % 128 == 0:
-                progress_callback(scanned_files, scanned_dirs)
-            if entries_seen > max_entries:
+            if entries_seen % 128 == 0:
+                if progress_callback is not None:
+                    progress_callback(scanned_files, scanned_dirs)
+                if progress_detail_callback is not None:
+                    progress_detail_callback(scanned_files, scanned_dirs, entries_seen, path)
+            if max_entries is not None and entries_seen > max_entries:
                 truncated = True
                 break
 
@@ -366,8 +376,11 @@ def scan_directory(
         os.close(root_fd)
     if progress_callback is not None:
         progress_callback(scanned_files, scanned_dirs)
+    if progress_detail_callback is not None:
+        progress_detail_callback(scanned_files, scanned_dirs, entries_seen, root_real)
     return UsageScanResult(
         root=result_root, scanned_files=scanned_files,
         scanned_directories=scanned_dirs, skipped_mounts=sorted(set(skipped)),
         issues=issues, cancelled=cancelled, truncated=truncated,
+        entries_seen=entries_seen, elapsed_seconds=max(0.0, time.monotonic() - started_at),
     )
