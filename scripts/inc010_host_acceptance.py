@@ -44,7 +44,10 @@ def _run_bpftrace_probe() -> dict:
     if not shutil.which("bpftrace"):
         return {"status": "SKIP", "reason": "bpftrace is not installed"}
 
-    with tempfile.TemporaryDirectory(prefix="disk-view-inc010-vfs-") as directory:
+    vfs_temp_root = "/dev/shm" if os.path.isdir("/dev/shm") else None
+    with tempfile.TemporaryDirectory(
+        prefix="disk-view-inc010-vfs-", dir=vfs_temp_root
+    ) as directory:
         path = Path(directory) / "activity.bin"
         path.write_bytes(b"\0" * 4096)
         identity = path.stat()
