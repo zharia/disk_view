@@ -52,6 +52,17 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(set(filesystem.mount_targets), {"/", "/home"})
         self.assertEqual({item.subvolume_id for item in filesystem.subvolumes}, {5, 256})
 
+    def test_filesystem_inventory_excludes_kernel_pseudo_mounts_but_keeps_network_filesystems(self):
+        mounts = [
+            MountInstance(source="proc", target="/proc", filesystem_type="proc"),
+            MountInstance(source="tmpfs", target="/run", filesystem_type="tmpfs"),
+            MountInstance(source="server:/export", target="/mnt/share", filesystem_type="nfs"),
+        ]
+        filesystems = self.manager._build_filesystems({}, mounts)
+        self.assertEqual(len(filesystems), 1)
+        self.assertEqual(filesystems[0].filesystem_type, "nfs")
+        self.assertEqual(filesystems[0].mount_targets, ["/mnt/share"])
+
     def test_repeated_mounts_of_same_subvolume_share_one_subvolume_record(self):
         node = self.node("node-a", "/dev/sda2", "uuid-a")
         mounts = [
