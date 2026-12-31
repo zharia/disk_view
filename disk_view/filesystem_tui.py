@@ -41,7 +41,7 @@ class FilesystemScreen(Screen):
         yield Static("FILESYSTEMS  ·  identity, subvolumes and mount instances", id="filesystem-heading")
         yield Static("Filesystem capacity is filesystem-wide. Subvolume directory scans are not unique physical allocation.", id="filesystem-legend")
         if self.warnings:
-            yield Static("DISCOVERY WARNINGS\\n" + "\\n".join(self.warnings), id="filesystem-warnings")
+            yield Static("DISCOVERY WARNINGS\n" + "\n".join(self.warnings), id="filesystem-warnings")
         yield Tree("Filesystem inventory", id="filesystem-tree")
         yield Static("Select a filesystem, subvolume or mount to inspect its relationships.", id="filesystem-details")
         yield Footer()
