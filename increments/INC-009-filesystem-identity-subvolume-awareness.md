@@ -1,0 +1,305 @@
+# INC-009 — Filesystem Identity and Subvolume Awareness
+
+**Status:** Planned — not yet implemented  
+**Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
+**Priority:** Correctness and storage-model integrity  
+**Scope owner:** Disk View storage model
+
+## 1. Objective
+
+Make Disk View represent filesystems, their constituent storage devices, subvolumes, and Linux mount instances accurately and independently of the block-device tree.
+
+The immediate motivating case is Btrfs: a single filesystem can span multiple block devices, contain many subvolumes, and expose those subvolumes through distinct mount instances (for example, `/`, `/home`, and snapshots). These are not separate partitions or independent filesystems. Conversely, a mount point is not itself a filesystem identity, and a filesystem's capacity is not a per-subvolume usage measurement.
+
+This increment establishes a coherent filesystem identity model and carries that distinction through discovery, navigation, usage analysis, capacity reporting and analytics. It must improve Btrfs support without degrading ext4, XFS, F2FS, device-mapper, LVM, RAID, removable storage or unfamiliar filesystem handling.
+
+## 2. Problem statement
+
+The existing application has useful but incomplete distinctions between `StorageNode`, `FilesystemInfo` and `MountInstance`. The current reconciliation and usage paths nevertheless leave several gaps:
+
+- Btrfs filesystem identity can be inferred from mount `major:minor`, which is not a canonical identity for a multi-device filesystem.
+- A filesystem may be backed by multiple block-device members; it must not be duplicated or fragmented merely because it has multiple sources.
+- A filesystem may have many subvolumes and many mount instances. These relationships are not represented as a first-class navigable filesystem hierarchy.
+- The usage explorer chooses a mounted root from a selected storage node. It does not let the user choose among distinct subvolume mount roots when several belong to the same filesystem.
+- Filesystem-wide capacity, directory/subvolume apparent and allocated sizes, and physical device consumption are different measurements. They must not be presented as interchangeable.
+- Snapshots, reflinks and copy-on-write sharing can make the sum of per-subvolume allocated sizes exceed unique physical consumption.
+
+INC-009 resolves these model and presentation ambiguities. It is not a general filesystem maintenance increment.
+
+## 3. Core domain model and invariants
+
+The implementation must preserve the following entities and relationships.
+
+| Entity | Meaning | Identity / cardinality |
+|---|---|---|
+| Storage node | A physical or virtual block-layer object discovered through the existing block inventory | Existing block identity; may back zero or more filesystems |
+| Filesystem | A mounted or discovered filesystem instance with its own filesystem identity and capacity | Canonical filesystem UUID where available; explicit non-UUID fallback with provenance |
+| Filesystem member | A block-device/source relationship contributing to a filesystem | Many-to-many; one Btrfs filesystem may have multiple members |
+| Subvolume | A filesystem-internal Btrfs namespace/root | Filesystem identity + subvolume ID; not a block device or partition |
+| Mount instance | A Linux mount-table entry exposing a filesystem root at a target path | Mount namespace observation; may expose a subvolume |
+| Directory | A path within a mounted root | Scoped to the selected mount/subvolume scan |
+
+### Required invariants
+
+1. **No category conflation.** Subvolumes and mount instances must never be represented as partitions or physical/virtual block-device nodes.
+2. **Canonical identity first.** Filesystem UUID is the preferred stable identity when available. Source path, device number and mount target are fallback evidence, not silently equivalent identities.
+3. **Identity provenance.** The model must distinguish confirmed UUID identity from inferred or unresolved identity. Unknown identity must remain unknown rather than being fabricated.
+4. **Multi-device integrity.** Multiple member devices and source paths belonging to one filesystem resolve to one filesystem record, with all known member relationships retained.
+5. **Mount multiplicity.** Multiple mount instances of one filesystem do not create duplicate filesystem capacity totals.
+6. **Subvolume identity.** A Btrfs subvolume is identified within its filesystem by its subvolume ID. Its mount target and mount root are separate attributes.
+7. **No false physical accounting.** Summed directory or subvolume allocated bytes must not be labelled unique physical bytes consumed.
+8. **Graceful degradation.** Missing utilities, permissions, unsupported filesystem features and incomplete metadata produce explicit unavailable/partial states; basic inventory remains usable.
+9. **Read-only discovery.** Discovery and browsing must not mount, unmount, create, delete, snapshot, balance, scrub or otherwise mutate filesystems.
+10. **Existing topology remains valid.** The block-device topology continues to describe block layers. Filesystem relationships are linked to it, not forced into it.
+
+## 4. Scope
+
+### In scope
+
+- Canonical filesystem identity and identity provenance, with explicit support for multi-device Btrfs.
+- Reconciliation of filesystem records, member devices, subvolumes and mount instances.
+- A distinct filesystem/subvolume hierarchy or equivalent clearly separated navigation surface linked to the existing block topology.
+- Explicit selection of a mounted Btrfs subvolume as the root of a directory-usage scan.
+- Filesystem-wide capacity deduplication and clearly labelled directory/subvolume measurements.
+- Consistent semantics in overview, visualisation and analytics views.
+- Deterministic fixture-based tests, including positive and negative cases for Btrfs and non-Btrfs filesystems.
+- Documentation of limitations, identity confidence and measurement semantics.
+
+### Out of scope
+
+- Creating, deleting, renaming, nesting, snapshotting or restoring Btrfs subvolumes.
+- Mounting or unmounting individual subvolumes as a new operational feature.
+- Btrfs quota-group (qgroup) configuration or quota management.
+- Claiming exact unique physical extent consumption per subvolume.
+- Filesystem repair, scrub, balance, defragmentation, compression changes or other maintenance operations.
+- Partitioning, formatting, RAID reconfiguration or device replacement.
+- A general rewrite of the block-device topology or a new storage backend.
+- Persistent telemetry, directory-scan history or background crawling.
+- Mandatory dependency on the `btrfs` command for ordinary storage inventory.
+
+## 5. Milestones and sprints
+
+Milestones are sequential quality gates. Sprint labels indicate order, not calendar duration. A milestone is not complete merely because its code has been committed; its acceptance evidence must be recorded.
+
+### M1 — Canonical filesystem identity
+
+**Outcome:** A filesystem is represented once by its best available identity, even when it has multiple member devices or mount sources.
+
+**Sprint 1.1 — Identity-source audit**
+- Audit existing `lsblk`, `blkid`, `findmnt`, sysfs and mountinfo collection paths.
+- Record which sources provide filesystem UUID, filesystem type, source/member paths, mount target, mount root, mount options and Btrfs metadata on supported util-linux versions.
+- Define precedence, conflict handling and provenance for each identity field.
+- Confirm behaviour where tools are absent, return partial output, or report conflicting values.
+
+**Sprint 1.2 — Filesystem identity model**
+- Introduce or refine a typed filesystem identity representation.
+- Prefer canonical filesystem UUID; retain a typed fallback identity and its evidence when UUID is unavailable.
+- Avoid treating `major:minor`, source path, label or mount target alone as a globally canonical identity.
+- Preserve all known source/member relationships.
+- Ensure filesystem records remain distinct from `StorageNode` records.
+
+**Sprint 1.3 — Multi-device reconciliation**
+- Reconcile multiple Btrfs member devices and source aliases to one filesystem record when supported evidence confirms common identity.
+- Detect and surface contradictory UUID/type/source evidence rather than silently merging unrelated filesystems.
+- Deduplicate filesystem-wide capacity by canonical identity.
+- Preserve existing non-Btrfs reconciliation behaviour.
+
+**M1 acceptance gate**
+- [ ] One multi-device Btrfs filesystem resolves to one filesystem identity with all discovered members retained.
+- [ ] Distinct filesystems remain distinct even when labels or mount targets are similar.
+- [ ] UUID-confirmed and fallback/inferred identities are distinguishable.
+- [ ] Conflicting or missing identity evidence is represented explicitly.
+- [ ] Existing ext4/XFS and block-topology fixtures remain correct.
+- [ ] Tests cover missing `blkid`, partial `findmnt`, aliases and reordered discovery output.
+
+### M2 — Mount and subvolume reconciliation
+
+**Outcome:** Every mount instance is represented explicitly and, where evidence permits, associated with its filesystem and Btrfs subvolume.
+
+**Sprint 2.1 — Mount-instance metadata**
+- Model filesystem UUID/identity reference, source/member evidence, filesystem type, target, mount root, mount options and mount ID separately.
+- Parse mountinfo escaping correctly and retain namespace-specific mount identity.
+- Keep the mount target distinct from the filesystem's source and internal root.
+
+**Sprint 2.2 — Btrfs subvolume metadata**
+- Parse `subvolid` and `subvol` mount metadata without assuming either is always present.
+- Associate subvolume IDs with their parent filesystem identity.
+- Treat subvolume IDs as filesystem-scoped identifiers.
+- Do not infer that different mount IDs imply different filesystems or that equal device numbers prove filesystem identity.
+
+**Sprint 2.3 — Optional subvolume discovery**
+- Evaluate a read-only `btrfs subvolume list` integration for discovering unmounted subvolumes.
+- Keep this capability optional and independently reportable; ordinary inventory must work when the utility is absent or access is denied.
+- Clearly distinguish discovered-but-unmounted subvolumes from currently mounted subvolume instances.
+- Bound command execution and parse failures; do not run privileged commands or mutate state.
+
+**M2 acceptance gate**
+- [ ] Multiple mount instances of one filesystem remain separate mount records.
+- [ ] Btrfs mount instances are associated with the correct filesystem and subvolume when metadata is available.
+- [ ] A subvolume ID is never treated as globally unique outside its filesystem.
+- [ ] Bind mounts and repeated mounts do not create duplicate filesystem or subvolume identities.
+- [ ] Missing or malformed metadata degrades explicitly without breaking inventory.
+- [ ] Optional unmounted-subvolume discovery is covered by fixtures and can be unavailable without failing core discovery.
+
+### M3 — Filesystem hierarchy and topology integration
+
+**Outcome:** Users can understand filesystem structure without confusing it with block topology.
+
+**Sprint 3.1 — Relationship model**
+- Link filesystem records to all known backing/member `StorageNode` identifiers.
+- Link mount instances and subvolumes to their filesystem record.
+- Represent unresolved backing relationships explicitly.
+- Preserve the existing block topology as the authoritative view of block-layer parent/child relationships.
+
+**Sprint 3.2 — Filesystem navigation**
+- Add a filesystem-oriented view or clearly separated section that groups mount instances and Btrfs subvolumes under their filesystem.
+- Expose backing-device relationships without duplicating block nodes as filesystem children.
+- Make mounted, unmounted, unresolved and partially discovered states visually distinct.
+- Preserve keyboard navigation conventions and responsive terminal layouts.
+
+**Sprint 3.3 — Cross-navigation**
+- Allow navigation from a filesystem/member relationship to the corresponding existing block node, and from a block node to associated filesystem records.
+- Ensure multiple filesystems on one block node and one filesystem across multiple block nodes are both representable.
+- Keep selection and detail semantics unambiguous.
+
+**M3 acceptance gate**
+- [ ] Filesystems are not represented as partitions or block nodes.
+- [ ] A multi-device filesystem links to every known member without duplicating the filesystem.
+- [ ] One block node can link to multiple filesystems where the observed data supports it.
+- [ ] Mount instances and subvolumes are navigable under the correct filesystem.
+- [ ] Existing topology navigation and keybindings remain intact.
+- [ ] Unresolved relationships are visible as unresolved, not guessed.
+
+### M4 — Subvolume-aware usage explorer
+
+**Outcome:** Users can select the intended mounted subvolume root before scanning its directory contents.
+
+**Sprint 4.1 — Root selection**
+- Replace the ambiguous shallowest-mount selection with explicit filesystem/mount/subvolume resolution.
+- Where a selected storage node maps to multiple mount instances or subvolumes, present a deterministic selection path rather than silently choosing an arbitrary root.
+- Preserve the current one-action workflow when there is exactly one eligible root.
+
+**Sprint 4.2 — Scanner boundary correctness**
+- Use canonical filesystem identity and subvolume identity where available to decide whether a nested mount belongs to the same filesystem and whether it is a duplicate root.
+- Retain safe descriptor-relative traversal, no-follow symlink behaviour, hard-link handling, cancellation and entry limits.
+- Do not rely solely on mount `major:minor` as proof that two Btrfs mounts belong to one filesystem.
+- Do not traverse a repeated mount of the same subvolume more than once.
+
+**Sprint 4.3 — Usage presentation**
+- Identify the scanned filesystem and mount target/subvolume in the usage screen.
+- Keep apparent bytes and allocated bytes distinct.
+- Label results as a directory-tree observation, not unique physical extent usage.
+- Clearly identify partial, cancelled and permission-limited scans.
+
+**M4 acceptance gate**
+- [ ] A user can choose the intended mounted subvolume when multiple eligible roots exist.
+- [ ] A single eligible root remains a direct, uncomplicated action.
+- [ ] Different subvolumes can be scanned independently.
+- [ ] Repeated mounts of the same subvolume are not double-counted within a scan.
+- [ ] Unrelated filesystems and bind mounts remain traversal boundaries.
+- [ ] Existing scanner safety and bounded-work tests continue to pass.
+
+### M5 — Capacity and analytics semantics
+
+**Outcome:** Every storage measurement is attached to the correct entity and is labelled according to what it actually measures.
+
+**Sprint 5.1 — Filesystem capacity**
+- Report total, used and available-to-user capacity once per filesystem identity.
+- Do not sum multiple mount instances or member devices as though they were independent capacities.
+- Use a valid mounted instance to obtain filesystem-wide `statvfs` observations; expose unavailable/stale states where no trustworthy observation exists.
+
+**Sprint 5.2 — Subvolume usage semantics**
+- Report directory-scan totals per selected mounted root/subvolume.
+- Explain that Btrfs snapshots, reflinks and copy-on-write sharing can share extents.
+- Do not label the sum of `st_blocks` as unique physical bytes or infer a per-subvolume free-space figure from filesystem-wide `statvfs`.
+- If qgroup data is ever considered, treat it as a separate future capability with its own availability and semantics; it is not required for INC-009.
+
+**Sprint 5.3 — Visualisation and analytics integration**
+- Ensure aggregate capacity deduplicates by filesystem identity, not mount count or member count.
+- Keep I/O throughput, IOPS, queue depth and latency attached to physical block devices.
+- Keep SMART/NVMe health attached to physical devices.
+- Where filesystem growth is derived from `statvfs`, identify it as filesystem-wide and do not attribute it to a particular subvolume.
+- Update labels, explanatory text and detail panels consistently.
+
+**M5 acceptance gate**
+- [ ] A filesystem's capacity is counted once regardless of member-device or mount-instance count.
+- [ ] Subvolume directory usage is not presented as filesystem capacity or unique physical consumption.
+- [ ] Filesystem-wide growth is not attributed to individual subvolumes.
+- [ ] Device I/O and health remain associated with physical/block devices.
+- [ ] Missing, stale and contradictory observations remain explicit.
+- [ ] Aggregate and detailed views use consistent entity and measurement semantics.
+
+### M6 — Verification and acceptance
+
+**Outcome:** The identity model and its user-visible consequences are proven by deterministic regression evidence and live-host review.
+
+**Sprint 6.1 — Synthetic regression matrix**
+- Add fixtures for single-device and multi-device Btrfs, multiple subvolumes, snapshots, multiple mount targets, bind mounts, duplicate subvolume mounts, missing UUIDs and conflicting metadata.
+- Retain positive and negative fixtures for ext4, XFS, device mapper, LVM, RAID and unfamiliar filesystem types.
+- Test discovery ordering, partial command output, absent utilities and permission failures.
+- Verify no filesystem or subvolume is duplicated in aggregate capacity.
+
+**Sprint 6.2 — Cross-view regression**
+- Verify topology, filesystem navigation, usage explorer, visualisation and analytics against the same fixture inventory.
+- Verify keyboard navigation, selection persistence, refresh and disappearing-mount behaviour.
+- Run the supported Python CI matrix, Ruff, packaging and import checks.
+
+**Sprint 6.3 — Live-host acceptance**
+- Review a real single-device Btrfs host with separately mounted root and home subvolumes.
+- Where available, review a multi-device Btrfs host and a host with snapshots/reflinks.
+- Compare reported filesystem UUID, members, mount targets and subvolume IDs with read-only system tools.
+- Confirm the application makes no mount or filesystem mutations.
+- Record unavailable environments and limitations; do not claim multi-device live acceptance without a suitable host.
+
+**M6 acceptance gate**
+- [ ] Synthetic tests cover the identity, mount, subvolume and accounting cases listed above.
+- [ ] Existing non-Btrfs behaviour and all current regression tests pass.
+- [ ] Exact-commit CI passes across the supported Python matrix, including lint and package checks.
+- [ ] Live-host evidence is recorded for the environments actually tested.
+- [ ] Documentation, screenshots/help text where applicable, and increment index agree with delivered behaviour.
+- [ ] Every limitation and unverified environment is stated; no unsupported physical-accounting claim is made.
+
+## 6. Measurement and identity reference
+
+| Measurement / identifier | Correct scope | Must not be interpreted as |
+|---|---|---|
+| Filesystem UUID | Filesystem identity | A physical device identity |
+| Btrfs subvolume ID | Subvolume within one filesystem | Globally unique ID or partition number |
+| Mount ID | One mount instance in a mount namespace | Filesystem identity |
+| Mount target | Path where a filesystem root is exposed | Filesystem source or subvolume identity |
+| `statvfs` capacity | Filesystem-wide capacity as observed through a mount | Per-subvolume quota or free space |
+| `st_size` aggregate | Apparent directory-tree file length | Allocated or physical storage |
+| `st_blocks × 512` aggregate | Filesystem-reported allocated blocks encountered by the scan | Unique physical extents consumed |
+| sysfs block counters | Block-device I/O activity | Per-subvolume or per-filesystem I/O |
+| SMART/NVMe telemetry | Physical device health | Filesystem or subvolume health |
+
+## 7. Dependencies and implementation constraints
+
+- Continue using the existing Linux discovery tools and typed storage abstractions where they are sufficient.
+- `blkid`, `findmnt`, `lsblk`, `/proc/self/mountinfo` and sysfs outputs must be parsed defensively; command output is host data, not a trusted schema.
+- Optional Btrfs-specific discovery must not become a mandatory dependency for basic inventory.
+- No new third-party Python dependency is presumed. Any proposed dependency must be justified and separately approved through the normal project process.
+- Keep system-command boundaries mockable and tests independent of root privileges, real disks and destructive operations.
+- Preserve the current bounded, on-demand usage scan. Do not introduce background directory crawling.
+- Do not silently broaden INC-009 into filesystem maintenance or general storage-backend redesign.
+
+## 8. Delivery record
+
+No implementation work is claimed at plan creation.
+
+| Milestone | Status | Evidence |
+|---|---|---|
+| M1 — Canonical filesystem identity | Planned | — |
+| M2 — Mount and subvolume reconciliation | Planned | — |
+| M3 — Filesystem hierarchy and topology integration | Planned | — |
+| M4 — Subvolume-aware usage explorer | Planned | — |
+| M5 — Capacity and analytics semantics | Planned | — |
+| M6 — Verification and acceptance | Planned | — |
+
+## 9. Change control
+
+Any newly discovered requirement that changes the scope above must be recorded as a proposed plan amendment or a later increment. Do not add subvolume mutation, qgroup management, unique physical extent accounting or filesystem maintenance under this increment without an explicit scope decision.
+
+## 10. Definition of complete
+
+INC-009 is complete only when all six milestone gates pass, the implementation is traceable to the acceptance criteria, exact-commit automated evidence is recorded, and live-host acceptance limitations are documented. A passing unit-test suite alone is insufficient.
