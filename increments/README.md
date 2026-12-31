@@ -35,7 +35,7 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual review outstanding** |
 | INC-007 | Terminal-native product polish | **In progress — implementation across all five milestones; 171 tests pass on Python 3.10–3.13; independent review and live-host acceptance outstanding** |
 | INC-008 | Read-only storage analytics | **Active — implementation and 195-test Python 3.10–3.13 CI matrix verified; sustained resource profiling and live-host acceptance pending** |
-| INC-009 | Filesystem identity and subvolume awareness | **Active — core implementation and run 906 passed; latest identity/capacity safeguards await exact-commit CI; live-host and independent review outstanding** |
+| INC-009 | Filesystem identity and subvolume awareness | **Active — core implementation and run 906 passed; latest identity/capacity safeguards are in CI run 948; live-host and independent review outstanding** |
 
 See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory.
 
