@@ -12,8 +12,8 @@ This packet distinguishes implemented code from verified behaviour. A green resu
 | Criterion ID | Requirement / implementation | Positive and negative evidence | Current disposition |
 |---|---|---|---|
 | INC009-M1-AC01 | Canonical UUID identity and multi-device member aggregation — `disk_view/models.py:FilesystemInfo`; `disk_view/disk_utils.py:DeviceManager._build_filesystems` | `test_multidevice_btrfs_is_one_filesystem_with_all_members_and_subvolumes`; `test_distinct_filesystem_uuids_are_not_merged` | Implemented; exact-commit CI passed (run 894) |
-| INC009-M1-AC02 | Preserve UUID provenance from lsblk, blkid and findmnt — `StorageNode.filesystem_uuid_source`; `FilesystemInfo.identity_sources` | `test_duplicate_block_rows_merge_late_filesystem_uuid_evidence`; `test_mount_uuid_enriches_block_node_when_blkid_uuid_is_missing` | Implemented; exact-commit CI passed (run 894) |
-| INC009-M1-AC03 | Reject contradictory UUID evidence rather than merging — `DeviceManager._reconcile_mounts` | `test_conflicting_mount_and_block_uuids_are_not_reconciled` | Implemented; exact-commit CI passed (run 894) |
+| INC009-M1-AC02 | Preserve UUID provenance from lsblk, blkid and findmnt — `StorageNode.filesystem_uuid_source`; `FilesystemInfo.identity_sources` | `test_duplicate_block_rows_merge_late_filesystem_uuid_evidence`; `test_blkid_uuid_is_recorded_as_identity_provenance`; `test_mount_uuid_enriches_block_node_when_blkid_uuid_is_missing` | Implemented; exact-commit CI passed (run 894) |
+| INC009-M1-AC03 | Reject contradictory UUID evidence rather than merging — `DeviceManager._reconcile_mounts` | `test_conflicting_mount_and_block_uuids_are_not_reconciled`; `test_missing_uuid_uses_explicit_source_fallback_identity` | Implemented; exact-commit CI passed (run 894) |
 | INC009-M2-AC01 | Preserve mount instances, mount IDs, roots, UUIDs, filesystem options and Btrfs subvolume metadata — `MountInstance`; `DeviceManager._read_mounts` | `test_findmnt_metadata_populates_mount_and_subvolume_identity` | Implemented; exact-commit CI passed (run 894) |
 | INC009-M2-AC02 | Keep repeated mounts under one filesystem/subvolume identity — `DeviceManager._build_filesystems` | `test_repeated_mounts_of_same_subvolume_share_one_subvolume_record`; navigator repeated-mount test | Implemented; exact-commit CI passed (run 894) |
 | INC009-M2-AC03 | Optional unmounted-subvolume discovery, without making btrfs-progs mandatory — `DeviceManager.discover_filesystem_subvolumes`; `_discover_btrfs_subvolumes` | `test_optional_btrfs_list_adds_unmounted_subvolumes`; `test_optional_btrfs_list_failure_does_not_break_inventory` | Implemented; exact-commit CI passed (run 894) |
@@ -37,6 +37,8 @@ The INC-004 scanner boundary suite remains part of the full regression run. INC-
 - inode-number collision protection across subvolumes.
 
 Existing symlink, descriptor-relative traversal, cancellation, entry-bound, permission/race, sparse-file and hard-link tests remain required regressions.
+
+Additional UI/identity tests include explicit fallback identity, blkid provenance, backing-member selection for multi-device filesystems, and refusal of stacked mount targets spanning different filesystem identities.
 
 ## 3. Automated verification
 
