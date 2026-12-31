@@ -95,18 +95,3 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes bpftrace btrfs-progs
           sudo -E "$(command -v python)" scripts/inc010_host_acceptance.py
-
-      - name: Audit runtime dependencies
-        if: matrix.python-version == '3.12'
-        run: |
-          python -m venv "$RUNNER_TEMP/disk-view-audit"
-          "$RUNNER_TEMP/disk-view-audit/bin/pip" install pip-audit
-          "$RUNNER_TEMP/disk-view-audit/bin/pip-audit" --strict -r requirements.txt
-      - name: Run regression tests
-        run: python -m unittest discover -s tests -v
-      - name: Run optional INC-010 Linux host acceptance
-        if: matrix.python-version == '3.12'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes bpftrace btrfs-progs
-          sudo -E "$(command -v python)" scripts/inc010_host_acceptance.py
