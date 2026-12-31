@@ -194,6 +194,12 @@ class UsageScreen(Screen):
             tree = self.query_one("#usage-tree", Tree)
             map_panel = self.query_one("#usage-map-panel", Vertical)
             tree_panel = self.query_one("#usage-tree-panel", Vertical)
+            heading = self.query_one("#usage-heading", Static)
+            summary = self.query_one("#usage-summary", Static)
+            breadcrumb = self.query_one("#usage-breadcrumb", Static)
+            details = self.query_one("#usage-details", Static)
+            issues = self.query_one("#usage-issues", Static)
+            status = self.query_one("#usage-status", Static)
         except Exception:
             return
         workspace.styles.height = "1fr"
@@ -205,6 +211,12 @@ class UsageScreen(Screen):
             workspace.styles.layout = "vertical"
             map_panel.styles.display = "none"
             tree_panel.styles.display = "block"
+            heading.styles.height = 1
+            summary.styles.height = 1
+            breadcrumb.styles.display = "none"
+            details.styles.display = "none"
+            issues.styles.display = "none"
+            status.styles.height = 1
             map_panel.styles.width = "100%"
             map_panel.styles.height = 5
             tree_panel.styles.width = "100%"
@@ -218,6 +230,12 @@ class UsageScreen(Screen):
             workspace.styles.layout = "horizontal"
             map_panel.styles.display = "block"
             tree_panel.styles.display = "block"
+            heading.styles.height = "auto"
+            summary.styles.height = "auto"
+            breadcrumb.styles.display = "block"
+            details.styles.display = "block"
+            issues.styles.display = "block"
+            status.styles.height = "auto"
             map_panel.styles.width = "1fr"
             map_panel.styles.height = "1fr"
             tree_panel.styles.width = 42
