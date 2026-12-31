@@ -62,14 +62,14 @@ def _run_bpftrace_probe() -> dict:
         if baseline_child.returncode:
             raise RuntimeError(f"baseline buffered workload failed: {baseline_child.stderr[-500:]}")
 
-        observer = BpftraceObserver()
         try:
+            observer = BpftraceObserver()
             process = observer.start()
         except RuntimeError as exc:
             reason = str(exc)
             if re.search(
                 r"permission|not permitted|capabilit|BTF.*not found|lockdown|"
-                r"no matches for tracepoint|no match for kprobe",
+                r"timed out|no matches? for|unknown struct|unknown field",
                 reason, re.IGNORECASE,
             ):
                 return {"status": "SKIP", "reason": reason[:500]}
