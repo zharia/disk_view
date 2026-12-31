@@ -93,6 +93,11 @@ class FileMonitorScreen(Screen):
         with self._lifecycle_lock:
             self._closed = True
             self._store.clear()
+        with self._activity_lock:
+            self._activity.clear()
+            self._monitored_identities.clear()
+            self._activity_dropped = 0
+        self._known_paths.clear()
         if self._timer:
             self._timer.stop()
         if self._activity_timer:
