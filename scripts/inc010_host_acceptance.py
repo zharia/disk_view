@@ -240,7 +240,6 @@ def _run_btrfs_probe() -> dict:
 
         mounted = False
         child_mounted = False
-        try_sibling_mount = False
         try:
             mount = subprocess.run(
                 ["mount", "-o", "loop", str(image), str(mountpoint)],
