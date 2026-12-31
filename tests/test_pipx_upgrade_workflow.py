@@ -36,6 +36,13 @@ class PipxUpgradeWorkflowTests(unittest.TestCase):
         self.assertLess(step.index("--update"), step.index('grep -F "$CURRENT_VERSION"'))
         self.assertIn('"$VENV/bin/pip" uninstall --yes disk_view', step)
 
+    def test_inc010_host_acceptance_runs_on_two_ubuntu_lts_releases(self):
+        workflow = Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
+        host_job = workflow.split("  inc010-host-acceptance:", 1)[1]
+        self.assertIn("os: [ubuntu-22.04, ubuntu-24.04]", host_job)
+        self.assertIn("scripts/inc010_host_acceptance.py", host_job)
+        self.assertNotIn("Run optional INC-010 Linux host acceptance", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
