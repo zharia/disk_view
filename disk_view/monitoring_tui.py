@@ -29,6 +29,7 @@ class FileMonitorScreen(Screen):
         Binding("=", "increase_growth_threshold", "Raise growth alert"),
         Binding(",", "decrease_activity_threshold", "Lower activity alert"),
         Binding(".", "increase_activity_threshold", "Raise activity alert"),
+        Binding("m", "cycle_memory_limit", "Adjust memory ceiling"),
     ]
 
     def __init__(self, root: str, *, interval_seconds: int = 300,
@@ -59,6 +60,8 @@ class FileMonitorScreen(Screen):
         self._activity_dropped = 0
         self._growth_alert_bytes_per_second = 100 * 1024 * 1024 / 3600
         self._activity_alert_bytes_per_second = 50 * 1024 * 1024
+        self._memory_limits = (25_000, 50_000, 100_000, 200_000)
+        self._memory_limit_index = self._memory_limits.index(100_000)
 
     def compose(self):
         yield Header()
@@ -67,7 +70,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  , . activity alert  ·  q back",
+            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  , . activity alert  ·  m memory ceiling  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
@@ -190,6 +193,14 @@ class FileMonitorScreen(Screen):
 
     def _set_activity_error(self, message):
         self.query_one("#file-monitor-activity", Static).update(message)
+
+    def action_cycle_memory_limit(self):
+        self._memory_limit_index = (self._memory_limit_index + 1) % len(self._memory_limits)
+        limit = self._memory_limits[self._memory_limit_index]
+        self._store.set_max_total_samples(limit)
+        self.query_one("#file-monitor-status", Static).update(
+            f"Volatile file-history ceiling: {limit:,} samples; oldest samples evicted as needed."
+        )
 
     def action_decrease_growth_threshold(self):
         self._growth_alert_bytes_per_second = max(
