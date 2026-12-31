@@ -170,8 +170,8 @@ class UsageScannerTests(unittest.TestCase):
             str(self.root): {"uuid": "fs-uuid", "subvolume_id": 5},
             str(nested): {"uuid": "fs-uuid", "subvolume_id": 256},
         }
-        with patch("disk_view.usage._mount_table", return_value=mount_table), \\
-             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]), \\
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \
+             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]), \
              patch("disk_view.usage.os.stat", side_effect=colliding_stat):
             result = scan_directory(self.root, mount_points={str(nested)}, mount_metadata=metadata)
         self.assertEqual(result.root.file_count, 2)
