@@ -201,12 +201,16 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
         )
         mounted = MountInstance(
             source="/dev/sda2", target="/home", filesystem_type="btrfs",
-            uuid="fs-uuid", subvolume_id=256, subvolume_path="/@home",
+            uuid="fs-uuid", subvolume_id=256, subvolume_path="/@home", mount_id=42,
+        )
+        repeated_mount = MountInstance(
+            source="/dev/sda2", target="/home", filesystem_type="btrfs",
+            uuid="fs-uuid", subvolume_id=256, subvolume_path="/@home", mount_id=43,
         )
         filesystem = FilesystemInfo(
             identity="uuid:fs-uuid", identity_source="uuid", uuid="fs-uuid",
             filesystem_type="btrfs", member_node_ids=["node-a"],
-            mount_targets=["/home"], mounts=[mounted],
+            mount_targets=["/home"], mounts=[mounted, repeated_mount],
             subvolumes=[BtrfsSubvolumeInfo(
                 identity="uuid:fs-uuid:subvol:256", subvolume_id=256,
                 path="/@home", mount_targets=["/home"], mounted=True,
@@ -228,6 +232,10 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(fs_node.children), 2)  # subvolume and backing-node relationship
             subvolume = fs_node.children[0]
             self.assertIn("Subvolume 256", str(subvolume.label))
+            self.assertEqual(len(subvolume.children), 2)
+            self.assertEqual(
+                {child.data["mount_id"] for child in subvolume.children}, {42, 43},
+            )
             self.assertEqual(subvolume.children[0].data["target"], "/home")
             app.screen.action_move_down()
             app.screen.action_move_up()
