@@ -240,9 +240,9 @@ class DeviceManager:
         """Read independent mount instances, retaining filesystem and Btrfs root metadata."""
         commands = [
             ["findmnt", "--json", "--list", "--output",
-             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,UUID,FSROOT,ID,MAJ:MIN"],
+             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT,ID,MAJ:MIN"],
             ["findmnt", "--json", "--list", "--output",
-             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,UUID,FSROOT"],
+             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT"],
             ["findmnt", "--json", "--list", "--output", "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS"],
             ["findmnt", "--json", "--list", "--output", "SOURCE,FSTYPE,TARGET,OPTIONS"],
         ]
@@ -276,13 +276,17 @@ class DeviceManager:
                             raw_sources = item.get("sources") or []
                             sources = self._as_list(raw_sources)
                             options = str(item.get("options") or "")
+                            filesystem_options = str(item.get("fs-options") or "")
+                            combined_options = ",".join(
+                                value for value in (options, filesystem_options) if value
+                            )
                             uuid = str(item.get("uuid") or "")
                             if not uuid and source.startswith("UUID="):
                                 uuid = source[5:]
                             raw_id = self._optional_int(item.get("id"))
-                            subvol_id = self._optional_int(self._mount_option(options, "subvolid"))
+                            subvol_id = self._optional_int(self._mount_option(combined_options, "subvolid"))
                             root = str(item.get("fsroot") or "")
-                            subvol_path = self._mount_option(options, "subvol")
+                            subvol_path = self._mount_option(combined_options, "subvol")
                             if not subvol_path and root.startswith("/") and str(item.get("fstype") or "").lower() == "btrfs":
                                 subvol_path = root
                             identity = "uuid:" + uuid.lower() if uuid else ""
@@ -292,6 +296,7 @@ class DeviceManager:
                                 target=self._decode_mount_path(str(target)),
                                 filesystem_type=str(item.get("fstype") or "unknown").lower(),
                                 options=options,
+                                filesystem_options=filesystem_options,
                                 uuid=uuid,
                                 filesystem_identity=identity,
                                 mount_id=raw_id,
