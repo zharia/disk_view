@@ -30,6 +30,7 @@ class FileMonitorScreen(Screen):
         Binding("h", "decrease_activity_threshold", "Lower activity alert"),
         Binding("l", "increase_activity_threshold", "Raise activity alert"),
         Binding("m", "cycle_memory_limit", "Adjust memory ceiling"),
+        Binding("y", "acknowledge_alerts", "Acknowledge alerts"),
     ]
 
     def __init__(self, root: str, *, interval_seconds: int = 300,
@@ -62,6 +63,8 @@ class FileMonitorScreen(Screen):
         self._activity_alert_bytes_per_second = 50 * 1024 * 1024
         self._memory_limits = tuple(sorted({25_000, 50_000, 100_000, 200_000, self._store.max_total_samples}))
         self._memory_limit_index = self._memory_limits.index(self._store.max_total_samples)
+        self._growth_alert_acknowledged = False
+        self._activity_alert_acknowledged = False
 
     def compose(self):
         yield Header()
@@ -70,7 +73,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  h/l activity alert  ·  m memory ceiling  ·  q back",
+            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  h/l activity alert  ·  m memory ceiling  ·  y acknowledge alerts  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
@@ -165,10 +168,12 @@ class FileMonitorScreen(Screen):
             )
         alerts = [item for item in positive
                   if item.bytes_per_second >= self._growth_alert_bytes_per_second]
-        if alerts:
+        if alerts and not self._growth_alert_acknowledged:
             lines.extend(["", "GROWTH ALERTS — threshold exceeded:"])
             lines.extend(f"  {_format_bytes(round(item.bytes_per_second * 3600))}/h  {item.path}"
                          for item in alerts)
+        if not alerts:
+            self._growth_alert_acknowledged = False
         if forecast["available"]:
             lines.extend([
                 "",
@@ -193,6 +198,13 @@ class FileMonitorScreen(Screen):
 
     def _set_activity_error(self, message):
         self.query_one("#file-monitor-activity", Static).update(message)
+
+    def action_acknowledge_alerts(self):
+        self._growth_alert_acknowledged = True
+        self._activity_alert_acknowledged = True
+        self.query_one("#file-monitor-status", Static).update(
+            "Current growth and activity alerts acknowledged; new threshold crossings will be shown."
+        )
 
     def action_cycle_memory_limit(self):
         self._memory_limit_index = (self._memory_limit_index + 1) % len(self._memory_limits)
@@ -364,10 +376,12 @@ class FileMonitorScreen(Screen):
         if self._activity_dropped:
             lines.append(f"Aggregation key cap reached; {self._activity_dropped:,} events not retained.")
         alerts = [item for item in snapshot if item[7] >= self._activity_alert_bytes_per_second]
-        if alerts:
+        if alerts and not self._activity_alert_acknowledged:
             lines.append("ACTIVITY ALERTS — rate threshold exceeded:")
             lines.extend(f"  {item[2]} {_format_bytes(round(item[7]))}/s  dev={item[0]} inode={item[1]}"
                          for item in alerts)
+        if not alerts:
+            self._activity_alert_acknowledged = False
         for operation in ("read", "write"):
             lines.append(f"TOP {operation.upper()} FILES")
             selected = [item for item in snapshot if item[2] == operation]
