@@ -40,11 +40,22 @@ Existing symlink, descriptor-relative traversal, cancellation, entry-bound, perm
 
 Additional UI/identity tests include explicit fallback identity, blkid provenance, backing-member selection for multi-device filesystems, and refusal of stacked mount targets spanning different filesystem identities.
 
-## 3. Latest implementation delta (pending CI)\n\nCapacity refresh now uses canonical filesystem records as its primary source, rather than reconstructing filesystem identity from block-node UUIDs. This covers mounted records without a resolved block-device member (including remote filesystems) and preserves one `statvfs` sample per filesystem record. Member nodes and legacy partition views are updated from the shared sample. A regression test verifies capacity reporting for a mount-only filesystem.\n\nImplementation commits: `c0b88e6`, `240f31d`, `5393dea`, `5906b9e`, `de8257a`, `a3fa3d0`, `7df66d3`, `243e2e5`, `7608091`, `32fd4a1`, `14482cc`. Capacity is sampled from canonical filesystem records, including mount-only records. When multiple mount records for one source assert different filesystem identities, the block node is left unresolved rather than attached to a guessed filesystem; each mount-confirmed filesystem remains separately represented. Conflicting block UUID and mount UUID evidence is likewise kept separate. The latest implementation/test commit is `14482ccc997b9aecc0ef339d144a1134ad95158c`. Exact-commit CI run 948 is queued against this commit. Run 919 tested the earlier `6f18253` commit and failed on analytics helpers subsequently restored in `c7706bd`, as well as the earlier conflicting-identity fixture. Run 936 was queued for an earlier documentation commit and does not verify the latest code.\n\n## 3A. Reconciliation correction after run 948 was queued
+## 3. Latest implementation delta — exact-commit CI pending
 
-A second-pass audit found that the builder's ambiguity guard could be bypassed earlier in the discovery pipeline: _reconcile_mounts enriched an unlabelled block node from the first mount UUID before _build_filesystems evaluated conflicting aliases. The reconciliation pass now computes source-to-node identity evidence across the complete mount snapshot before mutating nodes. Where aliases of one node assert multiple filesystem identities, source-based enrichment and mount-point attachment are withheld; UUID-confirmed matching remains independent. A regression now exercises _reconcile_mounts followed by _build_filesystems using /dev/sda2 and sda2 aliases and asserts that neither mount is attached to the ambiguous block node.
+Capacity refresh uses canonical filesystem records as its primary identity source. It samples each mounted filesystem once, including mount-only records without resolved block members, and propagates a shared observation to member nodes and legacy partition views.
 
-Implementation commits: f96590f, c57900c, f66af58, b447b4c, 28f6ada. These commits supersede the earlier run-948 candidate for the reconciliation path. The new commits have not yet been verified by a completed CI run; no passing claim is made for them.
+The latest changes close two correctness gaps:
+
+1. **Identity reconciliation:** `_reconcile_mounts` now builds source-to-node identity evidence across the complete mount snapshot before mutating block records. Conflicting aliases cannot enrich an unlabelled block node with whichever UUID happens to be encountered first. UUID-confirmed relationships remain independently usable. An end-to-end regression exercises reconciliation followed by filesystem construction with `/dev/sda2` and `sda2` aliases.
+2. **Capacity freshness:** `FilesystemInfo.capacity_issue` now records why a current capacity observation is unavailable. Every refresh invalidates previous filesystem and member-node values before sampling. Missing mount targets, `statvfs` errors and inconsistent counters leave capacity unavailable instead of retaining stale figures. The filesystem navigator displays the observation status. The legacy fallback path also clears stale node/partition projections before sampling.
+
+New regression coverage includes:
+- `test_discovery_does_not_enrich_block_node_from_conflicting_source_aliases`
+- `test_failed_capacity_refresh_invalidates_stale_filesystem_and_member_values`
+- `test_mount_only_filesystem_capacity_is_sampled_without_block_members`
+- `test_conflicting_mount_identities_remain_unlinked_and_capacity_separate`
+
+Relevant implementation commits include `f96590f`, `c57900c`, `f66af58`, `b447b4c`, `28f6ada`, `9ca0cd4`, `efc81f5`, `2b69aaa`, `ef37963`, `085b46f` and `b68e91d`. The latest implementation commit is `b68e91d8c61dba26f296722e0ba3f6d88fbbde58`. [Workflow run 968](https://github.com/zharia/disk_view/actions/runs/52954180017) was queued against that exact code commit when last checked. No passing claim is made until all four Python jobs, lint and packaging steps complete successfully.
 
 ## 4. Automated verification
 
