@@ -114,8 +114,7 @@ class UsageScannerTests(unittest.TestCase):
             11: {"major_minor": "0:43", "root": "/", "target": str(nested),
                  "filesystem_type": "ext4", "source": "/dev/sdb1"},
         }
-        with patch("disk_view.usage._mount_table", return_value=mount_table), \\
-             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
+        with patch("disk_view.usage._mount_table", return_value=mount_table), patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
             result = scan_directory(self.root, mount_points={str(nested)})
         self.assertEqual(result.root.apparent_bytes, 0)
         self.assertEqual(result.skipped_mounts, [str(nested)])
