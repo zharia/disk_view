@@ -153,9 +153,16 @@ class UsageScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Static(f"FILESYSTEM MAP  ·  {self.mount_path}", id="usage-heading")
+        metadata = self.mount_metadata.get(self.mount_path, {})
+        identity = metadata.get("uuid") or "filesystem UUID unavailable"
+        subvolume = metadata.get("subvolume_id")
+        subvolume_label = f"  ·  subvolume {subvolume}" if subvolume is not None else ""
+        yield Static(
+            f"FILESYSTEM MAP  ·  {self.mount_path}  ·  {identity}{subvolume_label}",
+            id="usage-heading",
+        )
         yield Static("Scanning directory hierarchy…", id="usage-summary")
-        yield Static("Largest rectangles consume the most allocated space · select a directory to inspect its contents",
+        yield Static("Rectangle area uses reported allocated blocks, not unique physical extents; Btrfs snapshots/reflinks may share storage.",
                      id="usage-breadcrumb")
         with Horizontal(id="usage-workspace"):
             yield Static("Waiting for scan…", id="usage-map", markup=False)
