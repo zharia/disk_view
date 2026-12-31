@@ -1408,6 +1408,19 @@ class DiskTuiApp(App):
             for timestamp in sorted(common_times)
         )
 
+    @staticmethod
+    def _analytics_filesystem_capacity_valid(node):
+        """Accept only a complete, coherent, current canonical observation."""
+        total = node.filesystem_size
+        used = node.filesystem_used
+        available = node.filesystem_available
+        return (
+            not node.capacity_issue
+            and total is not None and total > 0 and used is not None
+            and available is not None and 0 <= used <= total
+            and 0 <= available <= total - used
+        )
+
     def _render_system_analytics(self, window_seconds=300):
         """Render a host overview with explicit aggregation coverage and visual comparisons."""
         panel_box = box.ASCII if terminal_uses_ascii() else box.ROUNDED
@@ -1636,12 +1649,7 @@ class DiskTuiApp(App):
             total = node.filesystem_size
             used = node.filesystem_used
             available = node.filesystem_available
-            valid = (
-                total is not None and total > 0 and used is not None
-                and available is not None and 0 <= used <= total
-                and 0 <= available <= total - used
-            )
-            if valid:
+            if self._analytics_filesystem_capacity_valid(node):
                 valid_filesystems.append((node, total, used, available))
         total_capacity = sum(row[1] for row in valid_filesystems)
         total_used = sum(row[2] for row in valid_filesystems)
