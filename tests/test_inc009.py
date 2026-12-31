@@ -91,6 +91,16 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(set(filesystem.mount_targets), {"/", "/home"})
         self.assertEqual({item.subvolume_id for item in filesystem.subvolumes}, {5, 256})
 
+    def test_lsblk_mount_points_remain_navigable_when_findmnt_is_unavailable(self):
+        node = self.node("node-a", "/dev/sda2", "fs-uuid")
+        node.mount_points = ["/", "/home"]
+        filesystem = self.manager._build_filesystems({node.id: node}, [])[0]
+        self.assertEqual(set(filesystem.mount_targets), {"/", "/home"})
+        self.assertEqual({mount.target for mount in filesystem.mounts}, {"/", "/home"})
+        self.assertTrue(all(mount.mount_id is None for mount in filesystem.mounts))
+        self.assertTrue(all(mount.subvolume_id is None for mount in filesystem.mounts))
+        self.assertTrue(all(mount.filesystem_identity == filesystem.identity for mount in filesystem.mounts))
+
     def test_filesystem_inventory_excludes_kernel_pseudo_mounts_but_keeps_network_filesystems(self):
         mounts = [
             MountInstance(source="proc", target="/proc", filesystem_type="proc"),
