@@ -513,6 +513,12 @@ class DeviceManager:
             uuid = (node.filesystem_uuid or "").strip()
             if fstype in ("", "unknown") and not uuid:
                 continue
+            # When mount records for one source assert different filesystem
+            # identities, an unlabelled block signature cannot disambiguate
+            # them. Keep those mount records separate rather than inventing a
+            # source-identity filesystem and attaching the block node to it.
+            if not uuid and len(mount_identities_by_source.get(node.path, set())) > 1:
+                continue
             identity = (
                 "uuid:" + uuid.lower() if uuid
                 else (
