@@ -173,9 +173,15 @@ def scan_directory(
             or (mount_metadata or {}).get(record["target"], {})
         )
         if supplied:
-            record["filesystem_uuid"] = supplied.get("uuid") or ""
-            record["subvolume_id"] = str(supplied.get("subvolume_id") or "") or None
-            record["filesystem_identity"] = supplied.get("filesystem_identity") or ""
+            supplied_uuid = supplied.get("uuid")
+            if supplied_uuid:
+                record["filesystem_uuid"] = supplied_uuid
+            supplied_subvolume_id = supplied.get("subvolume_id")
+            if supplied_subvolume_id not in (None, ""):
+                record["subvolume_id"] = str(supplied_subvolume_id)
+            supplied_identity = supplied.get("filesystem_identity")
+            if supplied_identity:
+                record["filesystem_identity"] = supplied_identity
     root_mount = mount_table.get(root_mount_id)
     all_mounts = {
         os.path.abspath(os.path.normpath(os.fspath(point)))
