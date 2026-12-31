@@ -63,7 +63,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
 
     def test_zero_baseline_does_not_invent_percentage(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = GrowthStore(Path(tmp) / "history.sqlite3")
+            store = InMemoryGrowthStore()
             try:
                 from disk_view.file_monitor import FileIdentity, FileSample
                 ident = FileIdentity(1, 99)
@@ -76,7 +76,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
 
     def test_capacity_forecast_requires_sustained_in_session_free_space_decline(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = GrowthStore(Path(tmp) / "history.sqlite3")
+            store = InMemoryGrowthStore()
             try:
                 base = time.time() - 1200
                 for timestamp, free in ((0, 9000), (600, 8000), (1200, 7000)):
