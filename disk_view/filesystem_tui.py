@@ -106,6 +106,7 @@ class FilesystemScreen(Screen):
                 "Backing block nodes",
                 data={"kind": "backing", "filesystem": filesystem},
             )
+            backing_node.expand()
             members = [
                 identity for identity in filesystem.member_node_ids
                 if identity in self.storage_nodes
