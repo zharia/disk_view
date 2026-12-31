@@ -11,6 +11,7 @@ from textual.screen import Screen
 from textual.widgets import Footer, Header, Static, Tree
 
 from .usage import scan_directory
+from .monitoring_tui import FileMonitorScreen
 
 
 _PALETTE = (
@@ -141,6 +142,7 @@ class UsageScreen(Screen):
         Binding("k", "up", "Previous"),
         Binding("enter", "toggle_node", "Open/close"),
         Binding("home", "select_root", "Root"),
+        Binding("g", "monitor_selected", "Growth / activity"),
     ]
 
     def __init__(self, mount_path, mount_metadata=None, mount_id=None):
@@ -446,6 +448,17 @@ class UsageScreen(Screen):
         node = tree.cursor_node
         if node and node.children:
             node.toggle()
+
+    def action_monitor_selected(self):
+        """Open opt-in growth history for the selected file or directory."""
+        tree = self.query_one("#usage-tree", Tree)
+        node = tree.cursor_node
+        entry = node.data if node is not None else None
+        if not isinstance(entry, type(self._root_entry)):
+            entry = self._root_entry
+        if entry is None:
+            return
+        self.app.push_screen(FileMonitorScreen(entry.path))
 
     def action_select_root(self):
         tree = self.query_one("#usage-tree", Tree)
