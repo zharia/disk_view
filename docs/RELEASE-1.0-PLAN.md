@@ -1,7 +1,7 @@
 # Disk View 1.0 — Golden Path to Production
 
 **Status:** Active release programme — W0 documentation/control-plane audit complete; W1–W6 remain open  
-**Current published baseline:** 0.4.1  
+**Current published baseline:** 0.4.8  
 **Target:** First production-quality 1.0 release  
 **Governing rule:** Ship a trustworthy, installable, supportable storage application before adding further storage-management scope.
 
@@ -44,7 +44,7 @@ Do not broaden scope merely to make the application appear more feature-rich. Po
 
 The repository records INC-001 through INC-005 as delivered: correctness/reliability hardening, structured storage topology, the primary TUI, directory-usage analysis, and guarded advanced operations. INC-006 restores the separate disk visualisation screen and adds live filesystem and block-I/O telemetry.
 
-The project has a Python 3.10–3.13 automated test matrix, selected Ruff checks, compilation, wheel/source-distribution builds and package import smoke tests. Earlier engineering-audit records document 100-test and later 113-test baselines. The release workflow builds a wheel and source distribution, generates SHA-256 checksums and publishes a GitHub Release. Version 0.4.1 is the current published baseline recorded for this programme.
+The project has a Python 3.10–3.13 automated test matrix, selected Ruff checks, compilation, wheel/source-distribution builds and package import smoke tests. Earlier engineering-audit records document 100-test and later 113-test baselines. The release workflow builds a wheel and source distribution, generates SHA-256 checksums and publishes a GitHub Release. Version 0.4.8 is now the current published baseline; the release includes the PEP 668-safe updater and the checksum-verifying pipx bootstrap remains the recommended standalone route.
 
 ### Not yet demonstrated as production-ready
 
@@ -53,7 +53,7 @@ The following are not to be treated as complete merely because related code exis
 - Live terminal acceptance of the topology and visualisation screens at narrow, medium and wide sizes.
 - Live observation of filesystem polling, block-I/O rates, health telemetry and device disappearance/reappearance on representative Linux hosts.
 - Clean install, launch, reinstallation/upgrade and uninstall through virtualenv and pipx now pass automated CI smoke tests; real Arch/CachyOS PEP 668 host acceptance remains outstanding.
-- End-to-end in-app update from one published version to a newer version and real-host recovery from the already-published 0.4.1 updater remain unproven. The repository bootstrap installer has been exercised against the published release in CI.
+- A real published-version upgrade/rollback is not yet demonstrated. The latest stable release is 0.4.8 and includes the PEP 668 guard; 0.4.1 remains a legacy installation requiring migration through the pipx bootstrap. The repository bootstrap installer has been exercised against the published release in CI.
 - A complete licence decision and repository licence file.
 - A declared and tested Linux distribution/support matrix.
 - End-to-end release rehearsal, clean-environment installation, upgrade, rollback/recovery guidance and uninstall verification.
@@ -70,7 +70,7 @@ Workstreams may proceed in parallel when dependencies permit. The numbered order
 
 - [x] Create this authoritative 1.0 plan.
 - [x] Reconcile the README, development index, roadmap, INC-006 record and CLI reference with this plan.
-- [x] Audit the current `master` documentation state, release workflow and latest CI evidence. The published 0.4.1 wheel has since been re-downloaded and checksum-verified by the bootstrap integration; the sdist remains unverified independently.
+- [x] Audit the current `master` documentation state, release workflow and latest CI evidence. The published 0.4.8 wheel is installed by the bootstrap integration in CI; its release also contains an sdist and SHA256SUMS. Independent local re-download/checksum verification of all release assets remains outstanding.
 - [x] Establish this single release checklist/status ledger with workstreams, acceptance criteria and evidence requirements.
 
 **Exit:** There is one coherent, current account of what remains before 1.0; no stale status or contradictory release claim remains in primary documentation.
@@ -213,7 +213,7 @@ Update this table as work is completed. A status of **Implemented** is not equiv
 | W0 — Release control plane | **Complete** | Plan and cross-document links committed; current release workflow inspected; documentation commit `7576b37d9082d626e65e85668e651e9401149d77` passed CI run [52675983799](https://github.com/zharia/disk_view/actions/runs/52675983799), with all four Python 3.10–3.13 jobs successful. Published 0.4.1 asset bytes were not independently re-downloaded in this audit. |
 | W1 — Correctness and safety | In progress | Corrected malformed booleans, non-finite/out-of-range percentages, missing/negative block sizes and fractional/boolean integer telemetry. CI run [52679965893](https://github.com/zharia/disk_view/actions/runs/52679965893) (#466) passed all four Python versions with 149 tests, including the release-workflow ordering assertions and interrupted-download test. Broader inventory reconciliation, refresh concurrency, worker shutdown and guarded-operation safety audit remain. |
 | W2 — TUI polish/live acceptance | In progress | INC-007 implementation is active across all five milestones. Semantic styling, grouped storage details, telemetry/change awareness, contextual palette/help, previous-selection navigation, ASCII fallback and responsive/performance regressions are recorded in [the increment evidence packet](../increments/evidence/INC007-M1-M5-implementation.md). CI #633 passed 171 regression tests on Python 3.10–3.13 and the packaging/install/audit gates. Remaining focus/degraded-state/performance review, independent second-party review and genuine live-host acceptance are open; no completion is claimed. |
-| W3 — Install/update/removal | **Implementation in progress; host acceptance blocked** | PEP 668 guard, redirect-based in-app updater, checksum-verifying pipx bootstrap and documented recovery from published 0.4.1 are implemented. CI #466 passed all four Python versions, 149 tests, virtualenv install/reinstall/uninstall, pipx bootstrap/install/launch/uninstall and strict dependency audit. Remaining: real Arch/CachyOS PEP 668 host acceptance and actual version-to-version upgrade/rollback. |
+| W3 — Install/update/removal | **Implementation in progress; host acceptance blocked** | PEP 668 guard, redirect-based in-app updater, checksum-verifying pipx bootstrap and documented migration from legacy 0.4.1 are implemented. Published v0.4.8 contains the PEP 668 guard. CI #466 passed all four Python versions and the earlier pipx bootstrap/install/launch/uninstall checks. A new exact-release CI step now installs published v0.4.7, verifies its SHA256SUMS entry, upgrades it through the bootstrap to latest stable, then replaces it with the candidate wheel; that new step is pending CI verification. Real Arch/CachyOS PEP 668 host acceptance and rollback after a failed upgrade remain open. |
 | W4 — Packaging/compatibility/security | **In progress** | Runtime dependency review recorded: two direct dependencies with major-version bounds; strict pip-audit covers the resolved runtime set. Python 3.10–3.13 are the verified versions; Ubuntu is the CI reference environment, not a general distro acceptance claim. Toolchain pinning/reproducibility, distribution matrix, util-linux baseline and release-host compatibility remain open. |
 | W5 — Documentation/licence/support | In progress | README, CLI reference, man page and troubleshooting guide cover pipx installation, PEP 668, legacy 0.4.1 recovery, required utilities, health telemetry limitations and keyboard controls. Added `SECURITY.md` and `docs/CONTRIBUTING.md`, linked from README. Python 3.10–3.13/Ubuntu CI scope is explicit. Genuine current screenshots, project-owner licence decision, support/distribution detail and release notes remain. |
 | W6 — Release engineering | **Implementation in progress** | Release workflow prepares/tests/audits/builds versioned source, captures exact source SHA, targets tag at that SHA, synchronizes man-page version, fails closed on duplicate-tag lookup errors, and pushes the version commit only after gates pass. Source-level tests cover ordering and SHA targeting; exact-current-head CI run [1290](https://github.com/zharia/disk_view/actions/runs/53053352495) passed on `93799c1535373c332e94fc64d993532bae84bc65`, including all four Python jobs, packaging, pipx/venv checks and the INC-010 host acceptance step. The release workflow itself has not been executed. Clean-room rehearsal, published sdist/asset verification, actual version-to-version upgrade/rollback and 1.0 release notes remain. |
@@ -329,3 +329,11 @@ Any proposal to add scope before 1.0 must state which release gate it satisfies,
 - Declared Python 3.10–3.13 as the currently verified range. The workflow's Ubuntu runner is the CI reference environment; it is not evidence of acceptance on Arch/CachyOS, Fedora or every Linux distribution.
 - Exact-current-head CI run [1290](https://github.com/zharia/disk_view/actions/runs/53053352495) passed on `93799c1535373c332e94fc64d993532bae84bc65`. The Python 3.10–3.13 matrix, static checks, compilation, packaging and regression suites passed; the Python 3.12 job also completed venv/pipx checks, dependency audit and optional INC-010 Linux host acceptance. Other matrix jobs correctly skipped the Python-3.12-only integration steps.
 - Remaining W5 decisions are not implementation defects: the project owner must select a licence, and current screenshots/release notes must be approved against a live accepted interface. W1/W2/W3/W4/W6 acceptance gaps remain tracked in the ledger above.
+
+
+### Published release baseline refresh — 2027-01-01
+
+- The latest stable GitHub Release is [v0.4.8](https://github.com/zharia/disk_view/releases/tag/v0.4.8), published 2026-12-31. Its assets include `disk_view-0.4.8-py3-none-any.whl`, `disk_view-0.4.8.tar.gz` and `SHA256SUMS`. The release API reports the wheel digest as `sha256:b65732bf4210f430520101f7bf921395864d2a268ecff65f3f49cbbfb97b73c9`; independent re-download and local verification of every asset remain a separate gate.
+- The tagged v0.4.8 `disk_view/updater.py` was inspected and contains both the PEP 668 guard and redirect-based latest-release resolution. References to v0.4.1 in this plan are historical or describe the legacy updater migration path, not the current published baseline.
+- Added a genuine pipx upgrade test to `.github/workflows/tests.yml`: download the previous published v0.4.7 wheel and checksum manifest, verify the wheel digest, install it, verify the installed version, run the repository bootstrap to upgrade to latest stable, verify the candidate's pyproject version, then install the exact wheel built by CI and uninstall. This tests an actual version transition rather than reinstalling the same wheel.
+- Added `tests/test_pipx_upgrade_workflow.py` to protect the workflow ordering and checksum/version assertions. CI for the new workflow change is pending; no pass is claimed until its exact-head run completes.
