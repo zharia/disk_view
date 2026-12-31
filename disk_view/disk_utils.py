@@ -343,6 +343,10 @@ class DeviceManager:
             mount_points = self._as_list(raw.get("mountpoints") or raw.get("mountpoint"))
             content_type = str(prefer("fstype", "TYPE") or "unknown").lower()
             content_uuid = str(prefer("uuid", "UUID") or "")
+            uuid_source = (
+                "lsblk" if raw.get("uuid") not in (None, "", "-")
+                else "blkid" if blk.get("UUID") else "unknown"
+            )
             is_signature = content_type in self.NON_FILESYSTEM_SIGNATURES
             node = StorageNode(
                 id=identity, name=name, path=path, kernel_name=kname,
@@ -361,6 +365,7 @@ class DeviceManager:
                 filesystem_version=str(prefer("fsver", "VERSION") or ""),
                 filesystem_label=str(prefer("label", "LABEL") or ""),
                 filesystem_uuid="" if is_signature else content_uuid,
+                filesystem_uuid_source="unknown" if is_signature or not content_uuid else uuid_source,
                 signature_uuid=content_uuid if is_signature else "",
                 partition_label=str(prefer("partlabel", "PART_ENTRY_NAME") or ""),
                 partition_uuid=str(prefer("partuuid", "PART_ENTRY_UUID") or ""),
@@ -453,6 +458,7 @@ class DeviceManager:
                     # The mount table can provide canonical identity when blkid/lsblk
                     # enrichment is incomplete, but never overwrite conflicting evidence.
                     matched.filesystem_uuid = mount.uuid
+                    matched.filesystem_uuid_source = "findmnt"
                 if mount.target not in matched.mount_points:
                     matched.mount_points.append(mount.target)
                 if matched.filesystem_type == "unknown":
@@ -499,7 +505,9 @@ class DeviceManager:
             current = filesystems.get(identity)
             if current is None:
                 current = FilesystemInfo(
-                    identity=identity, identity_source="uuid" if uuid else "block-source",
+                    identity=identity,
+                    identity_source=(node.filesystem_uuid_source if uuid else "block-source"),
+                    identity_sources=([node.filesystem_uuid_source] if uuid else ["block-source"]),
                     source=node.path, sources=[], member_node_ids=[],
                     filesystem_type=fstype, version=node.filesystem_version,
                     label=node.filesystem_label, uuid=uuid,
@@ -509,6 +517,8 @@ class DeviceManager:
                 filesystems[identity] = current
             if node.path and node.path not in current.sources:
                 current.sources.append(node.path)
+            if node.filesystem_uuid_source and node.filesystem_uuid_source not in current.identity_sources:
+                current.identity_sources.append(node.filesystem_uuid_source)
             if node.id not in current.member_node_ids:
                 current.member_node_ids.append(node.id)
             if current.filesystem_type == "unknown" and fstype != "unknown":
@@ -539,11 +549,15 @@ class DeviceManager:
             current = filesystems.get(identity)
             if current is None:
                 current = FilesystemInfo(
-                    identity=identity, identity_source="mount-uuid" if mount.uuid else "mount-source",
+                    identity=identity,
+                    identity_source="findmnt" if mount.uuid else "mount-source",
+                    identity_sources=["findmnt"] if mount.uuid else ["mount-source"],
                     source=mount.source, sources=list(mount.sources),
                     filesystem_type=mount.filesystem_type.lower(), uuid=mount.uuid,
                 )
                 filesystems[identity] = current
+            if mount.uuid and "findmnt" not in current.identity_sources:
+                current.identity_sources.append("findmnt")
             current.mounts.append(mount)
             if mount.target not in current.mount_targets:
                 current.mount_targets.append(mount.target)
