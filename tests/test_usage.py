@@ -311,14 +311,16 @@ class UsageScannerTests(unittest.TestCase):
         updates = []
         result = scan_directory(
             self.root, mount_points=set(),
-            progress_detail_callback=lambda files, dirs, entries, path:
-                updates.append((files, dirs, entries, path)),
+            progress_detail_callback=lambda files, dirs, entries, path, apparent, allocated:
+                updates.append((files, dirs, entries, path, apparent, allocated)),
         )
         self.assertTrue(updates)
         self.assertEqual(updates[-1][0], result.scanned_files)
         self.assertEqual(updates[-1][1], result.scanned_directories)
         self.assertEqual(updates[-1][2], result.entries_seen)
         self.assertEqual(updates[-1][3], str(self.root))
+        self.assertEqual(updates[-1][4], result.root.apparent_bytes)
+        self.assertEqual(updates[-1][5], result.root.allocated_bytes)
 
     def test_non_positive_explicit_entry_limit_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "max_entries must be positive"):
@@ -339,7 +341,7 @@ class UsageScannerTests(unittest.TestCase):
         screen._cancel_event = threading.Event()
         stale_event = threading.Event()
         with patch.object(screen, "query_one") as query_one:
-            screen._set_progress_detail(stale_event, 5, 2, 10, "/stale")
+            screen._set_progress_detail(stale_event, 5, 2, 10, "/stale", 100, 50)
         query_one.assert_not_called()
 
     def test_missing_root_is_reported(self):
