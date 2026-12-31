@@ -60,8 +60,8 @@ class FileMonitorScreen(Screen):
         self._activity_dropped = 0
         self._growth_alert_bytes_per_second = 100 * 1024 * 1024 / 3600
         self._activity_alert_bytes_per_second = 50 * 1024 * 1024
-        self._memory_limits = (25_000, 50_000, 100_000, 200_000)
-        self._memory_limit_index = self._memory_limits.index(100_000)
+        self._memory_limits = tuple(sorted({25_000, 50_000, 100_000, 200_000, self._store.max_total_samples}))
+        self._memory_limit_index = self._memory_limits.index(self._store.max_total_samples)
 
     def compose(self):
         yield Header()
