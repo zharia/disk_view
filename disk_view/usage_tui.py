@@ -195,14 +195,15 @@ class UsageScreen(Screen):
             tree_panel = self.query_one("#usage-tree-panel", Vertical)
         except Exception:
             return
+        workspace.styles.height = "1fr"
         if width < 80:
             workspace.styles.layout = "vertical"
             map_panel.styles.width = "100%"
-            map_panel.styles.height = 12
+            map_panel.styles.height = 5
             tree_panel.styles.width = "100%"
             tree_panel.styles.height = "1fr"
             canvas.styles.width = "100%"
-            canvas.styles.height = 8
+            canvas.styles.height = 3
             canvas.styles.margin = 0
             tree.styles.width = "100%"
             tree.styles.height = "1fr"
