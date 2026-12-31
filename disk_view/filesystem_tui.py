@@ -137,14 +137,16 @@ class FilesystemScreen(Screen):
                 title="Filesystem usage", severity="warning",
             )
             return
-        metadata = {
-            mount.target: {
+        metadata = {}
+        for mount in data["filesystem"].mounts:
+            record = {
                 "uuid": mount.uuid or data["filesystem"].uuid,
                 "filesystem_identity": mount.filesystem_identity or data["filesystem"].identity,
                 "subvolume_id": mount.subvolume_id,
             }
-            for mount in data["filesystem"].mounts
-        }
+            metadata[mount.target] = record
+            if mount.mount_id is not None:
+                metadata[f"mount_id:{mount.mount_id}"] = record
         self.app.push_screen(UsageScreen(target, metadata))
 
     def action_backing_device(self):
