@@ -37,6 +37,7 @@ class FileMonitorScreen(Screen):
         self._store_path = None
         self._known_paths = {}
         self._timer = None
+        self._activity_timer = None
         self._sampling = True
         self._sample_worker = None
         self._sample_cancel = threading.Event()
@@ -62,12 +63,15 @@ class FileMonitorScreen(Screen):
         state_dir = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
         self._store_path = str(state_dir / "disk_view" / "file-growth.sqlite3")
         self._timer = self.set_interval(self.interval_seconds, self.action_sample_now)
+        self._activity_timer = self.set_interval(1.0, self._refresh_activity)
         self.action_sample_now()
 
     def on_unmount(self):
         self._sample_cancel.set()
         if self._timer:
             self._timer.stop()
+        if self._activity_timer:
+            self._activity_timer.stop()
         self._stop_observer()
 
     def action_sample_now(self):
@@ -211,21 +215,6 @@ class FileMonitorScreen(Screen):
                 values[0] += event.requested_bytes
                 values[1] += 1
                 values[2:] = [event.pid, event.comm, values[4], event.timestamp]
-                all_activity = [
-                    (dev, ino, op, value[0], value[1], value[2], value[3],
-                     value[0] / max(0.001, value[5] - value[4]))
-                    for (dev, ino, op), value in self._activity.items()
-                ]
-                snapshot = []
-                for operation in ("read", "write"):
-                    snapshot.extend(sorted(
-                        (item for item in all_activity if item[2] == operation),
-                        key=lambda item: item[7], reverse=True,
-                    )[:6])
-            try:
-                self.app.call_from_thread(self._show_activity, snapshot)
-            except RuntimeError:
-                return
         error = process.stderr.read().strip() if process.stderr else ""
         if error:
             try:
@@ -235,6 +224,23 @@ class FileMonitorScreen(Screen):
                 )
             except RuntimeError:
                 pass
+
+    def _refresh_activity(self):
+        with self._activity_lock:
+            all_activity = [
+                (dev, ino, op, value[0], value[1], value[2], value[3],
+                 value[0] / max(0.001, value[5] - value[4]))
+                for (dev, ino, op), value in self._activity.items()
+            ]
+            dropped = self._activity_dropped
+        snapshot = []
+        for operation in ("read", "write"):
+            snapshot.extend(sorted(
+                (item for item in all_activity if item[2] == operation),
+                key=lambda item: item[7], reverse=True,
+            )[:6])
+        if snapshot or self._observer is not None or dropped:
+            self._show_activity(snapshot)
 
     def _show_activity(self, snapshot):
         lines = ["LIVE VFS ACTIVITY  ·  requested VFS bytes, not physical device traffic"]
