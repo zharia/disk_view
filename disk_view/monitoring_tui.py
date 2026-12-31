@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shutil
+import time
 import threading
 
 from textual.binding import Binding
@@ -86,10 +88,10 @@ class FileMonitorScreen(Screen):
             store.close()
         paths = {item.identity.key: item.path for item in samples}
         self.app.call_from_thread(
-            self._show_sample, status, len(samples), growth, paths
+            self._show_sample, status, len(samples), growth, paths, forecast
         )
 
-    def _show_sample(self, status, count, growth, paths):
+    def _show_sample(self, status, count, growth, paths, forecast):
         self._known_paths.update(paths)
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
         self.query_one("#file-monitor-status", Static).update(
@@ -102,14 +104,25 @@ class FileMonitorScreen(Screen):
             lines.append("No positive growth measured yet. A second complete sample is required.")
         for item in positive:
             rate = _format_bytes(round(item.bytes_per_second))
+            percentage = f"  {item.percentage:+.1f}%" if item.percentage is not None else ""
+            allocated = f"  allocated { _format_bytes(item.allocated_delta_bytes) }" 
             acceleration = (
                 f"  accel={item.acceleration_bytes_per_second2:+.2f} B/s²"
                 if item.acceleration_bytes_per_second2 is not None else ""
             )
             lines.append(
-                f"+{_format_bytes(item.delta_bytes):>10}  {rate:>10}/s{acceleration}  "
+                f"+{_format_bytes(item.delta_bytes):>10}  {rate:>10}/s{percentage}{allocated}{acceleration}  "
                 f"{item.path}"
             )
+        if forecast["available"]:
+            lines.extend([
+                "",
+                f"CAPACITY FORECAST  ·  {_format_duration(forecast['time_to_full_seconds'])} to full",
+                f"Observed free-space decline: {_format_bytes(round(forecast['consumption_bytes_per_second']))}/s",
+                f"Confidence: {forecast['quality']}  ·  {forecast['sample_count']} samples",
+            ])
+        else:
+            lines.extend(["", f"CAPACITY FORECAST  ·  unavailable: {forecast['reason']}"])
         if status["issues"]:
             lines.extend(["", "Sampling issues (first five):"])
             lines.extend(f"  {item['path']}: {item['error']}" for item in status["issues"][:5])
@@ -209,3 +222,15 @@ def _format_bytes(value: int) -> str:
             return f"{sign}{amount:.1f} {unit}"
         amount /= 1024
     return f"{sign}{amount:.1f} TiB"
+
+
+def _format_duration(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    days, remainder = divmod(seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes = remainder // 60
+    if days:
+        return f"{days}d {hours}h"
+    if hours:
+        return f"{hours}h {minutes}m"
+    return f"{minutes}m"
