@@ -54,7 +54,11 @@ class FilesystemScreen(Screen):
             if self.selected_node_id in filesystem.member_node_ids:
                 selected_filesystem_node = fs_node
             for subvolume in filesystem.subvolumes:
-                sub_label = f"Subvolume {subvolume.subvolume_id if subvolume.subvolume_id is not None else '?'}  ·  {subvolume.path or '/'}"
+                state = "mounted" if subvolume.mounted else "not mounted"
+                sub_label = (
+                    f"Subvolume {subvolume.subvolume_id if subvolume.subvolume_id is not None else '?'}"
+                    f"  ·  {subvolume.path or '/'}  ·  {state}"
+                )
                 sub_node = fs_node.add(sub_label, data={
                     "kind": "subvolume", "filesystem": filesystem, "subvolume": subvolume,
                 })
@@ -121,7 +125,7 @@ class FilesystemScreen(Screen):
         target = data.get("target")
         if not target:
             subvolume = data.get("subvolume")
-            if subvolume and subvolume.mount_targets:
+            if subvolume and len(subvolume.mount_targets) == 1:
                 target = subvolume.mount_targets[0]
             else:
                 filesystem = data.get("filesystem")
