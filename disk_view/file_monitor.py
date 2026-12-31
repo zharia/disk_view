@@ -8,7 +8,6 @@ operation sizes, not physical media traffic or guaranteed completed bytes.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
 import shutil
