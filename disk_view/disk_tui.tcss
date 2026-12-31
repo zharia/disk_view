@@ -382,7 +382,6 @@ Button:disabled {
     padding: 0 2;
     background: $surface-toolbar;
     align-horizontal: left;
-    column-gap: 1;
 }
 
 #system-analytics-window-label,
