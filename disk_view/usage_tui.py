@@ -265,22 +265,24 @@ class UsageScreen(Screen):
         if node is None or node is tree.root:
             entries = self._root_entry.children
             title = self._root_entry.path
-        elif node.children:
-            entries = next(
-                (entry.children for entry in self._walk_entries(self._root_entry)
-                 if entry.path == selected_path and entry.is_directory),
-                self._root_entry.children,
-            )
-            title = selected_path
         else:
-            parent_path = getattr(node.parent, "data", None) if node.parent else None
-            parent_entry = next(
+            selected_entry = next(
                 (entry for entry in self._walk_entries(self._root_entry)
-                 if entry.path == parent_path and entry.is_directory),
-                self._root_entry,
+                 if entry.path == selected_path),
+                None,
             )
-            entries = parent_entry.children
-            title = parent_entry.path
+            if selected_entry is not None and selected_entry.is_directory:
+                entries = selected_entry.children
+                title = selected_entry.path
+            else:
+                parent_path = getattr(node.parent, "data", None) if node.parent else None
+                parent_entry = next(
+                    (entry for entry in self._walk_entries(self._root_entry)
+                     if entry.path == parent_path and entry.is_directory),
+                    self._root_entry,
+                )
+                entries = parent_entry.children
+                title = parent_entry.path
         width = max(1, canvas.size.width - 2)
         height = max(1, canvas.size.height - 2)
         if not entries:
