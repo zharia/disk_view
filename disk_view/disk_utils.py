@@ -715,6 +715,30 @@ class DeviceManager:
                     if mount.target not in subvolume.mount_targets:
                         subvolume.mount_targets.append(mount.target)
                     subvolume.mounted = True
+
+        # findmnt may be absent while lsblk still reports usable mount points.
+        # Preserve those roots as mount instances so the filesystem navigator
+        # remains useful. These fallback records deliberately carry no mount
+        # ID or subvolume ID: the scanner must obtain those from mountinfo, and
+        # must keep Btrfs boundaries when that evidence is unavailable.
+        if not mounts:
+            for filesystem in filesystems.values():
+                for member_id in filesystem.member_node_ids:
+                    member = nodes.get(member_id)
+                    if member is None:
+                        continue
+                    for target in member.mount_points:
+                        if target in filesystem.mount_targets:
+                            continue
+                        filesystem.mounts.append(MountInstance(
+                            source=member.path or member.name,
+                            sources=[member.path or member.name],
+                            target=target,
+                            filesystem_type=filesystem.filesystem_type,
+                            uuid=filesystem.uuid,
+                            filesystem_identity=filesystem.identity,
+                        ))
+                        filesystem.mount_targets.append(target)
         return list(filesystems.values())
 
     def _discover_btrfs_subvolumes(self, filesystems):
