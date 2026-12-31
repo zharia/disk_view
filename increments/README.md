@@ -73,3 +73,5 @@ Latest verified commit: `63a97011ccb3c453b3e0284e96fbede6eda41f7d`. [CI run 1055
 Local host evidence can be collected with `python scripts/inc009_host_audit.py --output inc009-host-evidence.json`. The collector is read-only, writes locally with mode 0600 and never uploads. Its report contains device paths, mount paths, UUIDs and subvolume names; review/redact before sharing.
 
 Still outstanding: actual single- and multi-device Btrfs host acceptance, terminal visual review, independent review and final criterion-ledger closure. INC-009 remains Active.
+
+A subsequent live terminal launch exposed a Textual structural tree-node payload being treated as a storage ID. The highlight handler, expanded-node restoration and tree-node ID map now reject non-string/unknown payloads through a shared validator. Regression coverage: `tests/test_tree_node_payloads.py`. Implementation `efbf0c7b442c64851cce1b2a975ee2ed5d72e1f0`; tests `3e34f06ebcdf1180c1247c050dcdd8e9108a7202`. Exact-commit CI is pending, and the interactive review must be repeated after installation.
