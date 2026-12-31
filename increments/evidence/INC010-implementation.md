@@ -22,12 +22,11 @@
 
 ## Verification
 
-Automated verification is pending exact-commit CI. Tests are committed, but no test result is claimed until the workflow reports success.
+Exact-commit GitHub Actions run [1150](https://github.com/zharia/disk_view/actions/runs/53039389444) passed on commit `e9d687310ff3411c7eaa84f65ef67a29449c79e8`: all 259 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; and dependency audit. The latest implementation is on the default branch after the run's tested commit only for documentation updates; no application code changed after that commit.
 
 ## Outstanding acceptance
 
-1. Exact-commit CI on Python 3.10–3.13 and static checks.
-2. Live bpftrace compilation and operation on a supported host; verify privilege and kernel requirements.
+1. Live bpftrace compilation and operation on a supported host; verify privilege and kernel requirements.
 3. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and overhead measurements.
 4. Rename/replacement/inode-reuse identity validation; generation identifiers remain a known gap.
 5. Real Btrfs subvolume and nested mount boundary validation.
