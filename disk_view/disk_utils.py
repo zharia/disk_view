@@ -596,7 +596,7 @@ class DeviceManager:
             known = {item.subvolume_id: item for item in filesystem.subvolumes
                      if item.subvolume_id is not None}
             for line in (result.stdout or "").splitlines():
-                match = re.search(r"\\bID\\s+(\\d+).*?\\bpath\\s+(.+?)\\s*$", line)
+                match = re.search(r"\bID\s+(\d+).*?\bpath\s+(.+?)\s*$", line)
                 if not match:
                     continue
                 subvolume_id = self._optional_int(match.group(1))
