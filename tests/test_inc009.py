@@ -101,6 +101,19 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertTrue(all(mount.subvolume_id is None for mount in filesystem.mounts))
         self.assertTrue(all(mount.filesystem_identity == filesystem.identity for mount in filesystem.mounts))
 
+    def test_unknown_mounted_block_signature_remains_navigable_without_findmnt(self):
+        node = StorageNode(
+            id="node-unknown", name="sda2", path="/dev/sda2",
+            node_type="part", filesystem_type="unknown",
+            filesystem_uuid="", mount_points=["/mnt/unknown"],
+        )
+        filesystem = self.manager._build_filesystems({node.id: node}, [])[0]
+        self.assertEqual(filesystem.identity, "source:/dev/sda2")
+        self.assertEqual(filesystem.filesystem_type, "unknown")
+        self.assertEqual(filesystem.mount_targets, ["/mnt/unknown"])
+        self.assertEqual(len(filesystem.mounts), 1)
+        self.assertEqual(filesystem.mounts[0].target, "/mnt/unknown")
+
     def test_filesystem_inventory_excludes_kernel_pseudo_mounts_but_keeps_network_filesystems(self):
         mounts = [
             MountInstance(source="proc", target="/proc", filesystem_type="proc"),
