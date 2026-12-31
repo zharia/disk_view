@@ -82,7 +82,7 @@ class FileMonitorScreen(Screen):
             store = GrowthStore(self._store_path)
             forecast = {"available": False, "reason": "inventory is incomplete"}
             try:
-                if status["complete"] and not status["truncated"]:
+                if status["complete"] and not status["truncated"] and not status["issues"]:
                     usage = shutil.disk_usage(self.root)
                     sampled_at = samples[0].sampled_at if samples else time.time()
                     store.record(
