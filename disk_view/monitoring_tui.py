@@ -320,10 +320,11 @@ class FileMonitorScreen(Screen):
             return
         if self._observer is not None:
             observer, self._observer = self._observer, None
-            self.run_worker(observer.stop, thread=True, exclusive=False)
             self.query_one("#file-monitor-activity", Static).update(
                 "VFS activity observer stopping…"
             )
+            self.run_worker(lambda: self._stop_observer_worker(observer),
+                            thread=True, exclusive=False)
             return
         self._observer_starting = True
         self._observer_start_cancelled = False
@@ -331,6 +332,19 @@ class FileMonitorScreen(Screen):
             "Checking bpftrace support and compiling probes…"
         )
         self.run_worker(self._start_observer, thread=True, exclusive=False)
+
+    def _stop_observer_worker(self, observer):
+        observer.stop()
+        try:
+            self.app.call_from_thread(self._show_observer_stopped)
+        except RuntimeError:
+            pass
+
+    def _show_observer_stopped(self):
+        if not self._closed:
+            self.query_one("#file-monitor-activity", Static).update(
+                "VFS activity observer stopped."
+            )
 
     def _start_observer(self):
         observer = None
