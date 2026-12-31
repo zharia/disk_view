@@ -262,36 +262,46 @@ class UsageScreen(Screen):
             return
         node = tree.cursor_node
         selected_path = getattr(node, "data", None) if node else None
-        if node is None or node is tree.root:
-            entries = self._root_entry.children
-            title = self._root_entry.path
-        else:
+        selected_entry = self._root_entry
+        view_entry = self._root_entry
+
+        if node is not None and node is not tree.root:
             selected_entry = next(
                 (entry for entry in self._walk_entries(self._root_entry)
                  if entry.path == selected_path),
-                None,
+                self._root_entry,
             )
-            if selected_entry is not None and selected_entry.is_directory:
-                entries = selected_entry.children
-                title = selected_entry.path
+            if selected_entry.is_directory:
+                view_entry = selected_entry
             else:
                 parent_path = getattr(node.parent, "data", None) if node.parent else None
-                parent_entry = next(
+                view_entry = next(
                     (entry for entry in self._walk_entries(self._root_entry)
                      if entry.path == parent_path and entry.is_directory),
                     self._root_entry,
                 )
-                entries = parent_entry.children
-                title = parent_entry.path
+
+        entries = view_entry.children
         width = max(1, canvas.size.width - 2)
         height = max(1, canvas.size.height - 2)
         if not entries:
-            canvas.update(Text(f"{title}\\n\\nThis directory is empty.", style="dim"))
-            self.query_one("#usage-breadcrumb", Static).update(title)
-            return
-        canvas.update(render_treemap(entries, width, height, selected_path))
+            canvas.update(Text(f"{view_entry.path}\\n\\nThis directory is empty.", style="dim"))
+        else:
+            canvas.update(render_treemap(entries, width, height, selected_path))
+
+        root_allocated = self._root_entry.allocated_bytes
+        share = (
+            selected_entry.allocated_bytes / root_allocated * 100
+            if root_allocated > 0 else 0.0
+        )
+        selection_label = (
+            f"SELECTED  {selected_entry.name}  ·  "
+            f"{_fmt(selected_entry.allocated_bytes)} allocated  ·  "
+            f"{_fmt(selected_entry.apparent_bytes)} apparent  ·  "
+            f"{share:.1f}% of scanned root"
+        )
         self.query_one("#usage-breadcrumb", Static).update(
-            f"{title}  ·  {len(entries):,} immediate entries  ·  tile area ∝ allocated bytes"
+            f"{view_entry.path}  ·  {len(entries):,} immediate entries\\n{selection_label}"
         )
 
     def _walk_entries(self, root):
