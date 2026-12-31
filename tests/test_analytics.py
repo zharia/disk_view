@@ -687,3 +687,20 @@ class CanonicalFilesystemAnalyticsTests(unittest.TestCase):
         self.assertIn("permission denied", by_id["filesystem:uuid:first"].capacity_issue)
         self.assertEqual(by_id["filesystem:uuid:first"].filesystem_size, None)
         self.assertEqual(by_id["filesystem:uuid:second"].filesystem_size, 2_000_000)
+
+
+    def test_analytics_rejects_numeric_capacity_when_observation_is_marked_invalid(self):
+        from disk_view.models import StorageNode
+        node = StorageNode(
+            id="filesystem:uuid:stale", name="stale", node_type="filesystem",
+            filesystem_size=1_000_000, filesystem_used=400_000,
+            filesystem_available=500_000,
+            capacity_issue="Capacity unavailable; mount target failed.",
+        )
+        self.assertFalse(
+            self.disk_tui.DiskTuiApp._analytics_filesystem_capacity_valid(node)
+        )
+        node.capacity_issue = ""
+        self.assertTrue(
+            self.disk_tui.DiskTuiApp._analytics_filesystem_capacity_valid(node)
+        )
