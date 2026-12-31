@@ -101,6 +101,10 @@ def _run_bpftrace_probe() -> dict:
 
         reader = threading.Thread(target=read_events, daemon=True)
         reader.start()
+        # Allow bpftrace to finish attaching after Popen returns.
+        time.sleep(1.0)
+        if process.poll() is not None:
+            raise RuntimeError(f"bpftrace exited during startup with status {process.returncode}")
         metrics_before = _proc_metrics(process.pid)
         started = time.monotonic()
         traced_buffered_started = time.monotonic()
@@ -256,9 +260,12 @@ def _run_btrfs_probe() -> dict:
                 raise RuntimeError(f"nested subvolume creation failed: {child.stderr[-300:]}")
             (nested / "must-not-appear.bin").write_bytes(b"nested")
 
+            ordinary = mountpoint / "ordinary-directory"
+            ordinary.mkdir()
+            (ordinary / "ordinary-mount-hidden.bin").write_bytes(b"ordinary")
             mounted_child.mkdir()
             child_mount = subprocess.run(
-                ["mount", "--bind", str(nested), str(mounted_child)],
+                ["mount", "--bind", str(ordinary), str(mounted_child)],
                 capture_output=True, text=True, timeout=15, check=False,
             )
             if child_mount.returncode:
@@ -277,7 +284,7 @@ def _run_btrfs_probe() -> dict:
             nested_is_mount = os.path.ismount(nested)
             samples, status = sample_filesystem(mountpoint)
             names = {Path(item.path).name for item in samples}
-            expected_excluded = 2 if child_mounted else 1
+            expected_excluded = 1
             if (not status["complete"] or
                     status["excluded_subvolumes"] != expected_excluded):
                 raise RuntimeError(
@@ -285,7 +292,7 @@ def _run_btrfs_probe() -> dict:
                     f"root_type={root_type}, nested_inode={nested_inode}, "
                     f"nested_is_mount={nested_is_mount}, status={status}"
                 )
-            if "must-not-appear.bin" in names or "mounted-must-not-appear.bin" in names:
+            if ("must-not-appear.bin" in names or "mounted-must-not-appear.bin" in names\n                    or "ordinary-mount-hidden.bin" in names):
                 raise RuntimeError(f"nested Btrfs contents leaked into selected-root sample: {names}")
             if "local.bin" not in names:
                 raise RuntimeError(f"selected-subvolume file missing from sample: {names}")
