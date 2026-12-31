@@ -27,10 +27,10 @@ Exact-commit GitHub Actions run [1150](https://github.com/zharia/disk_view/actio
 ## Outstanding acceptance
 
 1. Live bpftrace compilation and operation on a supported host; verify privilege and kernel requirements.
-3. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and overhead measurements.
-4. Rename/replacement/inode-reuse identity validation; generation identifiers remain a known gap.
-5. Real Btrfs subvolume and nested mount boundary validation.
-6. TUI visual review at narrow and wide terminal sizes and worker shutdown testing.
-7. User-facing configuration, alert thresholds, history export/clear and independent review.
+2. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and overhead measurements.
+3. Rename/replacement/inode-reuse identity validation; generation identifiers remain a known gap.
+4. Real Btrfs subvolume and nested mount boundary validation.
+5. TUI visual review at narrow and wide terminal sizes and worker shutdown testing.
+6. User-facing configuration, alert thresholds, history export/clear and independent review.
 
 No live-host or independent-review acceptance is claimed.
