@@ -72,6 +72,7 @@ def _mount_table():
                         "target": _decode_mount_field(fields[4]),
                         "filesystem_type": fields[separator + 1],
                         "source": _decode_mount_field(fields[separator + 2]),
+                        "super_options": fields[separator + 3] if len(fields) > separator + 3 else "",
                     }
                 except (ValueError, IndexError):
                     continue
@@ -85,12 +86,26 @@ def _mount_points():
     return {mount["target"] for mount in _mount_table().values()}
 
 
-def _same_btrfs_filesystem(first, second) -> bool:
-    """Whether two mount records refer to the same Btrfs superblock."""
+def _btrfs_subvolume_id(mount) -> Optional[str]:
+    """Return the subvolume ID from mountinfo super options, if present."""
+    if not mount or mount.get("filesystem_type") != "btrfs":
+        return None
+    for option in mount.get("super_options", "").split(","):
+        if option.startswith("subvolid="):
+            return option.partition("=")[2]
+    return None
+
+
+def _is_distinct_btrfs_subvolume(first, second) -> bool:
+    """Whether a nested mount is a different subvolume on the same Btrfs FS.
+
+    Requiring distinct, positively identified subvolume IDs deliberately
+    excludes same-subvolume bind mounts and ambiguous mount records.
+    """
+    first_id = _btrfs_subvolume_id(first)
+    second_id = _btrfs_subvolume_id(second)
     return bool(
-        first and second
-        and first["filesystem_type"] == "btrfs"
-        and second["filesystem_type"] == "btrfs"
+        first_id and second_id and first_id != second_id
         and first["major_minor"] == second["major_minor"]
     )
 
@@ -155,7 +170,7 @@ def scan_directory(
         try:
             if point != root_real and os.path.commonpath((root_real, point)) == root_real:
                 candidates = mount_by_target.get(point, [])
-                if not any(_same_btrfs_filesystem(root_mount, item) for item in candidates):
+                if not any(_is_distinct_btrfs_subvolume(root_mount, item) for item in candidates):
                     boundaries.add(point)
         except ValueError:
             continue
@@ -172,14 +187,14 @@ def scan_directory(
 
     visited_btrfs_subvolumes = set()
     if root_mount and root_mount["filesystem_type"] == "btrfs":
-        visited_btrfs_subvolumes.add(root_mount["root"])
+        visited_btrfs_subvolumes.add(_btrfs_subvolume_id(root_mount) or root_mount["root"])
 
     def is_mount_boundary(path: str, child_stat, child_mount_id: Optional[int]) -> bool:
         if path in boundaries:
             return True
         child_mount = mount_table.get(child_mount_id)
-        if root_mount and _same_btrfs_filesystem(root_mount, child_mount):
-            subvolume_root = child_mount["root"]
+        if root_mount and _is_distinct_btrfs_subvolume(root_mount, child_mount):
+            subvolume_root = _btrfs_subvolume_id(child_mount) or child_mount["root"]
             if subvolume_root in visited_btrfs_subvolumes:
                 return True
             visited_btrfs_subvolumes.add(subvolume_root)
