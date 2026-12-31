@@ -67,6 +67,7 @@ def _mount_table():
                         continue
                     mount_id = int(fields[0])
                     mounts[mount_id] = {
+                        "mount_id": mount_id,
                         "major_minor": fields[2],
                         "root": _decode_mount_field(fields[3]),
                         "target": _decode_mount_field(fields[4]),
@@ -163,7 +164,10 @@ def scan_directory(
     # findmnt provides UUIDs that mountinfo itself does not expose. Enrich the
     # mountinfo records by target, never by major:minor alone.
     for record in mount_table.values():
-        supplied = (mount_metadata or {}).get(record["target"], {})
+        supplied = (
+            (mount_metadata or {}).get(f"mount_id:{record.get('mount_id')}")
+            or (mount_metadata or {}).get(record["target"], {})
+        )
         if supplied:
             record["filesystem_uuid"] = supplied.get("uuid") or ""
             record["subvolume_id"] = str(supplied.get("subvolume_id") or "") or None
