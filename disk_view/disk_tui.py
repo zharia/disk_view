@@ -745,6 +745,28 @@ class DiskTuiApp(App):
         query = self.search_query if search_query is None else search_query
         visible = self._visible_node_ids(query.casefold().strip())
         roots = [nodes[key] for key in device_manager.roots if key in nodes and key in visible]
+        filesystem_by_identity = {
+            filesystem.identity: filesystem for filesystem in device_manager.filesystems
+        }
+        memberships = {}
+        for filesystem in device_manager.filesystems:
+            for member_id in filesystem.member_node_ids:
+                memberships.setdefault(member_id, []).append(filesystem.identity)
+        uuid_matches = {}
+        for filesystem in device_manager.filesystems:
+            if filesystem.uuid:
+                uuid_matches.setdefault(filesystem.uuid.casefold(), []).append(filesystem.identity)
+        node_filesystem_identity = {
+            member_id: identities[0]
+            for member_id, identities in memberships.items()
+            if len(identities) == 1
+        }
+        for node in nodes.values():
+            if node.id in node_filesystem_identity or not node.filesystem_uuid:
+                continue
+            matches = uuid_matches.get(node.filesystem_uuid.casefold(), [])
+            if len(matches) == 1:
+                node_filesystem_identity[node.id] = matches[0]
         seen_filesystem_cards = {}
         for disk in sorted(roots, key=lambda item: self._sort_key(item.id, sort_mode)):
             cards = []
@@ -762,14 +784,19 @@ class DiskTuiApp(App):
                 seen.add(identity)
                 node = nodes[identity]
                 children = self._children.get(identity, [])
-                filesystem_identity = (node.filesystem_uuid or "").casefold()
+                filesystem_identity = node_filesystem_identity.get(identity, "")
+                filesystem_record = filesystem_by_identity.get(filesystem_identity)
+                filesystem_label = (
+                    filesystem_record.uuid or filesystem_record.identity
+                    if filesystem_record is not None else node.filesystem_uuid
+                )
                 if (
                     filesystem_identity and filesystem_identity in seen_filesystem_cards
                 ):
                     first_member = seen_filesystem_cards[filesystem_identity]
                     cards.append(Panel(
                         Text(
-                            f"Member of filesystem {filesystem_identity}\n"
+                            f"Member of filesystem {filesystem_label}\n"
                             f"Filesystem capacity is shown with {first_member}; "
                             "this member is not counted again.",
                             style="dim",
