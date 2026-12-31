@@ -50,3 +50,8 @@ No independent review or target-node acceptance is claimed.
 ## Cross-LTS host acceptance expansion — 2027-01-01
 
 The previous single Ubuntu-host acceptance job has been split into a dedicated two-release matrix on Ubuntu 22.04 and 24.04. Each job installs bpftrace and btrfs-progs, installs the application, and runs the same temporary-fixture host acceptance script with the required host privileges. This provides an additional kernel/userspace comparison without multiplying the Python unit-test matrix. It does not establish support for all Linux distributions and does not replace visual review or acceptance on the user's target node. Exact-head CI result is pending.
+
+
+## Legacy bpftrace CLI compatibility correction — 2027-01-01
+
+The first two-release host matrix run (1305) confirmed that the Btrfs and large-tree probes pass on both Ubuntu 22.04 and 24.04, but VFS observer preflight failed on both because their packaged bpftrace CLIs do not recognise `--dry-run` (the option appears in the bpftrace 0.22 documentation; the 0.21 CLI instead documents `-d` debug mode). The observer now detects the older usage response and retries preflight with `-d -e`, which parses/compiles without attaching; the actual observer process still performs the live attachment and is checked by the acceptance harness. A focused regression test covers this legacy CLI path. Exact-head cross-LTS rerun is pending; no VFS success is claimed for run 1305.
