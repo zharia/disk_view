@@ -473,7 +473,10 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
                     "IOPS means completed operations per second",
                     normalized_output,
                 )
-                self.assertIn("average number of outstanding requests", output)
+                self.assertIn(
+                    "average number of outstanding requests",
+                    normalized_output,
+                )
                 self.assertNotIn("loop0", output)
                 self.assertLessEqual(
                     max(len(line) for line in output.splitlines()), width,
