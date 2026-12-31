@@ -168,6 +168,36 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(filesystem.subvolumes, [])
         self.assertFalse(self.manager.capabilities["btrfs_subvolume_list"])
 
+    def test_disk_visualisation_does_not_duplicate_multi_device_filesystem_cards(self):
+        disk_a = StorageNode(
+            id="disk-a", name="sda", path="/dev/sda", node_type="disk", size=10_000,
+        )
+        disk_b = StorageNode(
+            id="disk-b", name="sdb", path="/dev/sdb", node_type="disk", size=10_000,
+        )
+        member_a = self.node("member-a", "/dev/sda2", "shared-fs")
+        member_b = self.node("member-b", "/dev/sdb2", "SHARED-FS")
+        member_a.mount_points = ["/"]
+        member_b.mount_points = ["/"]
+        nodes = {
+            item.id: item for item in (disk_a, disk_b, member_a, member_b)
+        }
+        app = DiskTuiApp()
+        app._children = {
+            "disk-a": ["member-a"], "disk-b": ["member-b"],
+            "member-a": [], "member-b": [],
+        }
+        app._visible_node_ids = lambda _query: set(nodes)
+        app._sort_key = lambda identity, _sort_mode=None: identity
+        app._io_rates = {}
+        app._io_sparkline = lambda *_args: "—"
+        app.search_query = ""
+        app.selected_node_id = None
+        with patch.object(device_manager, "_storage_nodes", nodes), \
+             patch.object(device_manager, "_roots", ["disk-a", "disk-b"]):
+            app._render_visual_overview()
+        self.assertEqual(app._visual_node_ids, ["member-a"])
+
     def test_aggregate_analytics_deduplicates_multi_device_filesystems_by_uuid(self):
         first = self.node("node-a", "/dev/sda2", "ABC-UUID")
         second = self.node("node-b", "/dev/sdb2", "abc-uuid")
