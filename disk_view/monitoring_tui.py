@@ -27,8 +27,8 @@ class FileMonitorScreen(Screen):
         Binding("]", "increase_interval", "Faster sampling"),
         Binding("-", "decrease_growth_threshold", "Lower growth alert"),
         Binding("=", "increase_growth_threshold", "Raise growth alert"),
-        Binding("comma", "decrease_activity_threshold", "Lower activity alert"),
-        Binding(".", "increase_activity_threshold", "Raise activity alert"),
+        Binding("h", "decrease_activity_threshold", "Lower activity alert"),
+        Binding("l", "increase_activity_threshold", "Raise activity alert"),
         Binding("m", "cycle_memory_limit", "Adjust memory ceiling"),
     ]
 
@@ -70,7 +70,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  , . activity alert  ·  m memory ceiling  ·  q back",
+            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  h/l activity alert  ·  m memory ceiling  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
