@@ -306,7 +306,7 @@ class UsageScannerTests(unittest.TestCase):
         self.assertGreaterEqual(result.elapsed_seconds, 0)
 
     def test_detailed_progress_reports_counts_and_current_directory(self):
-        for index in range(3):
+        for index in range(260):
             (self.root / str(index)).touch()
         updates = []
         result = scan_directory(
@@ -314,7 +314,9 @@ class UsageScannerTests(unittest.TestCase):
             progress_detail_callback=lambda files, dirs, entries, path, apparent, allocated:
                 updates.append((files, dirs, entries, path, apparent, allocated)),
         )
-        self.assertTrue(updates)
+        self.assertGreaterEqual(len(updates), 3)
+        self.assertTrue(any(update[2] == 128 for update in updates))
+        self.assertTrue(any(update[2] == 256 for update in updates))
         self.assertEqual(updates[-1][0], result.scanned_files)
         self.assertEqual(updates[-1][1], result.scanned_directories)
         self.assertEqual(updates[-1][2], result.entries_seen)
