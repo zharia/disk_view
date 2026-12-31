@@ -2514,7 +2514,7 @@ class DiskTuiApp(App):
         filesystems = [
             item for item in device_manager.filesystems
             if node.id in item.member_node_ids
-            or (node.filesystem_uuid and item.uuid.lower() == node.filesystem_uuid.lower())
+            or (node.filesystem_uuid and item.uuid.casefold() == node.filesystem_uuid.casefold())
         ]
         mounts = []
         metadata = {}
