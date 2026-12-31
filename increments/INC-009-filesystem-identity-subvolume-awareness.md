@@ -329,3 +329,13 @@ Any newly discovered requirement that changes the scope above must be recorded a
 ## 10. Definition of complete
 
 INC-009 is complete only when all six milestone gates pass, the implementation is traceable to the acceptance criteria, exact-commit automated evidence is recorded, and live-host acceptance limitations are documented. A passing unit-test suite alone is insufficient.
+## 7. Progress and verification
+
+Latest cross-view audit and implementation:
+
+- The topology detail panel now resolves filesystem relationships through canonical member_node_ids first. UUID matching is retained only as a unique compatibility fallback, preventing fallback-identity records from disappearing and avoiding arbitrary selection where UUID matches are ambiguous.
+- Host analytics now includes mounted canonical filesystem records even when no block-device member was resolved. Such remote, virtual or mount-only filesystems receive one synthetic display record keyed by the canonical filesystem identity, so their filesystem-wide capacity is not omitted.
+- Canonical members remain eligible for aggregate capacity when the older node-level mount-point projection is absent; FilesystemInfo.mount_targets is authoritative for the displayed targets.
+- Added regression tests: test_mount_only_filesystem_is_included_in_aggregate_capacity and test_canonical_member_is_retained_without_node_mountpoint_projection.
+
+Implementation commit: e403c2171231b04825b016e8c5462ad1c28c802b. Regression tests: a7e9237003f2aab8d9e591f76b001b9f2f0dae04. Exact-commit CI remains pending; do not treat earlier green runs as verification of these changes.
