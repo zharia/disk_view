@@ -108,7 +108,7 @@ class FilesystemScreen(Screen):
         lines = [
             f"FILESYSTEM  {filesystem.filesystem_type.upper()}",
             f"Identity: {filesystem.identity}",
-            f"Identity evidence: {filesystem.identity_source}",
+            f"Identity evidence: {', '.join(filesystem.identity_sources) or filesystem.identity_source}",
             f"UUID: {filesystem.uuid or 'unavailable'}",
             f"Backing block nodes: {', '.join(filesystem.member_node_ids) or 'unresolved'}",
             f"Mount targets: {', '.join(filesystem.mount_targets) or 'none'}",
