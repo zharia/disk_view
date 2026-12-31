@@ -1,0 +1,309 @@
+"""Per-file growth history and optional Linux VFS activity observation.
+
+Growth sampling is read-only and does not require elevated privileges beyond
+ordinary traversal permissions. Activity observation is optional and uses
+bpftrace VFS probes when available; its byte counters represent requested VFS
+operation sizes, not physical media traffic or guaranteed completed bytes.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import threading
+import time
+from typing import Iterable
+
+
+@dataclass(frozen=True)
+class FileIdentity:
+    device: int
+    inode: int
+
+    @property
+    def key(self) -> str:
+        return f"{self.device}:{self.inode}"
+
+
+@dataclass(frozen=True)
+class FileSample:
+    identity: FileIdentity
+    path: str
+    sampled_at: float
+    apparent_bytes: int
+    allocated_bytes: int
+    mtime_ns: int
+
+
+@dataclass(frozen=True)
+class GrowthRecord:
+    identity: str
+    path: str
+    first_size: int
+    latest_size: int
+    delta_bytes: int
+    bytes_per_second: float
+    percentage: float | None
+    acceleration_bytes_per_second2: float | None
+    elapsed_seconds: float
+
+
+@dataclass(frozen=True)
+class ActivityRecord:
+    timestamp: float
+    operation: str
+    device: int
+    inode: int
+    pid: int
+    comm: str
+    requested_bytes: int
+
+
+def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
+                      cancel_event: threading.Event | None = None) -> tuple[list[FileSample], dict]:
+    """Take a bounded, no-follow inventory of regular files below root."""
+    if isinstance(max_files, bool) or max_files < 1:
+        raise ValueError("max_files must be a positive integer")
+    cancel_event = cancel_event or threading.Event()
+    root_path = Path(root).resolve(strict=True)
+    root_stat = root_path.stat()
+    if not root_path.is_dir():
+        raise NotADirectoryError(str(root_path))
+    root_dev = root_stat.st_dev
+    samples: list[FileSample] = []
+    issues: list[dict[str, str]] = []
+    seen = 0
+    for current, dirs, files in os.walk(root_path, topdown=True, followlinks=False):
+        if cancel_event.is_set():
+            break
+        kept_dirs = []
+        for name in dirs:
+            path = os.path.join(current, name)
+            try:
+                info = os.lstat(path)
+                if os.path.islink(path) or info.st_dev != root_dev:
+                    continue
+                kept_dirs.append(name)
+            except OSError as exc:
+                issues.append({"path": path, "error": str(exc)})
+        dirs[:] = kept_dirs
+        for name in files:
+            if cancel_event.is_set():
+                break
+            path = os.path.join(current, name)
+            try:
+                info = os.lstat(path)
+                if not os.path.stat.S_ISREG(info.st_mode) if False else False:
+                    pass
+            except OSError as exc:
+                issues.append({"path": path, "error": str(exc)})
+                continue
+            import stat
+            if not stat.S_ISREG(info.st_mode):
+                continue
+            if info.st_dev != root_dev:
+                continue
+            seen += 1
+            if seen > max_files:
+                return samples, {"complete": False, "cancelled": False,
+                                 "truncated": True, "files_seen": seen,
+                                 "issues": issues}
+            samples.append(FileSample(
+                FileIdentity(info.st_dev, info.st_ino), path, time.time(),
+                info.st_size, info.st_blocks * 512, info.st_mtime_ns,
+            ))
+    return samples, {
+        "complete": not cancel_event.is_set(), "cancelled": cancel_event.is_set(),
+        "truncated": False, "files_seen": seen, "issues": issues,
+    }
+
+
+class GrowthStore:
+    """Bounded SQLite history for file samples; writes only when explicitly used."""
+
+    def __init__(self, path: str | os.PathLike, *, max_samples_per_file: int = 288):
+        if isinstance(max_samples_per_file, bool) or max_samples_per_file < 2:
+            raise ValueError("max_samples_per_file must be at least 2")
+        self.path = os.fspath(path)
+        self.max_samples_per_file = int(max_samples_per_file)
+        os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
+        self._connection = sqlite3.connect(self.path, timeout=10)
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
+        self._connection.execute("PRAGMA journal_mode=WAL")
+        self._connection.execute("PRAGMA foreign_keys=ON")
+        self._connection.executescript("""
+            CREATE TABLE IF NOT EXISTS file_samples (
+                id INTEGER PRIMARY KEY,
+                root TEXT NOT NULL,
+                identity TEXT NOT NULL,
+                path TEXT NOT NULL,
+                sampled_at REAL NOT NULL,
+                apparent_bytes INTEGER NOT NULL,
+                allocated_bytes INTEGER NOT NULL,
+                mtime_ns INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_file_samples_identity_time
+                ON file_samples(root, identity, sampled_at);
+            CREATE INDEX IF NOT EXISTS idx_file_samples_root_time
+                ON file_samples(root, sampled_at);
+            PRAGMA user_version=1;
+        """)
+        self._connection.commit()
+
+    def close(self):
+        self._connection.close()
+
+    def record(self, root: str, samples: Iterable[FileSample], *, retention_days: int = 30):
+        if retention_days < 1:
+            raise ValueError("retention_days must be positive")
+        now = time.time()
+        rows = [(root, item.identity.key, item.path, item.sampled_at,
+                 item.apparent_bytes, item.allocated_bytes, item.mtime_ns)
+                for item in samples]
+        with self._connection:
+            self._connection.executemany(
+                """INSERT INTO file_samples
+                (root,identity,path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns)
+                VALUES (?,?,?,?,?,?,?)""", rows)
+            self._connection.execute(
+                "DELETE FROM file_samples WHERE root=? AND sampled_at < ?",
+                (root, now - retention_days * 86400))
+            self._connection.execute("""
+                DELETE FROM file_samples WHERE id IN (
+                    SELECT id FROM (
+                        SELECT id, ROW_NUMBER() OVER (
+                            PARTITION BY root, identity ORDER BY sampled_at DESC
+                        ) AS rank FROM file_samples WHERE root=?
+                    ) WHERE rank > ?
+                )
+            """, (root, self.max_samples_per_file))
+
+    def growth(self, root: str, *, window_seconds: float = 3600,
+               limit: int = 50) -> list[GrowthRecord]:
+        if window_seconds <= 0 or limit < 1:
+            raise ValueError("window_seconds and limit must be positive")
+        rows = self._connection.execute("""
+            SELECT identity, path, sampled_at, apparent_bytes
+            FROM file_samples WHERE root=? ORDER BY identity, sampled_at
+        """, (root,)).fetchall()
+        grouped: dict[str, list[tuple[str, float, int]]] = {}
+        for identity, path, timestamp, size in rows:
+            grouped.setdefault(identity, []).append((path, timestamp, size))
+        output = []
+        for identity, points in grouped.items():
+            latest_path, latest_time, latest_size = points[-1]
+            eligible = [p for p in points if latest_time - p[1] <= window_seconds]
+            if len(eligible) < 2:
+                continue
+            first_path, first_time, first_size = eligible[0]
+            elapsed = latest_time - first_time
+            if elapsed <= 0:
+                continue
+            delta = latest_size - first_size
+            rate = delta / elapsed
+            percentage = (delta * 100 / first_size) if first_size > 0 else (None if delta == 0 else None)
+            acceleration = None
+            if len(eligible) >= 3:
+                midpoint = len(eligible) // 2
+                a, b = eligible[0], eligible[midpoint]
+                c, d = eligible[midpoint], eligible[-1]
+                first_rate = (b[2] - a[2]) / (b[1] - a[1]) if b[1] > a[1] else None
+                second_rate = (d[2] - c[2]) / (d[1] - c[1]) if d[1] > c[1] else None
+                if first_rate is not None and second_rate is not None:
+                    acceleration = (second_rate - first_rate) / max(1.0, (d[1] - a[1]) / 2)
+            output.append(GrowthRecord(identity, latest_path, first_size,
+                latest_size, delta, rate, percentage, acceleration, elapsed))
+        return sorted(output, key=lambda item: item.bytes_per_second, reverse=True)[:limit]
+
+    def history(self, root: str, identity: str) -> list[dict]:
+        rows = self._connection.execute("""
+            SELECT path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns
+            FROM file_samples WHERE root=? AND identity=? ORDER BY sampled_at
+        """, (root, identity)).fetchall()
+        return [dict(path=r[0], timestamp=r[1], apparent_bytes=r[2],
+                     allocated_bytes=r[3], mtime_ns=r[4]) for r in rows]
+
+    def prune(self, *, retention_days: int = 30):
+        if retention_days < 1:
+            raise ValueError("retention_days must be positive")
+        with self._connection:
+            self._connection.execute("DELETE FROM file_samples WHERE sampled_at < ?",
+                                     (time.time() - retention_days * 86400,))
+
+
+class BpftraceObserver:
+    """Optional VFS-level observer; reports requested bytes, not device traffic."""
+
+    SCRIPT = r'''
+tracepoint:vfs:vfs_read
+{
+  $f = (struct file *)args.file;
+  printf("READ,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, args.count);
+}
+tracepoint:vfs:vfs_write
+{
+  $f = (struct file *)args.file;
+  printf("WRITE,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, args.count);
+}
+'''
+
+    @staticmethod
+    def availability() -> dict:
+        executable = shutil.which("bpftrace")
+        if not executable:
+            return {"available": False, "reason": "bpftrace is not installed"}
+        try:
+            result = subprocess.run([executable, "--version"], capture_output=True,
+                                    text=True, timeout=3, check=False)
+            return {"available": result.returncode == 0, "executable": executable,
+                    "version": (result.stdout or result.stderr).strip(),
+                    "reason": None if result.returncode == 0 else "bpftrace version check failed"}
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return {"available": False, "reason": str(exc)}
+
+    def __init__(self):
+        status = self.availability()
+        if not status["available"]:
+            raise RuntimeError(status["reason"])
+        self.executable = status["executable"]
+        self.process = None
+
+    def start(self):
+        if self.process is not None:
+            raise RuntimeError("observer is already running")
+        self.process = subprocess.Popen(
+            [self.executable, "-q", "-e", self.SCRIPT],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        return self.process
+
+    def stop(self):
+        if self.process is None:
+            return
+        self.process.terminate()
+        try:
+            self.process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(timeout=3)
+        self.process = None
+
+    @staticmethod
+    def parse_line(line: str) -> ActivityRecord | None:
+        fields = line.strip().split(",", 6)
+        if len(fields) != 7 or fields[0] not in {"READ", "WRITE"}:
+            return None
+        try:
+            return ActivityRecord(int(fields[1]) / 1_000_000_000,
+                fields[0].lower(), int(fields[4]), int(fields[5]),
+                int(fields[2]), fields[3], int(fields[6]))
+        except ValueError:
+            return None
