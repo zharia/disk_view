@@ -2568,6 +2568,15 @@ class DiskTuiApp(App):
                 title="Filesystem usage", severity="error",
             )
             return
+        if (
+            filesystem is not None
+            and filesystem.filesystem_type.lower() == "btrfs"
+            and not filesystem.uuid
+        ):
+            self.notify(
+                "Canonical Btrfs filesystem UUID is unavailable. Nested subvolume mounts will remain scan boundaries.",
+                title="Filesystem identity", severity="warning",
+            )
         selected_mount_id = mounts[0].mount_id if len(mounts) == 1 else None
         self.push_screen(UsageScreen(mount_path, metadata, selected_mount_id))
 
