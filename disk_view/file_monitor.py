@@ -486,6 +486,21 @@ kprobe:vfs_write
                     [self.executable, "--dry-run", "-e", script],
                     capture_output=True, text=True, timeout=10, check=False,
                 )
+                detail = (check.stderr or check.stdout or "").strip()
+                # --dry-run was introduced in bpftrace 0.22. Older distro
+                # packages print their usage text for this unknown option.
+                # Their legacy -d mode still parses/compiles the script, while
+                # the real observer launch below remains responsible for
+                # confirming that the kernel can attach the selected probes.
+                if (
+                    check.returncode != 0
+                    and "usage:" in detail.lower()
+                    and "--dry-run" not in detail
+                ):
+                    check = subprocess.run(
+                        [self.executable, "-d", "-e", script],
+                        capture_output=True, text=True, timeout=10, check=False,
+                    )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 failures.append(str(exc))
                 continue
