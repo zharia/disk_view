@@ -927,7 +927,6 @@ class DeviceManager:
                 member_id: [
                     filesystem for filesystem in self._filesystems
                     if member_id in filesystem.member_node_ids
-                    and (filesystem.mount_targets or filesystem.mounts)
                 ]
                 for member_id in self._storage_nodes
             }
