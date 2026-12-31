@@ -599,3 +599,59 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CanonicalFilesystemAnalyticsTests(unittest.TestCase):
+    def setUp(self):
+        from disk_view import disk_tui
+        self.disk_tui = disk_tui
+        self.manager = disk_tui.device_manager
+        self.original = (
+            self.manager._storage_nodes, self.manager._filesystems,
+        )
+
+    def tearDown(self):
+        self.manager._storage_nodes, self.manager._filesystems = self.original
+
+    def test_mount_only_filesystem_is_included_in_aggregate_capacity(self):
+        from disk_view.models import FilesystemInfo
+        self.manager._storage_nodes = {}
+        self.manager._filesystems = [FilesystemInfo(
+            identity="uuid:remote-fs", identity_source="uuid",
+            uuid="remote-fs", filesystem_type="nfs4",
+            source="server:/export", mount_targets=["/srv/data"],
+            size=1_000_000, used=400_000, available=500_000,
+        )]
+        app = self.disk_tui.DiskTuiApp()
+
+        result = app._analytics_unique_mounted_filesystems()
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].id, "filesystem:uuid:remote-fs")
+        self.assertEqual(result[0].filesystem_size, 1_000_000)
+        self.assertEqual(result[0].filesystem_used, 400_000)
+        self.assertEqual(result[0].filesystem_available, 500_000)
+        self.assertEqual(result[0].mount_points, ["/srv/data"])
+        self.assertEqual(result[0].filesystem_type, "nfs4")
+
+    def test_canonical_member_is_retained_without_node_mountpoint_projection(self):
+        from disk_view.models import FilesystemInfo, StorageNode
+        member = StorageNode(
+            id="dev:8:1", name="sda1", path="/dev/sda1",
+            node_type="part", filesystem_uuid="",
+        )
+        self.manager._storage_nodes = {member.id: member}
+        self.manager._filesystems = [FilesystemInfo(
+            identity="source:/dev/sda1", identity_source="source",
+            source="/dev/sda1", member_node_ids=[member.id],
+            filesystem_type="ext4", mount_targets=["/data"],
+            size=2_000_000, used=1_000_000, available=900_000,
+        )]
+        app = self.disk_tui.DiskTuiApp()
+
+        result = app._analytics_unique_mounted_filesystems()
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].id, member.id)
+        self.assertEqual(result[0].filesystem_size, 2_000_000)
+        self.assertEqual(result[0].mount_points, ["/data"])
