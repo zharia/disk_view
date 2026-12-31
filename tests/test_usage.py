@@ -1,5 +1,7 @@
 """Filesystem usage scanner safety and accounting tests."""
 import os
+import stat
+from types import SimpleNamespace
 import tempfile
 import threading
 import unittest
@@ -139,6 +141,41 @@ class UsageScannerTests(unittest.TestCase):
             result = scan_directory(self.root, mount_points={str(nested)}, mount_metadata=metadata)
         self.assertEqual(result.root.apparent_bytes, 123)
         self.assertEqual(result.skipped_mounts, [])
+
+    def test_btrfs_inode_numbers_are_scoped_to_subvolume_for_hardlink_deduplication(self):
+        nested = self.root / "home"
+        nested.mkdir()
+        (self.root / "root-file").write_bytes(b"root!")
+        (nested / "home-file").write_bytes(b"home!")
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=5", "filesystem_uuid": "fs-uuid"},
+            11: {"major_minor": "0:43", "root": "/@home", "target": str(nested),
+                 "filesystem_type": "btrfs", "source": "/dev/sdb1",
+                 "super_options": "rw,subvolid=256", "filesystem_uuid": "fs-uuid"},
+        }
+        original_stat = os.stat
+        root_dev = os.stat(self.root).st_dev
+
+        def colliding_stat(path, *args, **kwargs):
+            if path in {"root-file", "home-file"}:
+                return SimpleNamespace(
+                    st_mode=stat.S_IFREG | 0o644, st_dev=root_dev,
+                    st_ino=777, st_size=5, st_blocks=1,
+                )
+            return original_stat(path, *args, **kwargs)
+
+        metadata = {
+            str(self.root): {"uuid": "fs-uuid", "subvolume_id": 5},
+            str(nested): {"uuid": "fs-uuid", "subvolume_id": 256},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \\
+             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]), \\
+             patch("disk_view.usage.os.stat", side_effect=colliding_stat):
+            result = scan_directory(self.root, mount_points={str(nested)}, mount_metadata=metadata)
+        self.assertEqual(result.root.file_count, 2)
+        self.assertEqual(result.root.apparent_bytes, 10)
 
     def test_btrfs_mounts_with_only_matching_major_minor_are_not_assumed_same_filesystem(self):
         nested = self.root / "home"
