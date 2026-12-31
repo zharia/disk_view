@@ -182,6 +182,7 @@ class HelpScreen(Screen):
                 "  j / k / arrows  Select filesystem, subvolume and mount instances\n"
                 "  u              Scan selected mounted root; choose a mount when ambiguous\n"
                 "  b              Return to a linked backing block node\n"
+                "  r              Return to topology and refresh inventory\n"
                 "USAGE SCREEN\n"
                 "  Treemap        Nested rectangles sized by allocated bytes\n"
                 "  j / k          Select directories and files in the hierarchy\n"
