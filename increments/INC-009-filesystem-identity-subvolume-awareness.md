@@ -285,16 +285,28 @@ Milestones are sequential quality gates. Sprint labels indicate order, not calen
 
 ## 8. Delivery record
 
-No implementation work is claimed at plan creation.
+Implementation is underway. The following is a progress record, not a completion claim. Automated verification and live-host acceptance remain outstanding.
 
-| Milestone | Status | Evidence |
+| Milestone | Status | Evidence / outstanding work |
 |---|---|---|
-| M1 — Canonical filesystem identity | Planned | — |
-| M2 — Mount and subvolume reconciliation | Planned | — |
-| M3 — Filesystem hierarchy and topology integration | Planned | — |
-| M4 — Subvolume-aware usage explorer | Planned | — |
-| M5 — Capacity and analytics semantics | Planned | — |
-| M6 — Verification and acceptance | Planned | — |
+| M1 — Canonical filesystem identity | Implemented; verification pending | UUID-prefixed filesystem identities, UUID provenance, member-node relationships, mount UUID reconciliation including missing block-signature UUIDs, and multi-device aggregation implemented. Needs full regression/CI verification and conflicting-identity fixtures. |
+| M2 — Mount and subvolume reconciliation | Implemented in mounted inventory; verification pending | Mount records now retain UUID, mount ID, major:minor, filesystem root, Btrfs subvolume ID/path and source aliases. Repeated mounts group under one filesystem/subvolume. Optional discovery of unmounted subvolumes remains outstanding. |
+| M3 — Filesystem hierarchy and topology integration | Initial UI delivered; verification pending | New `f` filesystem navigator separates filesystem/subvolume/mount hierarchy from block topology and exposes backing-node navigation. Cross-navigation and refresh/layout regression need verification. |
+| M4 — Subvolume-aware usage explorer | Initial integration delivered; verification pending | Ambiguous roots no longer silently select the shallowest mount; filesystem navigator selects the intended mount/subvolume. Usage scanner requires matching canonical filesystem UUID plus distinct subvolume IDs before traversing nested Btrfs mounts. |
+| M5 — Capacity and analytics semantics | In progress | Filesystem records deduplicate by UUID and retain member nodes/mounts. Remaining work: audit all aggregate and detailed capacity/analytics surfaces and make filesystem-wide semantics explicit. |
+| M6 — Verification and acceptance | Not started | Add cross-view fixtures, run full Python matrix/Ruff/package checks, inspect exact-commit CI, and record live-host evidence/limitations. |
+
+### Implementation record
+
+- Added typed filesystem identity provenance, member-node links, mount-instance metadata and filesystem-scoped Btrfs subvolume records in `disk_view/models.py`.
+- Updated `DeviceManager` to prefer filesystem UUID identity, merge multi-device members where UUID evidence agrees, preserve mount aliases, and reconcile mount UUIDs when block signature enrichment is incomplete.
+- Added the filesystem-first navigator in `disk_view/filesystem_tui.py`, exposed by `f`, with subvolume/mount selection for usage scans and a route back to a known backing block node.
+- Updated usage-root selection to avoid silently choosing an arbitrary mount when several are available.
+- Passed filesystem UUID/subvolume metadata into the usage scanner. A shared `major:minor` value alone no longer proves that two Btrfs mounts belong to the same filesystem.
+- Updated INC-004 and README semantics accordingly.
+- Added focused model/discovery fixtures in `tests/test_inc009.py` and stricter scanner boundary coverage in `tests/test_usage.py`.
+
+Outstanding: optional unmounted-subvolume discovery; full aggregate-capacity/analytics audit; UI regression coverage; complete exact-commit CI and live-host acceptance.
 
 ## 9. Change control
 
