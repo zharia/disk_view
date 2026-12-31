@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from disk_view.disk_utils import DeviceManager
-from disk_view.models import BtrfsSubvolumeInfo, FilesystemInfo, MountInstance, StorageNode
+from disk_view.models import BtrfsSubvolumeInfo, FilesystemInfo, MountInstance, PartitionInfo, StorageNode
 from disk_view.filesystem_tui import FilesystemScreen
 from disk_view.disk_tui import DiskTuiApp, device_manager
 
@@ -327,6 +327,12 @@ class FilesystemIdentityTests(unittest.TestCase):
         )
         self.manager._storage_nodes = {node.id: node}
         self.manager._filesystems = [filesystem]
+        partition = PartitionInfo(
+            name="sda2", path=node.path, disk_parent="sda",
+            filesystem_size=1000, free_size=400, available_size=300,
+            mount_points=["/mnt/data"],
+        )
+        self.manager._partitions = {"sda": [partition]}
         with patch(
             "disk_view.disk_utils.os.statvfs",
             side_effect=PermissionError("permission denied"),
@@ -341,6 +347,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertIsNone(node.filesystem_available)
         self.assertIsNone(node.filesystem_use_percent)
         self.assertIn("permission denied", node.capacity_issue)
+        self.assertIn("permission denied", partition.capacity_issue)
 
     def test_canonical_filesystem_uses_lsblk_mountpoint_when_findmnt_is_absent(self):
         from disk_view.models import FilesystemInfo
