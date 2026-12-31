@@ -6,7 +6,7 @@
 ## Files delivered
 
 - `disk_view/file_monitor.py` — bounded filesystem metadata sampler, device/inode identity, volatile in-memory history, growth calculations, capacity trend forecast and optional bpftrace VFS observer.
-- `disk_view/monitoring_tui.py` — opt-in monitor screen, periodic/manual sampling, cancellation, pause/resume, separately ranked live reader/writer activity controls, growth and capacity presentation.
+- `disk_view/monitoring_tui.py` — opt-in monitor screen, periodic/manual sampling, cancellation, pause/resume, session-only clear-history, adjustable sampling interval and growth/activity alert thresholds, separately ranked live reader/writer activity controls, growth and capacity presentation.
 - `disk_view/usage_tui.py` — `g` action to monitor the selected file/directory.
 - `tests/test_file_monitor.py` — scanner safety, single-file sampling, entry limit, growth and allocated-growth rates, zero-baseline percentage, capacity forecast and event parser tests.
 
@@ -31,6 +31,6 @@ Exact-commit GitHub Actions run [1167](https://github.com/zharia/disk_view/actio
 3. Rename/replacement/inode-reuse identity validation; generation identifiers remain a known gap.
 4. Real Btrfs subvolume and nested mount boundary validation.
 5. TUI visual review at narrow and wide terminal sizes and worker shutdown testing.
-6. User-facing configuration, alert thresholds, in-session clear-history controls and independent review; persistent export is excluded by design.
+6. Narrow/wide terminal review, live worker shutdown validation, real-host tracing and performance acceptance, and independent review. Persistent export is excluded by design.
 
 No live-host or independent-review acceptance is claimed.
