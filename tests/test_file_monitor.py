@@ -70,6 +70,21 @@ class FileGrowthMonitorTests(unittest.TestCase):
             finally:
                 store.close()
 
+    def test_capacity_forecast_requires_sustained_free_space_decline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = GrowthStore(Path(tmp) / "history.sqlite3")
+            try:
+                for timestamp, free in ((0, 9000), (600, 8000), (1200, 7000)):
+                    store.record(tmp, [], capacity=(10000, 10000 - free, free),
+                                 sampled_at=timestamp + 100000)
+                result = store.capacity_forecast(tmp)
+                self.assertTrue(result["available"])
+                self.assertEqual(result["quality"], "medium")
+                self.assertAlmostEqual(result["consumption_bytes_per_second"], 1000 / 600)
+                self.assertAlmostEqual(result["time_to_full_seconds"], 7000 / (1000 / 600))
+            finally:
+                store.close()
+
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
         event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
         self.assertEqual(event.operation, "write")
