@@ -2472,6 +2472,7 @@ class DiskTuiApp(App):
         """Open the filesystem-first view without changing block topology."""
         self.push_screen(FilesystemScreen(
             device_manager.filesystems, device_manager.storage_nodes, self.selected_node_id,
+            device_manager.warnings,
         ))
 
     @staticmethod
