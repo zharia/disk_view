@@ -95,7 +95,7 @@ class FilesystemScreen(Screen):
                     data={"kind": "backing", "filesystem": filesystem},
                 )
         if selected_filesystem_node is not None:
-            tree.select_node(selected_filesystem_node)
+            tree.move_cursor(selected_filesystem_node)
         tree.focus()
         if not self.filesystems:
             self.query_one("#filesystem-details", Static).update(
