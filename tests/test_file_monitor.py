@@ -186,10 +186,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
 
     def test_kernel_device_number_is_normalized_to_python_stat_encoding(self):
         major, minor = 0x1234, 0x123456
-        encoded = (
-            ((major & 0xFFF) << 8) | (minor & 0xFF) |
-            ((minor & ~0xFF) << 12) | ((major & ~0xFFF) << 32)
-        )
+        encoded = (major << 20) | minor
         normalized = _kernel_dev_to_st_dev(encoded)
         self.assertEqual(os.major(normalized), major)
         self.assertEqual(os.minor(normalized), minor)
@@ -229,7 +226,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
         self.assertEqual(event.comm, "proc,name?")
 
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
-        event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
+        event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,8388609,77,4096")
         self.assertEqual(event.operation, "write")
         self.assertEqual(event.pid, 123)
         self.assertEqual(event.device, 2049)
