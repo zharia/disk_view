@@ -830,41 +830,95 @@ class DeviceManager:
             return self._filesystems
 
     def refresh_filesystem_capacity(self):
-        """Refresh each mounted filesystem identity once via statvfs."""
+        """Refresh each canonical mounted filesystem once via statvfs."""
         updated = 0
         with self._refresh_lock:
-            capacity_by_identity = {}
+            sampled = set()
+            # Filesystem records are authoritative for mount identity. In
+            # particular, a mounted filesystem need not have a currently
+            # resolved block-node member (remote, device-mapper or incomplete
+            # inventory), and one block node may participate in more than one
+            # mount-confirmed filesystem relationship.
+            for filesystem in self._filesystems:
+                targets = list(dict.fromkeys(
+                    list(filesystem.mount_targets)
+                    + [mount.target for mount in filesystem.mounts]
+                ))
+                if not targets:
+                    continue
+                stats = None
+                for target in targets:
+                    try:
+                        stats = os.statvfs(target)
+                        break
+                    except OSError:
+                        continue
+                if stats is None:
+                    continue
+                block_bytes = stats.f_frsize or stats.f_bsize
+                total = stats.f_blocks * block_bytes
+                free = stats.f_bfree * block_bytes
+                available = stats.f_bavail * block_bytes
+                if (
+                    block_bytes <= 0 or total <= 0 or free < 0
+                    or available < 0 or free > total or available > free
+                ):
+                    continue
+                used = total - free
+                filesystem.size = total
+                filesystem.used = used
+                filesystem.available = available
+                sampled.add(filesystem.identity)
+                for member_id in filesystem.member_node_ids:
+                    member = self._storage_nodes.get(member_id)
+                    if member is None:
+                        continue
+                    member.filesystem_size = total
+                    member.filesystem_used = used
+                    member.filesystem_available = available
+                    member.filesystem_use_percent = (used / total) * 100
+                    updated += 1
+                    for partitions in self._partitions.values():
+                        for partition in partitions:
+                            if partition.path == member.path:
+                                partition.filesystem_size = total
+                                partition.free_size = free
+                                partition.available_size = available
+                                partition.capacity_issue = ""
+                                partition.free_size_str = self._human_bytes(free)
+
+            # Compatibility fallback for mounted block nodes not represented
+            # by a filesystem record. This is deliberately keyed by UUID or
+            # node identity and cannot merge unrelated unknown filesystems.
             for node in self._storage_nodes.values():
                 if not node.mount_points:
                     continue
                 identity = (
-                    node.filesystem_uuid.casefold()
+                    "uuid:" + node.filesystem_uuid.casefold()
                     if node.filesystem_uuid else f"node:{node.id}"
                 )
-                capacity = capacity_by_identity.get(identity)
-                if capacity is None:
-                    stats = None
-                    for target in node.mount_points:
-                        try:
-                            stats = os.statvfs(target)
-                            break
-                        except OSError:
-                            continue
-                    if stats is None:
+                if identity in sampled:
+                    continue
+                stats = None
+                for target in node.mount_points:
+                    try:
+                        stats = os.statvfs(target)
+                        break
+                    except OSError:
                         continue
-                    block_bytes = stats.f_frsize or stats.f_bsize
-                    total = stats.f_blocks * block_bytes
-                    free = stats.f_bfree * block_bytes
-                    available = stats.f_bavail * block_bytes
-                    used = total - free
-                    if (
-                        block_bytes <= 0 or total <= 0 or free < 0
-                        or available < 0 or free > total or available > free
-                    ):
-                        continue
-                    capacity = (total, free, available, used)
-                    capacity_by_identity[identity] = capacity
-                total, free, available, used = capacity
+                if stats is None:
+                    continue
+                block_bytes = stats.f_frsize or stats.f_bsize
+                total = stats.f_blocks * block_bytes
+                free = stats.f_bfree * block_bytes
+                available = stats.f_bavail * block_bytes
+                if (
+                    block_bytes <= 0 or total <= 0 or free < 0
+                    or available < 0 or free > total or available > free
+                ):
+                    continue
+                used = total - free
+                sampled.add(identity)
                 node.filesystem_size = total
                 node.filesystem_used = used
                 node.filesystem_available = available
@@ -878,19 +932,6 @@ class DeviceManager:
                             partition.available_size = available
                             partition.capacity_issue = ""
                             partition.free_size_str = self._human_bytes(free)
-            # Capacity belongs to the filesystem identity, not to each member
-            # device or mount instance. Copy one shared observation only.
-            for filesystem in self._filesystems:
-                for member_id in filesystem.member_node_ids:
-                    member = self._storage_nodes.get(member_id)
-                    if member is None or not member.mount_points:
-                        continue
-                    if member.filesystem_size is None or member.filesystem_size <= 0:
-                        continue
-                    filesystem.size = member.filesystem_size
-                    filesystem.used = member.filesystem_used
-                    filesystem.available = member.filesystem_available
-                    break
         return updated
 
     def read_io_metrics(self, sysfs_root="/sys/class/block"):
