@@ -563,7 +563,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.press("A")
                     await pilot.pause()
                     self.assertEqual(app.screen.__class__.__name__, "SystemAnalyticsScreen")
-                    await pilot.press("enter")
+                    await pilot.press("d")
                     await pilot.pause()
                     self.assertEqual(app.screen.__class__.__name__, "AnalyticsScreen")
                     await pilot.press("escape")
