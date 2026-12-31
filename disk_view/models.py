@@ -34,6 +34,7 @@ class FilesystemInfo(BaseModel):
     """Filesystem identity and capacity, independent of its backing block node."""
     identity: str
     identity_source: str = "inferred"
+    identity_sources: list[str] = Field(default_factory=list)
     source: str = ""
     sources: list[str] = Field(default_factory=list)
     member_node_ids: list[str] = Field(default_factory=list)
@@ -95,6 +96,7 @@ class StorageNode(BaseModel):
     filesystem_version: str = ""
     filesystem_label: str = ""
     filesystem_uuid: str = ""
+    filesystem_uuid_source: str = "unknown"
     signature_uuid: str = ""
     partition_label: str = ""
     partition_uuid: str = ""
