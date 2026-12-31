@@ -171,9 +171,12 @@ class UsageScreen(Screen):
         self._configure_layout(event.size.width)
 
     def _configure_layout(self, width):
-        workspace = self.query_one("#usage-workspace", Horizontal)
-        canvas = self.query_one("#usage-map", Static)
-        tree = self.query_one("#usage-tree", Tree)
+        try:
+            workspace = self.query_one("#usage-workspace", Horizontal)
+            canvas = self.query_one("#usage-map", Static)
+            tree = self.query_one("#usage-tree", Tree)
+        except Exception:
+            return
         if width < 80:
             workspace.styles.layout = "vertical"
             canvas.styles.width = "100%"
@@ -355,3 +358,4 @@ class UsageScreen(Screen):
         tree = self.query_one("#usage-tree", Tree)
         tree.select_node(tree.root)
         tree.root.expand()
+        self.refresh_treemap()
