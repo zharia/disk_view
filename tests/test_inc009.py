@@ -24,6 +24,19 @@ class FilesystemIdentityTests(unittest.TestCase):
             node_type="part", filesystem_type=fstype, filesystem_uuid=uuid,
         )
 
+    def test_blkid_uuid_is_recorded_as_identity_provenance(self):
+        payload = {"blockdevices": [{
+            "name": "sda2", "kname": "sda2", "path": "/dev/sda2",
+            "maj:min": "8:2", "type": "part", "fstype": "-", "uuid": "-",
+        }]}
+        nodes = self.manager._parse_nodes(
+            payload, {"/dev/sda2": {"TYPE": "btrfs", "UUID": "fs-uuid"}},
+        )
+        node = next(iter(nodes.values()))
+        self.assertEqual(node.filesystem_type, "btrfs")
+        self.assertEqual(node.filesystem_uuid, "fs-uuid")
+        self.assertEqual(node.filesystem_uuid_source, "blkid")
+
     def test_duplicate_block_rows_merge_late_filesystem_uuid_evidence(self):
         payload = {"blockdevices": [
             {"name": "sda2", "kname": "sda2", "path": "/dev/sda2",
