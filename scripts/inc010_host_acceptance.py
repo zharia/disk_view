@@ -68,7 +68,7 @@ def _run_bpftrace_probe() -> dict:
 
         try:
             observer = BpftraceObserver()
-            process = observer.start()
+            process = observer.start(device=identity.st_dev)
         except RuntimeError as exc:
             reason = str(exc)
             if re.search(
@@ -189,6 +189,7 @@ def _run_bpftrace_probe() -> dict:
             )
         return {
             "status": "PASS",
+            "backend": observer.backend,
             "read_events": len(reads),
             "write_events": len(writes),
             "read_requested_bytes": sum(item.requested_bytes for item in reads),
