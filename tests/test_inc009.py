@@ -307,6 +307,30 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(filesystem.used, 245760)
         self.assertEqual(filesystem.available, 122880)
 
+    def test_mount_only_filesystem_capacity_is_sampled_without_block_members(self):
+        from disk_view.models import FilesystemInfo, MountInstance
+        filesystem = FilesystemInfo(
+            identity="uuid:remote-uuid", uuid="remote-uuid",
+            filesystem_type="nfs", mount_targets=["/mnt/remote"],
+            mounts=[MountInstance(
+                source="server:/export", target="/mnt/remote",
+                filesystem_type="nfs", uuid="remote-uuid",
+            )],
+        )
+        self.manager._storage_nodes = {}
+        self.manager._filesystems = [filesystem]
+        stats = SimpleNamespace(
+            f_frsize=4096, f_bsize=4096, f_blocks=200,
+            f_bfree=80, f_bavail=70,
+        )
+        with patch("disk_view.disk_utils.os.statvfs", return_value=stats) as statvfs:
+            updated = self.manager.refresh_filesystem_capacity()
+        self.assertEqual(updated, 0)
+        self.assertEqual(statvfs.call_count, 1)
+        self.assertEqual(filesystem.size, 819200)
+        self.assertEqual(filesystem.used, 491520)
+        self.assertEqual(filesystem.available, 286720)
+
     def test_findmnt_metadata_populates_mount_and_subvolume_identity(self):
         payload = {
             "filesystems": [{
