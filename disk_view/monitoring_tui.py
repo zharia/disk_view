@@ -77,26 +77,35 @@ class FileMonitorScreen(Screen):
         )
 
     def _sample_and_record(self):
-        samples, status = sample_filesystem(self.root, max_files=self.max_files)
-        store = GrowthStore(self._store_path)
-        forecast = {"available": False, "reason": "inventory is incomplete"}
         try:
-            if status["complete"] and not status["truncated"]:
-                usage = shutil.disk_usage(self.root)
-                sampled_at = samples[0].sampled_at if samples else time.time()
-                store.record(
-                    self.root, samples,
-                    capacity=(usage.total, usage.used, usage.free),
-                    sampled_at=sampled_at,
+            samples, status = sample_filesystem(self.root, max_files=self.max_files)
+            store = GrowthStore(self._store_path)
+            forecast = {"available": False, "reason": "inventory is incomplete"}
+            try:
+                if status["complete"] and not status["truncated"]:
+                    usage = shutil.disk_usage(self.root)
+                    sampled_at = samples[0].sampled_at if samples else time.time()
+                    store.record(
+                        self.root, samples,
+                        capacity=(usage.total, usage.used, usage.free),
+                        sampled_at=sampled_at,
+                    )
+                    forecast = store.capacity_forecast(self.root)
+                growth = store.growth(self.root, window_seconds=7 * 86400, limit=20)
+            finally:
+                store.close()
+            paths = {item.identity.key: item.path for item in samples}
+            self.app.call_from_thread(
+                self._show_sample, status, len(samples), growth, paths, forecast
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            try:
+                self.app.call_from_thread(
+                    self.query_one("#file-monitor-status", Static).update,
+                    f"Monitoring failed: {exc}",
                 )
-                forecast = store.capacity_forecast(self.root)
-            growth = store.growth(self.root, window_seconds=7 * 86400, limit=20)
-        finally:
-            store.close()
-        paths = {item.identity.key: item.path for item in samples}
-        self.app.call_from_thread(
-            self._show_sample, status, len(samples), growth, paths, forecast
-        )
+            except RuntimeError:
+                pass
 
     def _show_sample(self, status, count, growth, paths, forecast):
         self._known_paths.update(paths)
