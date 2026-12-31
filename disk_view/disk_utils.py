@@ -242,11 +242,7 @@ class DeviceManager:
             ["findmnt", "--json", "--list", "--output",
              "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT,ID,MAJ:MIN"],
             ["findmnt", "--json", "--list", "--output",
-             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT"],
-            ["findmnt", "--json", "--list", "--output",
              "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,UUID,FSROOT"],
-            ["findmnt", "--json", "--list", "--output", "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS"],
-            ["findmnt", "--json", "--list", "--output", "SOURCE,FSTYPE,TARGET,OPTIONS"],
         ]
         for command in commands:
             try:
@@ -745,7 +741,6 @@ class DeviceManager:
         self._partitions = partitions
         self._mounts = mounts
         self._filesystems = self._build_filesystems(nodes, mounts)
-        self._discover_btrfs_subvolumes(self._filesystems)
         with self._health_lock:
             self._health_cache = {
                 key: value for key, value in self._health_cache.items()
@@ -763,6 +758,12 @@ class DeviceManager:
                 # Retain the last known-good snapshot; callers can surface last_error.
                 return False
             return True
+
+    def discover_filesystem_subvolumes(self):
+        """Lazily enrich Btrfs records with optional read-only subvolume listing."""
+        with self._refresh_lock:
+            self._discover_btrfs_subvolumes(self._filesystems)
+            return self._filesystems
 
     def refresh_filesystem_capacity(self):
         """Refresh mounted filesystem capacity cheaply via statvfs, without rescanning devices."""
