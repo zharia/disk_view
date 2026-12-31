@@ -1,0 +1,162 @@
+.TH DISK-VIEW 1 "31 December 2026" "disk_view 0.4.8" "User Commands"
+.SH NAME
+disk-view \- interactive Linux storage topology and filesystem explorer
+.SH SYNOPSIS
+.B disk-view
+.RI [ options ]
+.br
+.B python -m disk_view
+.RI [ options ]
+.SH DESCRIPTION
+.B disk-view
+opens a keyboard-driven terminal interface for inspecting Linux block devices,
+partitions, filesystems, mount points and filesystem usage. It presents storage
+topology and filesystem information gathered from host utilities.
+.PP
+Update checks require an internet connection and a published GitHub release.
+The updater installs into the Python environment running Disk View. It refuses
+to invoke pip in an externally managed system Python environment (PEP 668);
+use pipx or the package manager that installed Disk View instead.
+.PP
+For a standalone installation or recovery from an older system-Python install,
+clone the repository and run
+.B python3 scripts/install_release.py
+from the checkout. This installer verifies the GitHub release wheel against
+SHA256SUMS and installs it into a pipx-managed environment. Install pipx with
+the operating-system package manager first.
+.PP
+The application is read-only during inventory and inspection. Mounting,
+unmounting and removable-device power-off are explicit state-changing
+operations, require confirmation, and may require host authorisation.
+.SH OPTIONS
+.TP
+.BR -h , --help
+Display command-line usage and exit.
+.TP
+.BR -V , --version
+Display the installed version and exit.
+.TP
+.B --check-update
+Check GitHub for the latest published stable release and report whether a newer
+version is available. Do not install anything.
+.TP
+.B --update
+Download the latest published stable release wheel, verify it against the
+release SHA-256 checksum manifest, and install it using pip in the current
+Python environment. It refuses to install into an externally managed system
+Python environment (PEP 668); use pipx or the relevant package manager instead.
+This option does not use sudo or change environments.
+.SH INTERACTIVE KEYS
+.TP
+.B j
+Move to the next topology node.
+.TP
+.B k
+Move to the previous topology node.
+.TP
+.B h
+Collapse the selected node or move to its parent.
+.TP
+.B l
+Expand the selected node or move to a child.
+.TP
+.B /
+Focus the search field.
+.TP
+.B s
+Focus the sort selector.
+.TP
+.B H
+Request optional SMART or NVMe health telemetry for a physical disk.
+.TP
+.B u
+Open read-only filesystem usage analysis for the selected mounted filesystem.
+.TP
+.B m
+Request a guarded mount of the selected filesystem.
+.TP
+.B M
+Request a guarded unmount of the selected filesystem.
+.TP
+.B r
+Refresh the storage inventory.
+.TP
+.B p
+Expand or collapse all top-level branches.
+.TP
+.B i
+Focus the selected-node details panel.
+.TP
+.B b
+Return to the previous visible topology selection by stable storage identity.
+.TP
+.B c
+Copy selected device and filesystem identifiers.
+.TP
+.B o
+Open the selected mount point in the desktop file manager.
+.TP
+.B d
+Show recent kernel warnings and errors.
+.TP
+.B e
+Request guarded power-off of a removable or USB disk.
+.TP
+.B v
+Open the dedicated disk visualisation screen.
+.TP
+.B Esc
+Return from a visualisation or usage screen to the topology explorer; cancel a confirmation dialog.
+.TP
+.B Ctrl+P
+Open the searchable command palette on the topology screen. Commands are
+context-sensitive and dispatch through the existing application handlers;
+guarded storage operations retain their confirmations and verification.
+.TP
+.B ?
+Open contextual keyboard help.
+.TP
+.B Enter
+Select the highlighted topology node.
+.TP
+.B Space
+Expand or collapse the highlighted topology node.
+.TP
+.B q
+Quit the application or return from a secondary screen.
+.SH REQUIREMENTS
+Linux and Python 3.10 or later. The
+.B lsblk
+utility from util-linux is required. The
+.B findmnt
+utility is required for mount-state verification and guarded mount, unmount
+and power-off operations. The
+.B blkid
+utility provides optional identity enrichment.
+.PP
+Optional health telemetry uses
+.BR smartctl (8)
+or
+.BR nvme (1)
+when installed. These tools are not required for normal inventory.
+.SH SAFETY
+Do not run the entire application as root merely to inspect storage. Review
+each confirmation before performing a state-changing operation. Confirmation
+dialogs focus Cancel by default; use Tab to move to Confirm. Disk View is
+not a partition editor, formatter, filesystem repair utility or backup tool.
+Maintain independent backups of important data.
+.SH FILES
+.TP
+.I /usr/share/man/man1/disk-view.1
+This manual page, when installed by the operating-system package manager.
+.SH SEE ALSO
+.BR lsblk (8),
+.BR findmnt (8),
+.BR blkid (8),
+.BR udisksctl (1)
+.SH AUTHORS
+Disk View contributors.
+.SH BUGS
+Report bugs and feature requests at
+.UR https://github.com/zharia/disk_view/issues
+.UE .

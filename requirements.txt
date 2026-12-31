@@ -1,0 +1,2 @@
+textual>=8.2,<9
+pydantic>=2.12,<3
