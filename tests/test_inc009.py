@@ -276,8 +276,8 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(len(result), 3)
         by_uuid = {node.filesystem_uuid.casefold(): node for node in result}
         self.assertEqual(by_uuid["abc-uuid"].id, "filesystem:uuid:abc-uuid")
-        self.assertEqual(by_uuid["other-uuid"].id, "node-c")
-        self.assertEqual(by_uuid["third-uuid"].id, "node-a")
+        self.assertEqual(by_uuid["other-uuid"].id, "filesystem:uuid:other-uuid")
+        self.assertEqual(by_uuid["third-uuid"].id, "filesystem:uuid:third-uuid")
 
     def test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value(self):
         from disk_view.models import FilesystemInfo
