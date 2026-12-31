@@ -80,9 +80,11 @@ class FilesystemIdentityTests(unittest.TestCase):
         )
         self.manager._reconcile_mounts({node.id: node}, [mount])
         self.assertEqual(node.filesystem_uuid, "canonical-uuid")
+        self.assertEqual(node.filesystem_uuid_source, "findmnt")
         self.assertIn("/", node.mount_points)
         filesystem = self.manager._build_filesystems({node.id: node}, [mount])[0]
         self.assertEqual(filesystem.identity, "uuid:canonical-uuid")
+        self.assertEqual(filesystem.identity_sources, ["findmnt"])
         self.assertEqual(filesystem.member_node_ids, ["node-a"])
 
     def test_conflicting_mount_and_block_uuids_are_not_reconciled(self):
