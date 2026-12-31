@@ -89,6 +89,38 @@ class UsageScannerTests(unittest.TestCase):
         self.assertEqual(result.root.apparent_bytes, 0)
         self.assertEqual(result.skipped_mounts, [str(nested)])
 
+    def test_btrfs_subvolume_mount_is_scanned_with_parent_filesystem(self):
+        nested = self.root / "home"
+        nested.mkdir()
+        (nested / "profile").write_bytes(b"x" * 123)
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/mapper/system"},
+            11: {"major_minor": "0:42", "root": "/@home", "target": str(nested),
+                 "filesystem_type": "btrfs", "source": "/dev/mapper/system"},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \\
+             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
+            result = scan_directory(self.root, mount_points={str(nested)})
+        self.assertEqual(result.root.apparent_bytes, 123)
+        self.assertEqual(result.skipped_mounts, [])
+
+    def test_nested_non_btrfs_mount_remains_a_boundary(self):
+        nested = self.root / "other-filesystem"
+        nested.mkdir()
+        (nested / "must-not-count").write_bytes(b"x" * 123)
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/", "target": str(self.root),
+                 "filesystem_type": "ext4", "source": "/dev/sda1"},
+            11: {"major_minor": "0:43", "root": "/", "target": str(nested),
+                 "filesystem_type": "ext4", "source": "/dev/sdb1"},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \\
+             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
+            result = scan_directory(self.root, mount_points={str(nested)})
+        self.assertEqual(result.root.apparent_bytes, 0)
+        self.assertEqual(result.skipped_mounts, [str(nested)])
+
     def test_hard_links_are_counted_once(self):
         first = self.root / "first"
         second = self.root / "second"
