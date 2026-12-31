@@ -108,6 +108,7 @@ class StorageNode(BaseModel):
     filesystem_used: Optional[int] = None
     filesystem_available: Optional[int] = None
     filesystem_use_percent: Optional[float] = None
+    capacity_issue: str = ""
 
     @property
     def is_partition(self) -> bool:
