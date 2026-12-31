@@ -298,7 +298,7 @@ Then open Disk View's filesystem navigator with `f`. Compare the canonical UUID,
 
 ## 8. Delivery record
 
-Implementation is underway. The following is a progress record, not a completion claim. Automated verification and live-host acceptance remain outstanding.
+Implementation is underway. The following is a progress record, not a completion claim. Automated verification and live-host acceptance remain outstanding. See the [INC-009 implementation evidence packet](evidence/INC009-implementation.md) for criterion-to-source/test/CI traceability.
 
 | Milestone | Status | Evidence / outstanding work |
 |---|---|---|
