@@ -82,7 +82,7 @@ def render_treemap(entries, width, height, selected_path=None):
     def write_label(label, x, y, w, h, style):
         if w < 4 or h < 1 or not (0 <= y < height):
             return
-        value = str(label).replace("\\n", " ")
+        value = str(label).replace(chr(10), " ")
         if len(value) > w - 2:
             value = value[:max(1, w - 3)] + "…"
         for offset, character in enumerate(" " + value):
@@ -117,7 +117,7 @@ def render_treemap(entries, width, height, selected_path=None):
     rendered = Text()
     for row_index, row in enumerate(cells):
         if row_index:
-            rendered.append("\\n")
+            rendered.append("\n")
         start = 0
         while start < width:
             style = styles[row_index][start]
@@ -305,7 +305,7 @@ class UsageScreen(Screen):
         width = max(1, canvas.size.width - 2)
         height = max(1, canvas.size.height - 2)
         if not entries:
-            canvas.update(Text(f"{view_entry.path}\\n\\nThis directory is empty.", style="dim"))
+            canvas.update(Text(f"{view_entry.path}\n\nThis directory is empty.", style="dim"))
         else:
             canvas.update(render_treemap(entries, width, height, selected_path))
 
