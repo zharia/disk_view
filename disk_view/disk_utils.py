@@ -587,8 +587,17 @@ class DeviceManager:
                     filesystem_type=mount.filesystem_type.lower(), uuid=mount.uuid,
                 )
                 filesystems[identity] = current
-            if mount.uuid and "findmnt" not in current.identity_sources:
-                current.identity_sources.append("findmnt")
+            if mount.uuid:
+                if not current.uuid:
+                    current.uuid = mount.uuid
+                if current.identity_source in ("block-source", "mount-source", "inferred"):
+                    current.identity_source = "findmnt"
+                    current.identity_sources = [
+                        source for source in current.identity_sources
+                        if source not in ("block-source", "mount-source", "inferred")
+                    ]
+                if "findmnt" not in current.identity_sources:
+                    current.identity_sources.append("findmnt")
             current.mounts.append(mount)
             if mount.target not in current.mount_targets:
                 current.mount_targets.append(mount.target)
