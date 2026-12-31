@@ -22,6 +22,7 @@ from datetime import datetime
 from .disk_utils import DeviceManager
 from .analytics import AnalyticsEngine
 from .usage_tui import UsageScreen
+from .filesystem_tui import FilesystemScreen
 from .operation_screens import (
     CommandPaletteScreen, ConfirmOperationScreen, DiagnosticsScreen, HelpScreen,
 )
@@ -491,6 +492,7 @@ class DiskTuiApp(App):
         ("s", "focus_sort", "Sort"),
         ("H", "check_health", "Device health"),
         ("u", "usage_analysis", "Filesystem usage"),
+        ("f", "show_filesystems", "Filesystem navigator"),
         ("v", "show_visualisation", "Disk visualisation"),
         ("a", "show_analytics", "Selected-device analytics"),
         ("A", "show_system_analytics", "System analytics overview"),
@@ -2424,6 +2426,10 @@ class DiskTuiApp(App):
             self.screen.refresh_analytics()
         elif self.screen is self._topology_screen:
             self._rebuild_topology(selected_id)
+
+    def action_show_filesystems(self):
+        """Open the filesystem-first view without changing block topology."""
+        self.push_screen(FilesystemScreen(device_manager.filesystems, device_manager.storage_nodes))
 
     def action_usage_analysis(self):
         """Open a read-only usage scan rooted at a selected mounted filesystem."""
