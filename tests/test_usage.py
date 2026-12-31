@@ -192,6 +192,27 @@ class UsageScannerTests(unittest.TestCase):
         self.assertEqual(result.root.apparent_bytes, 0)
         self.assertEqual(result.skipped_mounts, [str(nested)])
 
+    def test_stacked_mount_target_is_a_boundary_even_with_distinct_btrfs_candidate(self):
+        nested = self.root / "stacked"
+        nested.mkdir()
+        (nested / "must-not-count").write_bytes(b"x" * 123)
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=5", "filesystem_uuid": "fs-uuid"},
+            11: {"major_minor": "0:42", "root": "/@home", "target": str(nested),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=256", "filesystem_uuid": "fs-uuid"},
+            12: {"major_minor": "0:42", "root": "/@other", "target": str(nested),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=257", "filesystem_uuid": "fs-uuid"},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \
+             patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
+            result = scan_directory(self.root, mount_points={str(nested)})
+        self.assertEqual(result.root.apparent_bytes, 0)
+        self.assertEqual(result.skipped_mounts, [str(nested)])
+
     def test_nested_non_btrfs_mount_remains_a_boundary(self):
         nested = self.root / "other-filesystem"
         nested.mkdir()
