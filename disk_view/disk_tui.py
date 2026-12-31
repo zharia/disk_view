@@ -1127,6 +1127,7 @@ class DiskTuiApp(App):
             ("Refresh inventory", "refresh", "r"),
             ("Search inventory", "focus_search", "/"),
             ("Change sort order", "focus_sort", "s"),
+            ("Filesystem navigator", "show_filesystems", "f"),
             ("Disk visualisation", "show_visualisation", "v"),
             ("System analytics overview", "show_system_analytics", "A"),
             ("Selected-device analytics", "show_analytics", "a"),
