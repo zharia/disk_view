@@ -23,6 +23,20 @@ class FilesystemIdentityTests(unittest.TestCase):
             node_type="part", filesystem_type=fstype, filesystem_uuid=uuid,
         )
 
+    def test_duplicate_block_rows_merge_late_filesystem_uuid_evidence(self):
+        payload = {"blockdevices": [
+            {"name": "sda2", "kname": "sda2", "path": "/dev/sda2",
+             "maj:min": "8:2", "type": "part", "fstype": "unknown", "uuid": "-"},
+            {"name": "sda2", "kname": "sda2", "path": "/dev/sda2",
+             "maj:min": "8:2", "type": "part", "fstype": "btrfs", "uuid": "fs-uuid"},
+        ]}
+        nodes = self.manager._parse_nodes(payload, {})
+        self.assertEqual(len(nodes), 1)
+        node = next(iter(nodes.values()))
+        self.assertEqual(node.filesystem_type, "btrfs")
+        self.assertEqual(node.filesystem_uuid, "fs-uuid")
+        self.assertEqual(node.filesystem_uuid_source, "lsblk")
+
     def test_multidevice_btrfs_is_one_filesystem_with_all_members_and_subvolumes(self):
         uuid = "A1B2-C3D4"
         first = self.node("node-a", "/dev/sda2", uuid)
