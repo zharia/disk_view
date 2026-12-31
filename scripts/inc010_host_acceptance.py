@@ -252,6 +252,7 @@ def _run_btrfs_probe() -> dict:
 
             selected_root = mountpoint / "selected-root"
             selected_root.mkdir()
+            mounted_child = selected_root / "mounted-child"
             local_file = selected_root / "local.bin"
             local_file.write_bytes(b"local")
             nested = selected_root / "nested-subvolume"
@@ -280,7 +281,9 @@ def _run_btrfs_probe() -> dict:
                 same_device = os.stat(selected_root).st_dev == os.stat(mounted_child).st_dev
                 if not same_device:
                     raise RuntimeError("nested bind mount did not retain the selected filesystem device")
-                child_mount_status = "PASS (same device)"
+                if os.path.commonpath((str(selected_root), str(ordinary))) == str(selected_root):
+                    raise RuntimeError("bind-mount source must be outside the selected scan root")
+                child_mount_status = "PASS (same device; source outside scan root)"
 
             root_type = _filesystem_type_for_path(selected_root)
             nested_inode = nested.stat().st_ino
