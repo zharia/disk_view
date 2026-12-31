@@ -1,6 +1,6 @@
 # INC-010 — Filesystem Activity and Growth Monitoring
 
-**Status:** Planned  
+**Status:** Active — initial implementation landed; host validation and remaining acceptance work are outstanding  
 **Depends on:** INC-004 (filesystem usage analysis), INC-008 (read-only storage analytics), INC-009 (filesystem identity and subvolume awareness)  
 **Priority:** Observability, capacity intelligence and operational diagnosis  
 **Scope owner:** Filesystem monitoring and analytics
@@ -335,6 +335,37 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 8. TUI monitoring screen and operational controls.
 9. Regression, integration, performance and host-acceptance evidence.
 10. Updated user documentation, increment evidence packet and release notes.
+
+
+## 12. Implementation progress (2026-12-31)
+
+### Delivered implementation tranche
+
+- Added `disk_view/file_monitor.py` with a bounded, no-follow metadata sampler for a selected regular file or directory; symlink targets are rejected/not traversed, nested mountpoints are excluded, hard links are deduplicated by device/inode within a sample, and traversal errors are retained.
+- Added `GrowthStore`, a versioned SQLite history store under the user's XDG state directory. The database is created only when the user opens the monitor from the usage explorer. File history is age-limited (30 days by default), capped at 288 samples per file and one million total file samples. The database file is restricted to owner read/write permissions.
+- Added apparent-size and allocated-block deltas, absolute and percentage growth, a simple multi-sample acceleration estimate, and a filesystem-capacity forecast based on sustained decline in available bytes. Forecasts require at least three samples over at least 15 minutes; quality is labelled medium/high and unstable/capacity-changing histories are suppressed.
+- Added an optional `bpftrace` VFS read/write observer. It attributes requested VFS operation sizes to device/inode and process identity where kernel tracepoints/BTF and permissions allow. These are requested VFS bytes, not completed bytes or physical device traffic. Unsupported/permission-denied cases are reported without disabling growth sampling.
+- Added `FileMonitorScreen` and the `g` shortcut in the filesystem usage tree. The screen supports manual sampling (`s`), pause/resume (`p`), and start/stop live VFS observation (`a`). It displays positive file growth, allocated-size deltas, acceleration, activity rates, process attribution and guarded capacity forecasts.
+- Added deterministic tests for safe traversal, symlink exclusion, individual-file sampling, file-count limits, growth and allocated-growth rates, zero-size percentage handling, capacity forecasts and VFS event parsing.
+
+### Acceptance still outstanding
+
+- [ ] Run the new test suite and static checks on the exact implementation commit across Python 3.10–3.13; resolve every failure.
+- [ ] Validate bpftrace script compilation and live attribution on a real supported Linux host, including actual permissions, kernel tracepoint availability and event loss.
+- [ ] Compare VFS requested-byte counters against controlled buffered, direct-I/O and mmap workloads; document known gaps.
+- [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
+- [ ] Verify Btrfs subvolume and nested mount boundaries on the user's host. The sampler excludes mountpoints using Linux mount detection and same-device checks, but does not yet consume INC-009's canonical mount identity metadata directly.
+- [ ] Complete TUI visual review at narrow and wide terminal sizes; verify shutdown while scans and observer workers are active.
+- [ ] Add user-facing configuration for sampling interval, scan limit, retention, history export/clear and alert thresholds.
+- [ ] Add host performance, event-loss, database-growth and independent-review evidence.
+
+### Current limitations / explicit non-claims
+
+- The activity backend reports requested VFS read/write sizes. It does not measure physical disk traffic, completed bytes, or device IOPS.
+- Device+inode is a best-effort identity; inode reuse can create a false continuity unless a generation identifier is available.
+- The first TUI implementation ranks file growth and live activity, but does not yet provide configurable alerts or history export/clear controls.
+- Capacity forecasts are filesystem-level and based on observed free-space decline, not a sum of per-file allocations. Btrfs snapshots/shared extents therefore do not get misrepresented as unique per-file physical consumption.
+- No real-host eBPF/bpftrace acceptance is claimed by this implementation record.
 
 ## 10. Completion rule
 
