@@ -2,11 +2,14 @@
 
 Apparent size is the sum of regular-file st_size values. Allocated size is
 st_blocks * 512 (Linux stat semantics). Symlinks are reported but never followed.
-Nested mount points are boundaries, including bind mounts on the same st_dev.
+Unrelated nested filesystems and bind mounts remain boundaries. Btrfs
+subvolume mounts on the same superblock are included, with duplicate subvolume
+mounts excluded from the scan.
 """
 from __future__ import annotations
 
 import os
+import re
 import stat
 import threading
 from dataclasses import dataclass, field
@@ -48,7 +51,6 @@ class UsageScanResult:
 
 def _decode_mount_field(value: str) -> str:
     """Decode the octal escapes used by /proc/self/mountinfo."""
-    import re
     return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
 
 
@@ -121,8 +123,10 @@ def scan_directory(
     descent. This prevents a concurrent rename/symlink substitution from
     redirecting traversal outside the selected tree.
 
-    Mount IDs (when available), explicit mount targets, and st_dev all act as
-    traversal boundaries. Permission and race errors are retained per path.
+    Mount IDs, mountinfo filesystem identity, explicit mount targets, and
+    st_dev enforce traversal boundaries. Same-superblock Btrfs subvolume
+    mounts are traversed; unrelated mounts and duplicate subvolume mounts are
+    skipped. Permission and race errors are retained per path.
     """
     cancel_event = cancel_event or threading.Event()
     root = os.path.abspath(os.fspath(root_path))
