@@ -258,16 +258,32 @@ class FilesystemIdentityTests(unittest.TestCase):
         third.mount_points = ["/data"]
         second.filesystem_size = 1000
         second.filesystem_used = 500
+        filesystems = [
+            FilesystemInfo(
+                identity="uuid:abc-uuid", uuid="ABC-UUID", filesystem_type="btrfs",
+                member_node_ids=["node-a", "node-b"], mount_targets=["/", "/home"],
+            ),
+            FilesystemInfo(
+                identity="uuid:other-uuid", uuid="other-uuid", filesystem_type="ext4",
+                member_node_ids=["node-c"], mount_targets=["/data"],
+            ),
+            FilesystemInfo(
+                identity="uuid:third-uuid", uuid="third-uuid", filesystem_type="xfs",
+                member_node_ids=["node-a"], mount_targets=["/other"],
+                size=2000, used=500, available=1500,
+            ),
+        ]
         app = DiskTuiApp()
         with patch.object(
             device_manager, "_storage_nodes",
             {first.id: first, second.id: second, third.id: third},
-        ):
+        ), patch.object(device_manager, "_filesystems", filesystems):
             result = app._analytics_unique_mounted_filesystems()
-        self.assertEqual(len(result), 2)
+        self.assertEqual(len(result), 3)
         by_uuid = {node.filesystem_uuid.casefold(): node for node in result}
         self.assertEqual(by_uuid["abc-uuid"].id, "node-b")
         self.assertEqual(by_uuid["other-uuid"].id, "node-c")
+        self.assertEqual(by_uuid["third-uuid"].id, "node-a")
 
     def test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value(self):
         from disk_view.models import FilesystemInfo
