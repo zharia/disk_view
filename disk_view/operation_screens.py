@@ -178,8 +178,10 @@ class HelpScreen(Screen):
                 "  Home / End     First / last visualisation row\n"
                 "  / and s        Focus visualisation filter / sort selector\n"
                 "USAGE SCREEN\n"
-                "  j / k          Move through directory entries\n"
+                "  Treemap        Nested rectangles sized by allocated bytes\n"
+                "  j / k          Select directories and files in the hierarchy\n"
                 "  Enter          Expand / collapse a directory\n"
+                "  Home           Return the treemap to the filesystem root\n"
                 "  r              Rescan; c cancels the active scan\n"
                 "\nUnknown or unavailable telemetry remains unknown. Mount, unmount and power-off "
                 "commands retain their existing confirmation, permission and verification paths.",
