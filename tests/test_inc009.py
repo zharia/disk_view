@@ -133,7 +133,7 @@ class FilesystemIdentityTests(unittest.TestCase):
             "filesystems": [{
                 "source": "/dev/sda2", "sources": ["/dev/sda2", "/dev/sdb2"],
                 "fstype": "btrfs", "target": "/home",
-                "options": "rw,relatime,subvolid=256,subvol=/@home",
+                "options": "rw,relatime", "fs-options": "space_cache=v2,subvolid=256,subvol=/@home",
                 "uuid": "a1b2-c3d4", "fsroot": "/@home", "id": "42", "maj:min": "0:42",
             }],
         }
@@ -150,6 +150,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(mount.filesystem_root, "/@home")
         self.assertEqual(mount.subvolume_id, 256)
         self.assertEqual(mount.subvolume_path, "/@home")
+        self.assertIn("subvolid=256", mount.filesystem_options)
         self.assertEqual(mount.sources, ["/dev/sda2", "/dev/sdb2"])
 
 
