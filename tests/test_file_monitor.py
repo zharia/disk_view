@@ -192,6 +192,33 @@ class FileGrowthMonitorTests(unittest.TestCase):
         self.assertEqual(os.major(normalized), major)
         self.assertEqual(os.minor(normalized), minor)
 
+
+    def test_bpftrace_probe_compile_failure_prevents_observer_start(self):
+        observer = BpftraceObserver.__new__(BpftraceObserver)
+        observer.executable = "/usr/bin/bpftrace"
+        observer.process = None
+        failed = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="", stderr="unknown tracepoint"
+        )
+        with patch("disk_view.file_monitor.subprocess.run", return_value=failed):
+            with patch("disk_view.file_monitor.subprocess.Popen") as popen:
+                with self.assertRaisesRegex(RuntimeError, "probe compilation failed"):
+                    observer.start()
+                popen.assert_not_called()
+
+    def test_bpftrace_probe_compile_success_starts_observer(self):
+        observer = BpftraceObserver.__new__(BpftraceObserver)
+        observer.executable = "/usr/bin/bpftrace"
+        observer.process = None
+        compiled = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="compiled", stderr=""
+        )
+        process = object()
+        with patch("disk_view.file_monitor.subprocess.run", return_value=compiled):
+            with patch("disk_view.file_monitor.subprocess.Popen", return_value=process) as popen:
+                self.assertIs(observer.start(), process)
+                popen.assert_called_once()
+
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
         event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
         self.assertEqual(event.operation, "write")
