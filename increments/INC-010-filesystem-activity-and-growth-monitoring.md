@@ -371,7 +371,7 @@ This order separates the broadly available, low-privilege growth capability from
 - Exact-commit GitHub Actions run [1278](https://github.com/zharia/disk_view/actions/runs/53052065369) passed 279 tests on Python 3.10, 3.11, 3.12 and 3.13, together with compilation, Ruff checks, wheel/source distribution builds and smoke tests, virtual-environment and pipx installation checks, and dependency audit. Tested commit: 14ffb2153e01c5f2eb8eb06dd35460d003a6562d.
 - The same run's live Linux host acceptance passed using the VFS kprobe fallback (the runner did not expose the preferred VFS tracepoints): one 1 MiB read event, two write events totalling 1,052,672 requested bytes, zero reported lost events, and successful buffered, direct-I/O and mmap workloads. The single-run buffered wall-time ratio was 1.09; observer RSS was approximately 195 MiB with no CPU-tick increase during the measured interval. This is a diagnostic sample, not a benchmark-grade distribution.
 - Single-device Btrfs acceptance passed: one nested subvolume excluded and a same-device nested bind mount excluded. Two-device Btrfs acceptance also passed: two devices detected and the nested subvolume excluded.
-- The 10,000-file metadata scan completed in 0.054 seconds; process RSS rose from 18,076 KiB to 23,444 KiB and CPU usage increased by six clock ticks in that run.
+- The 10,000-file metadata scan completed in 0.054 seconds; process RSS rose from 18,076 KiB to 23,444 KiB and CPU usage increased by five clock ticks in that run.
 
 ### Remaining external acceptance
 

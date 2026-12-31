@@ -26,18 +26,6 @@
 
 Exact-commit GitHub Actions run [1278](https://github.com/zharia/disk_view/actions/runs/53052065369) passed on commit `14ffb2153e01c5f2eb8eb06dd35460d003a6562d`: all 279 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; virtual-environment and pipx installation checks; and dependency audit. This includes observer filtering/fallback, identity continuity, responsive TUI layout and observer/scan shutdown tests.
 
-## Outstanding acceptance
-
-1. Live bpftrace attachment and file/process attribution on a supported host; verify kernel tracepoint/BTF and privilege requirements.
-2. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and CPU/memory overhead measurements.
-3. Host validation of rename/replacement/inode reuse and Btrfs cross-subvolume attribution; device+inode generation remains a known identity limitation.
-4. Real Btrfs subvolume and nested-mount boundary validation on supported filesystems; automated fixtures now cover mountinfo type resolution and inode-256 subvolume pruning.
-5. Narrow/wide terminal visual review and live worker shutdown validation.
-6. Independent source review and host performance evidence. Persistent export is excluded by design.
-
-No live-host or independent-review acceptance is claimed.
-
-
 ## Linux host acceptance (run 1278)
 
 The workflow ran scripts/inc010_host_acceptance.py as root on a GitHub-hosted Linux runner.
@@ -45,7 +33,7 @@ The workflow ran scripts/inc010_host_acceptance.py as root on a GitHub-hosted Li
 - VFS observer: kprobe backend selected because the runner did not expose the preferred VFS tracepoints. One 1 MiB read event and two write events (1,052,672 requested bytes) were attributed to the test inode; no lost events were reported. Buffered, direct-I/O and mmap workloads completed. Buffered baseline/traced wall time was 9.1/10.0 ms (1.09 ratio, single-run diagnostic). Observer RSS was 195,328–195,424 KiB; CPU ticks did not increase during the measured interval.
 - Single-device Btrfs: nested subvolume exclusion and same-device nested bind-mount exclusion passed.
 - Multi-device Btrfs: two devices were detected; nested subvolume exclusion passed.
-- Large-tree scan: 10,000 files inventoried in 0.054 s; process RSS increased from 18,076 to 23,444 KiB; CPU ticks increased by six.
+- Large-tree scan: 10,000 files inventoried in 0.054 s; process RSS increased from 18,076 to 23,444 KiB; CPU ticks increased by five.
 - TUI: Textual Pilot tests cover 100x30 and 42x14 layouts, exit during an active scan, and stopping an active observer.
 
 These are actual Linux-host integration results, but the single-run timing is not a cross-host benchmark and does not substitute for testing the user's target node.
