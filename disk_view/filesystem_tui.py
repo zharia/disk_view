@@ -79,9 +79,15 @@ class FilesystemScreen(Screen):
                     self.storage_nodes[identity].path or self.storage_nodes[identity].name
                     for identity in filesystem.member_node_ids if identity in self.storage_nodes
                 ]
-                fs_node.add_leaf("Backing block nodes: " + (", ".join(members) if members else "unresolved"))
+                fs_node.add_leaf(
+                    "Backing block nodes: " + (", ".join(members) if members else "unresolved"),
+                    data={"kind": "backing", "filesystem": filesystem},
+                )
             else:
-                fs_node.add_leaf("Backing block nodes: unresolved")
+                fs_node.add_leaf(
+                    "Backing block nodes: unresolved",
+                    data={"kind": "backing", "filesystem": filesystem},
+                )
         if selected_filesystem_node is not None:
             tree.select_node(selected_filesystem_node)
         tree.focus()
