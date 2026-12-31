@@ -435,8 +435,21 @@ class DeviceManager:
                 for candidate in by_uuid.get(mount.uuid.lower(), []):
                     matched_nodes[candidate.id] = candidate
             for matched in matched_nodes.values():
+                if mount.uuid and matched.filesystem_uuid and (
+                    mount.uuid.casefold() != matched.filesystem_uuid.casefold()
+                ):
+                    self._warnings.append(
+                        f"Filesystem UUID conflict for mount {mount.target}: "
+                        f"findmnt reports {mount.uuid}, while {matched.path} reports "
+                        f"{matched.filesystem_uuid}; the relationship was not reconciled."
+                    )
+                    continue
                 if not mount.uuid:
                     mount.uuid = matched.filesystem_uuid
+                elif not matched.filesystem_uuid:
+                    # The mount table can provide canonical identity when blkid/lsblk
+                    # enrichment is incomplete, but never overwrite conflicting evidence.
+                    matched.filesystem_uuid = mount.uuid
                 if mount.target not in matched.mount_points:
                     matched.mount_points.append(mount.target)
                 if matched.filesystem_type == "unknown":
