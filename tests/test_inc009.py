@@ -349,6 +349,42 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             app.screen.action_move_down()
             app.screen.action_move_up()
 
+    async def test_path_scan_refuses_stacked_mounts_from_different_filesystems(self):
+        first = FilesystemInfo(
+            identity="uuid:first", uuid="first", filesystem_type="btrfs",
+            mounts=[MountInstance(
+                source="/dev/sda2", target="/mnt/shared", filesystem_type="btrfs",
+                uuid="first", subvolume_id=5, mount_id=10,
+            )],
+        )
+        second = FilesystemInfo(
+            identity="uuid:second", uuid="second", filesystem_type="ext4",
+            mounts=[MountInstance(
+                source="/dev/sdb2", target="/mnt/shared", filesystem_type="ext4",
+                uuid="second", mount_id=11,
+            )],
+        )
+
+        class Harness(App):
+            def compose(self) -> ComposeResult:
+                yield Static("Harness")
+
+        app = Harness()
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.push_screen(FilesystemScreen([first, second], {}))
+            await pilot.pause()
+            tree = app.screen.query_one("#filesystem-tree", Tree)
+            first_node = tree.root.children[0]
+            mount_node = next(
+                child for child in first_node.children
+                if (child.data or {}).get("kind") == "mount"
+            )
+            tree.move_cursor(mount_node)
+            app.screen.action_usage()
+            await pilot.pause()
+            self.assertIsInstance(app.screen, FilesystemScreen)
+
+
     async def test_backing_device_navigation_returns_to_the_linked_block_node(self):
         node = StorageNode(
             id="node-a", name="sda2", path="/dev/sda2", node_type="part",
