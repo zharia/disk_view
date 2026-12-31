@@ -191,10 +191,16 @@ class UsageScreen(Screen):
             workspace = self.query_one("#usage-workspace", Horizontal)
             canvas = self.query_one("#usage-map", Static)
             tree = self.query_one("#usage-tree", Tree)
+            map_panel = self.query_one("#usage-map-panel", Vertical)
+            tree_panel = self.query_one("#usage-tree-panel", Vertical)
         except Exception:
             return
         if width < 80:
             workspace.styles.layout = "vertical"
+            map_panel.styles.width = "100%"
+            map_panel.styles.height = 12
+            tree_panel.styles.width = "100%"
+            tree_panel.styles.height = "1fr"
             canvas.styles.width = "100%"
             canvas.styles.height = 8
             canvas.styles.margin = 0
@@ -202,6 +208,10 @@ class UsageScreen(Screen):
             tree.styles.height = "1fr"
         else:
             workspace.styles.layout = "horizontal"
+            map_panel.styles.width = "1fr"
+            map_panel.styles.height = "1fr"
+            tree_panel.styles.width = 42
+            tree_panel.styles.height = "1fr"
             canvas.styles.width = "1fr"
             canvas.styles.height = "1fr"
             canvas.styles.margin = 0
@@ -229,8 +239,8 @@ class UsageScreen(Screen):
         return scan_directory(
             mount_path, cancel_event=scan_event,
             mount_metadata=mount_metadata,
-            progress_detail_callback=lambda files, directories, entries, path: self._report_progress_detail(
-                scan_event, files, directories, entries, path
+            progress_detail_callback=lambda files, directories, entries, path, apparent, allocated: self._report_progress_detail(
+                scan_event, files, directories, entries, path, apparent, allocated
             ),
         )
 
@@ -239,21 +249,24 @@ class UsageScreen(Screen):
         if self._scan_worker is not None and not self._scan_worker.is_finished:
             self._scan_worker.cancel()
 
-    def _report_progress_detail(self, scan_event, files, directories, entries, path):
+    def _report_progress_detail(self, scan_event, files, directories, entries, path, apparent, allocated):
         try:
             self.app.call_from_thread(
-                self._set_progress_detail, scan_event, files, directories, entries, path
+                self._set_progress_detail, scan_event, files, directories, entries, path, apparent, allocated
             )
         except RuntimeError:
             pass
 
-    def _set_progress_detail(self, scan_event, files, directories, entries, path):
+    def _set_progress_detail(self, scan_event, files, directories, entries, path, apparent, allocated):
         if scan_event is not self._cancel_event:
             return
         self.query_one("#usage-summary", Static).update(
-            f"SCANNING  ·  {entries:,} entries examined  ·  {files:,} files counted  ·  {directories:,} directories visited"
+            f"SCANNING  ·  {entries:,} entries  ·  {files:,} files  ·  {directories:,} directories  ·  {_fmt(allocated)} allocated  ·  {_fmt(apparent)} apparent"
         )
-        self.query_one("#usage-details", Static).update(f"Current directory: {path}")
+        self.query_one("#usage-details", Static).update(
+            f"CURRENT DIRECTORY  {path}\n"
+            f"ALLOCATED SO FAR  {_fmt(allocated)}     APPARENT SO FAR  {_fmt(apparent)}"
+        )
         self.query_one("#usage-status", Static).update(
             "Scan in progress — results are being accumulated. Press C to cancel; R to restart."
         )
@@ -273,12 +286,6 @@ class UsageScreen(Screen):
         tree.root.data = root.path
         tree.root.expand()
         self._add_entries(tree.root, root.children)
-        summary = (
-            f"USED IN THIS VIEW  {_fmt(root.allocated_bytes)} allocated  ·  "
-            f"{_fmt(root.apparent_bytes)} apparent  ·  "
-            f"{root.file_count:,} files  ·  {root.directory_count:,} directories"
-        )
-        self.query_one("#usage-summary", Static).update(summary)
         elapsed = f"{result.elapsed_seconds:,.1f}s"
         completion = "COMPLETE" if not result.cancelled and not result.truncated and not result.issues and not result.skipped_mounts else "PARTIAL / REQUIRES REVIEW"
         self.query_one("#usage-summary", Static).update(
