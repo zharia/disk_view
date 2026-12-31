@@ -1,6 +1,6 @@
 # INC-009 — Implementation evidence packet
 
-**Evidence status:** Earlier baseline passed; latest identity-reconciliation changes await exact-commit automated verification; live-host acceptance outstanding  
+**Evidence status:** Cross-view implementation and regression matrix passed on commit 8d0fb658ebb19909b8bbcbe81029a81db88f96d4; live-host acceptance outstanding  
 **Verified implementation commit:** `a74635d0503c2e54bd12424fea73345329952c31`  
 **CI run:** [Tests — run 894](https://github.com/zharia/disk_view/actions/runs/52951834297) — all four Python jobs passed  
 **Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
@@ -83,7 +83,7 @@ CI correction: run 984 exposed the stale fixture in test_disk_visualisation_does
 | Wheel and source-distribution build/import smoke tests | same | Passed |
 | Installation/upgrade/removal smoke tests where enabled | same | Passed |
 
-The authoritative earlier baseline execution is [Tests — run 894](https://github.com/zharia/disk_view/actions/runs/52951834297). All four matrix jobs completed successfully; each ran 225 tests. This establishes automated regression and packaging evidence for that earlier commit only, not for subsequent reconciliation, capacity, analytics or documentation changes.
+The current cross-view implementation and regression suite were verified by [Tests — run 989](https://github.com/zharia/disk_view/actions/runs/52955981719), against commit `8d0fb658ebb19909b8bbcbe81029a81db88f96d4`. All four Python jobs passed, each running 234 tests. YAML validation, compilation, Ruff/static quality checks, distribution builds and the applicable install/dependency smoke checks also passed. This is automated evidence only; live-host and terminal acceptance remain outstanding. Run 990 is checking the subsequent evidence-document update.
 
 ## 5. Visual and host acceptance
 
