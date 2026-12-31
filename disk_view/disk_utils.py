@@ -941,6 +941,24 @@ class DeviceManager:
             # inventory), and one block node may participate in more than one
             # mount-confirmed filesystem relationship.
             for filesystem in self._filesystems:
+                covered_node_ids.update(filesystem.member_node_ids)
+                for member_id in filesystem.member_node_ids:
+                    member = self._storage_nodes.get(member_id)
+                    if member is not None:
+                        member.filesystem_size = None
+                        member.filesystem_used = None
+                        member.filesystem_available = None
+                        member.filesystem_use_percent = None
+                        for partitions in self._partitions.values():
+                            for partition in partitions:
+                                if partition.path == member.path:
+                                    partition.filesystem_size = None
+                                    partition.free_size = None
+                                    partition.available_size = None
+                                    partition.free_size_str = "N/A"
+                                    partition.capacity_issue = (
+                                        "Capacity has not been refreshed successfully."
+                                    )
                 # Clear the prior observation before sampling. A failed refresh
                 # must never leave yesterday's capacity looking current.
                 filesystem.size = None
@@ -986,7 +1004,6 @@ class DeviceManager:
                 filesystem.available = available
                 sampled.add(filesystem.identity)
                 for member_id in filesystem.member_node_ids:
-                    covered_node_ids.add(member_id)
                     member = self._storage_nodes.get(member_id)
                     if member is None or member_id in ambiguous_member_ids:
                         continue
