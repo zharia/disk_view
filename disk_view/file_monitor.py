@@ -432,12 +432,16 @@ tracepoint:vfs:vfs_write
 
     @staticmethod
     def parse_line(line: str) -> ActivityRecord | None:
-        fields = line.strip().split(",", 6)
-        if len(fields) != 7 or fields[0] not in {"READ", "WRITE"}:
+        fields = line.strip().split(",")
+        if len(fields) < 7 or fields[0] not in {"READ", "WRITE"}:
             return None
         try:
-            return ActivityRecord(int(fields[1]) / 1_000_000_000,
-                fields[0].lower(), _kernel_dev_to_st_dev(int(fields[4])), int(fields[5]),
-                int(fields[2]), fields[3], int(fields[6]))
+            comm = ",".join(fields[3:-3])
+            comm = "".join(character if character.isprintable() else "?" for character in comm)
+            return ActivityRecord(
+                int(fields[1]) / 1_000_000_000, fields[0].lower(),
+                _kernel_dev_to_st_dev(int(fields[-3])), int(fields[-2]),
+                int(fields[2]), comm, int(fields[-1]),
+            )
         except ValueError:
             return None
