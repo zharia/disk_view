@@ -42,7 +42,8 @@ Better visibility is a modest but meaningful contribution to better computing: i
 ### Available today
 
 - **Structured storage inventory** — discover block-device topology with `lsblk`, retain layered nodes and unfamiliar device/filesystem types, and expose parent/backing relationships.
-- **Filesystem and mount inventory** — reconcile filesystem identity with `blkid` and actual mount instances with `findmnt`.
+- **Filesystem and mount inventory** — reconcile canonical filesystem UUIDs, source/member devices and actual mount instances; preserve identity provenance and Btrfs subvolume metadata from `findmnt`.
+- **Filesystem-first navigator** — inspect each filesystem once, browse its Btrfs subvolumes and mount instances separately from block topology, view filesystem-wide capacity, and navigate to backing block nodes.
 - **Storage overview** — see top-level devices, storage-layer count, mount instances, largest top-level node capacity, and known health warnings.
 - **Hierarchical topology explorer** — navigate disks, partitions, mapper layers and other block nodes while retaining parent/child context.
 - **Filesystem capacity indicators** — see filesystem size, used capacity, available-to-user capacity and utilisation where the host exposes those measurements; contradictory values are flagged and suppressed rather than clamped into plausible figures.
