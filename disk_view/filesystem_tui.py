@@ -194,7 +194,7 @@ class FilesystemScreen(Screen):
             if mount.mount_id is not None:
                 metadata[f"mount_id:{mount.mount_id}"] = record
         for mount_target, records in by_target.items():
-            if len(records) == 1:
+            if records and all(record == records[0] for record in records[1:]):
                 metadata[mount_target] = records[0]
         mount_id = selected_mount.mount_id if selected_mount is not None else data.get("mount_id")
         self.app.push_screen(UsageScreen(target, metadata, mount_id))
