@@ -27,7 +27,7 @@ python3 scripts/install_release.py
 pipx ensurepath
 ```
 
-The installer resolves the latest stable GitHub release, verifies the wheel against `SHA256SUMS`, and installs it into pipx. It also provides the recovery path for the published 0.4.1 updater, which predates the PEP 668 guard. Ensure `~/.local/bin` is on PATH and precedes any older system-wide `disk-view` command.
+The installer resolves the latest stable GitHub release, verifies the wheel against `SHA256SUMS`, and installs it into pipx. It also provides the recovery path for older installations such as 0.4.1, whose updater predates the PEP 668 guard. The current published 0.4.8 release includes that guard. Ensure `~/.local/bin` is on PATH and precedes any older system-wide `disk-view` command.
 
 ## The update command refuses to install
 
