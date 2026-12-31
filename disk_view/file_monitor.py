@@ -89,7 +89,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
         samples.append(FileSample(identity, str(root_path), sample_time,
             root_stat.st_size, root_stat.st_blocks * 512, root_stat.st_mtime_ns))
         seen = 1
-    for current, dirs, files in (() if root_is_file else os.walk(root_path, topdown=True, followlinks=False)):
+    for current, dirs, files in (() if root_is_file else os.walk(\n        root_path, topdown=True, followlinks=False,\n        onerror=lambda exc: issues.append({\n            "path": exc.filename or str(root_path), "error": str(exc)\n        }),\n    )):
         if cancel_event.is_set():
             break
         kept_dirs = []
@@ -318,7 +318,8 @@ tracepoint:vfs:vfs_write
     def stop(self):
         if self.process is None:
             return
-        self.process.terminate()
+        if self.process.poll() is None:
+            self.process.terminate()
         try:
             self.process.wait(timeout=3)
         except subprocess.TimeoutExpired:
