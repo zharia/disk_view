@@ -176,7 +176,7 @@ Milestones are sequential quality gates. Sprint labels indicate order, not calen
 
 **Sprint 4.1 — Root selection**
 - Replace the ambiguous shallowest-mount selection with explicit filesystem/mount/subvolume resolution.
-- Where a selected storage node maps to multiple mount instances or subvolumes, present a deterministic selection path rather than silently choosing an arbitrary root.
+- Where a selected storage node maps to multiple mount instances or subvolumes, present a deterministic selection path rather than silently choosing an arbitrary root. Stacked mount instances sharing one target remain visible but cannot be scanned individually through a path; refuse the ambiguous scan.
 - Preserve the current one-action workflow when there is exactly one eligible root.
 
 **Sprint 4.2 — Scanner boundary correctness**
@@ -194,6 +194,7 @@ Milestones are sequential quality gates. Sprint labels indicate order, not calen
 **M4 acceptance gate**
 - [ ] A user can choose the intended mounted subvolume when multiple eligible roots exist.
 - [ ] A single eligible root remains a direct, uncomplicated action.
+- [ ] Stacked mount instances sharing one target are represented separately and path-based scans are refused rather than misattributed.
 - [ ] Different subvolumes can be scanned independently.
 - [ ] Repeated mounts of the same subvolume are not double-counted within a scan.
 - [ ] Unrelated filesystems and bind mounts remain traversal boundaries.
