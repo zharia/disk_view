@@ -2431,25 +2431,58 @@ class DiskTuiApp(App):
         """Open the filesystem-first view without changing block topology."""
         self.push_screen(FilesystemScreen(device_manager.filesystems, device_manager.storage_nodes))
 
+    @staticmethod
+    def _usage_mount_metadata(filesystem):
+        return {
+            mount.target: {
+                "uuid": mount.uuid or filesystem.uuid,
+                "filesystem_identity": mount.filesystem_identity or filesystem.identity,
+                "subvolume_id": mount.subvolume_id,
+            }
+            for mount in filesystem.mounts
+        }
+
     def action_usage_analysis(self):
-        """Open a read-only usage scan rooted at a selected mounted filesystem."""
+        """Open a read-only scan for the selected filesystem or choose its mount root."""
         node = device_manager.storage_nodes.get(self.selected_node_id)
-        if node is None or not node.mount_points:
+        if node is None:
             self.notify(
-                "Select a mounted filesystem node before opening usage analysis.",
+                "Select a mounted filesystem-bearing storage node before opening usage analysis.",
                 title="Filesystem usage", severity="warning",
             )
             return
-        # Multiple mount instances may exist; use the first observed target and
-        # let the scanner enforce every nested mount boundary below that root.
-        mount_path = sorted(node.mount_points, key=lambda value: (value.count("/"), value))[0]
+        filesystems = [
+            item for item in device_manager.filesystems
+            if node.id in item.member_node_ids
+            or (node.filesystem_uuid and item.uuid.lower() == node.filesystem_uuid.lower())
+        ]
+        mounts = []
+        metadata = {}
+        for filesystem in filesystems:
+            metadata.update(self._usage_mount_metadata(filesystem))
+            mounts.extend(filesystem.mounts)
+        targets = list(dict.fromkeys(mount.target for mount in mounts))
+        if not targets:
+            targets = list(dict.fromkeys(node.mount_points))
+        if not targets:
+            self.notify("No mounted root is available for the selected filesystem.",
+                        title="Filesystem usage", severity="warning")
+            return
+        if len(targets) > 1:
+            self.notify(
+                "This filesystem has multiple mount roots. Choose the intended mount or subvolume in the filesystem navigator.",
+                title="Filesystem usage", severity="information",
+            )
+            self.action_show_filesystems()
+            return
+        mount_path = targets[0]
         if not os.path.isdir(mount_path):
             self.notify(
                 f"Mount target is no longer accessible: {mount_path}",
                 title="Filesystem usage", severity="error",
             )
             return
-        self.push_screen(UsageScreen(mount_path))
+        self.push_screen(UsageScreen(mount_path, metadata))
 
     def action_quit(self):
         self.exit()
