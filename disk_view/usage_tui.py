@@ -179,7 +179,7 @@ class UsageScreen(Screen):
                 yield Tree("Selected mount root", id="usage-tree")
         yield Static("No scan results yet.", id="usage-details")
         yield Static("No scan issues reported.", id="usage-issues")
-        yield Static("j/k navigate  ·  Enter expand/collapse  ·  Home root  ·  r rescan  ·  c cancel", id="usage-status")
+        yield Static("j/k navigate  ·  Enter expand/collapse  ·  g growth/activity  ·  Home root  ·  r rescan  ·  c cancel", id="usage-status")
         yield Footer()
 
     def on_mount(self):
