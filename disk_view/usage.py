@@ -350,8 +350,6 @@ def scan_directory(
                         allocated = max(0, int(getattr(info, "st_blocks", 0)) * 512)
                         scanned_apparent_bytes += apparent
                         scanned_allocated_bytes += allocated
-                        scanned_apparent_bytes += apparent
-                        scanned_allocated_bytes += allocated
                         directory.children.append(UsageEntry(
                             name=child_name, path=child_path, is_directory=False,
                             apparent_bytes=apparent, allocated_bytes=allocated,
@@ -381,7 +379,7 @@ def scan_directory(
     if progress_callback is not None:
         progress_callback(scanned_files, scanned_dirs)
     if progress_detail_callback is not None:
-        progress_detail_callback(scanned_files, scanned_dirs, entries_seen, root_real)
+        progress_detail_callback(scanned_files, scanned_dirs, entries_seen, root_real, scanned_apparent_bytes, scanned_allocated_bytes)
     return UsageScanResult(
         root=result_root, scanned_files=scanned_files,
         scanned_directories=scanned_dirs, skipped_mounts=sorted(set(skipped)),
