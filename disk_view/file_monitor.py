@@ -338,6 +338,11 @@ def _kernel_dev_to_st_dev(device: int) -> int:
     return os.makedev(major, minor)
 
 
+def _st_dev_to_kernel_dev(device: int) -> int:
+    """Convert Python st_dev to the kernel's internal major<<20|minor dev_t."""
+    return (os.major(device) << 20) | os.minor(device)
+
+
 def _parse_mountinfo_mountpoints(lines: Iterable[str]) -> set[str]:
     """Return decoded mountpoint paths from Linux /proc/self/mountinfo."""
     mountpoints = set()
@@ -408,14 +413,18 @@ class BpftraceObserver:
 tracepoint:vfs:vfs_read
 {
   $f = (struct file *)args.file;
-  printf("READ,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
-         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, args.count);
+  if (__DEVICE_PREDICATE__) {
+    printf("READ,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+           $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, args.count);
+  }
 }
 tracepoint:vfs:vfs_write
 {
   $f = (struct file *)args.file;
-  printf("WRITE,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
-         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, args.count);
+  if (__DEVICE_PREDICATE__) {
+    printf("WRITE,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+           $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, args.count);
+  }
 }
 '''
 
@@ -423,14 +432,18 @@ tracepoint:vfs:vfs_write
 kprobe:vfs_read
 {
   $f = (struct file *)arg0;
-  printf("READ,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
-         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, arg2);
+  if (__DEVICE_PREDICATE__) {
+    printf("READ,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+           $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, arg2);
+  }
 }
 kprobe:vfs_write
 {
   $f = (struct file *)arg0;
-  printf("WRITE,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
-         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, arg2);
+  if (__DEVICE_PREDICATE__) {
+    printf("WRITE,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+           $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, arg2);
+  }
 }
 '''
 
@@ -455,15 +468,19 @@ kprobe:vfs_write
         self.executable = status["executable"]
         self.process = None
 
-    def start(self):
+    def start(self, *, device: int | None = None):
         if self.process is not None:
             raise RuntimeError("observer is already running")
+        predicate = "1"
+        if device is not None:
+            predicate = f"$f->f_inode->i_sb->s_dev == {_st_dev_to_kernel_dev(device)}"
         failures = []
-        # Prefer tracepoints where the kernel exposes them. Older/minimal
-        # kernels may omit vfs:vfs_read/write, so fall back to the VFS kprobes.
-        for backend, script in (
+        # Restrict kernel output to the selected filesystem. Prefer tracepoints
+        # where available; older/minimal kernels fall back to VFS kprobes.
+        for backend, template in (
             ("tracepoint", self.SCRIPT), ("kprobe", self.KPROBE_SCRIPT)
         ):
+            script = template.replace("__DEVICE_PREDICATE__", predicate)
             try:
                 check = subprocess.run(
                     [self.executable, "--dry-run", "-e", script],
