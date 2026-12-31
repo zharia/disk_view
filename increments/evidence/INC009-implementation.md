@@ -63,11 +63,11 @@ Relevant implementation commits include `f96590f`, `c57900c`, `f66af58`, `b447b4
 A further cross-view audit found two gaps after the capacity and identity fixes:
 
 1. **Topology detail association:** the block-node detail panel previously located its filesystem relationship only by filesystem UUID. That omitted fallback-identity filesystems even when the canonical FilesystemInfo.member_node_ids explicitly contained the selected block node. It now resolves by canonical membership first, using UUID only as a unique compatibility fallback; ambiguous duplicate UUID records are not arbitrarily selected.
-2. **Mount-only analytics:** aggregate capacity previously skipped a mounted canonical filesystem when it had no resolved block members. This incorrectly excluded valid remote, virtual or mount-only filesystem records from host capacity totals. Analytics now emits one synthetic filesystem view for such records, preserving the canonical identity and filesystem-wide capacity; records with block members use those members even when their legacy node-level mount_points projection is absent.
+2. **Visualisation identity:** the visual overview previously deduplicated shared capacity by the block node's UUID projection. It now builds an unambiguous node-to-filesystem relationship from canonical member_node_ids, with UUID used only as a unique fallback. Fallback identities are therefore deduplicated correctly, while ambiguous memberships are deliberately not guessed.\n3. **Mount-only analytics:** aggregate capacity previously skipped a mounted canonical filesystem when it had no resolved block members. This incorrectly excluded valid remote, virtual or mount-only filesystem records from host capacity totals. Analytics now emits one synthetic filesystem view for such records, preserving the canonical identity and filesystem-wide capacity; records with block members use those members even when their legacy node-level mount_points projection is absent.
 
 New regression tests in tests/test_analytics.py:
 - test_mount_only_filesystem_is_included_in_aggregate_capacity
-- test_canonical_member_is_retained_without_node_mountpoint_projection
+- test_canonical_member_is_retained_without_node_mountpoint_projection\n- test_visual_overview_deduplicates_by_fallback_canonical_identity
 
 Implementation commit: e403c2171231b04825b016e8c5462ad1c28c802b. Regression-test commit: a7e9237003f2aab8d9e591f76b001b9f2f0dae04. CI for these commits and the updated evidence packet is not yet verified.
 ## 5. Automated verification
