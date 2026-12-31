@@ -1,6 +1,6 @@
 # INC-010 — Filesystem Activity and Growth Monitoring
 
-**Status:** Active — implementation and Linux host acceptance delivered; 279-test exact-commit CI passed. Only external review, manual node sign-off and the documented inode-generation limitation remain  
+**Status:** Active — implementation and Linux host acceptance delivered; 279-test exact-commit CI passed on run 1278. Five-run performance probes are committed and follow-up CI run 1282 is in progress. Independent review, target-node acceptance and inode-generation handling remain open  
 **Depends on:** INC-004 (filesystem usage analysis), INC-008 (read-only storage analytics), INC-009 (filesystem identity and subvolume awareness)  
 **Priority:** Observability, capacity intelligence and operational diagnosis  
 **Scope owner:** Filesystem monitoring and analytics
@@ -372,6 +372,10 @@ This order separates the broadly available, low-privilege growth capability from
 - The same run's live Linux host acceptance passed using the VFS kprobe fallback (the runner did not expose the preferred VFS tracepoints): one 1 MiB read event, two write events totalling 1,052,672 requested bytes, zero reported lost events, and successful buffered, direct-I/O and mmap workloads. The single-run buffered wall-time ratio was 1.09; observer RSS was approximately 195 MiB with no CPU-tick increase during the measured interval. This is a diagnostic sample, not a benchmark-grade distribution.
 - Single-device Btrfs acceptance passed: one nested subvolume excluded and a same-device nested bind mount excluded. Two-device Btrfs acceptance also passed: two devices detected and the nested subvolume excluded.
 - The 10,000-file metadata scan completed in 0.054 seconds; process RSS rose from 18,076 KiB to 23,444 KiB and CPU usage increased by five clock ticks in that run.
+
+### Follow-up performance verification
+
+The host acceptance harness now repeats buffered baseline/traced workloads and the 10,000-file inventory five times, reporting medians and individual observations rather than relying on single-run timings. This revision is commit `ec0c178e00cd4cb087ebafee516070a54aefec5c`; [Actions run 1282](https://github.com/zharia/disk_view/actions/runs/53052843306) is the exact-commit verification. The evidence packet records the run as pending until GitHub reports its final result; no performance result is claimed prematurely.
 
 ### Remaining external acceptance
 
