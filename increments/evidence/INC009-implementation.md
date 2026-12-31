@@ -47,15 +47,16 @@ Capacity refresh uses canonical filesystem records as its primary identity sourc
 The latest changes close two correctness gaps:
 
 1. **Identity reconciliation:** `_reconcile_mounts` now builds source-to-node identity evidence across the complete mount snapshot before mutating block records. Conflicting aliases cannot enrich an unlabelled block node with whichever UUID happens to be encountered first. UUID-confirmed relationships remain independently usable. An end-to-end regression exercises reconciliation followed by filesystem construction with `/dev/sda2` and `sda2` aliases.
-2. **Capacity freshness:** `FilesystemInfo.capacity_issue` now records why a current capacity observation is unavailable. Every refresh invalidates previous filesystem and member-node values before sampling. Missing mount targets, `statvfs` errors and inconsistent counters leave capacity unavailable instead of retaining stale figures. The filesystem navigator displays the observation status. The legacy fallback path also clears stale node/partition projections before sampling.
+2. **Capacity freshness:** `FilesystemInfo.capacity_issue` now records why a current capacity observation is unavailable. Every refresh invalidates previous filesystem and member-node values before sampling. Missing mount targets, `statvfs` errors and inconsistent counters leave capacity unavailable instead of retaining stale figures. The filesystem navigator displays the observation status. The legacy fallback path also clears stale node/partition projections before sampling. If `findmnt` is unavailable but a canonical filesystem is backed by one unambiguous block node, its `lsblk` mount points remain eligible capacity targets; block nodes appearing in multiple filesystem records are treated as ambiguous even if one record lacks mount metadata.
 
 New regression coverage includes:
 - `test_discovery_does_not_enrich_block_node_from_conflicting_source_aliases`
 - `test_failed_capacity_refresh_invalidates_stale_filesystem_and_member_values`
 - `test_mount_only_filesystem_capacity_is_sampled_without_block_members`
+- `test_canonical_filesystem_uses_lsblk_mountpoint_when_findmnt_is_absent`
 - `test_conflicting_mount_identities_remain_unlinked_and_capacity_separate`
 
-Relevant implementation commits include `f96590f`, `c57900c`, `f66af58`, `b447b4c`, `28f6ada`, `9ca0cd4`, `efc81f5`, `2b69aaa`, `ef37963`, `085b46f` and `b68e91d`. The latest implementation commit is `b68e91d8c61dba26f296722e0ba3f6d88fbbde58`. [Workflow run 968](https://github.com/zharia/disk_view/actions/runs/52954180017) was queued against that exact code commit when last checked. No passing claim is made until all four Python jobs, lint and packaging steps complete successfully.
+Relevant implementation commits include `f96590f`, `c57900c`, `f66af58`, `b447b4c`, `28f6ada`, `9ca0cd4`, `efc81f5`, `2b69aaa`, `ef37963`, `085b46f` and `b68e91d`. The latest implementation commit is `746236e132a3619187693d979106928b9ccdcdc2`. [Workflow run 976](https://github.com/zharia/disk_view/actions/runs/52954651939) was queued against that exact code commit when last checked. No passing claim is made until all four Python jobs, lint and packaging steps complete successfully.
 
 ## 4. Automated verification
 
