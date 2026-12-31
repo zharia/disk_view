@@ -229,6 +229,8 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             subvolume = fs_node.children[0]
             self.assertIn("Subvolume 256", str(subvolume.label))
             self.assertEqual(subvolume.children[0].data["target"], "/home")
+            app.screen.action_move_down()
+            app.screen.action_move_up()
 
 
 if __name__ == "__main__":
