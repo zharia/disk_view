@@ -5,7 +5,10 @@ import time
 import unittest
 from pathlib import Path
 
-from disk_view.file_monitor import BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore, _kernel_dev_to_st_dev, _parse_mountinfo_mountpoints, sample_filesystem
+from disk_view.file_monitor import (
+    BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore,
+    _kernel_dev_to_st_dev, _parse_mountinfo_mountpoints, sample_filesystem,
+)
 from disk_view.monitoring_tui import _bytes_per_second
 
 
