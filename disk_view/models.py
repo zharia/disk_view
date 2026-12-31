@@ -45,6 +45,7 @@ class FilesystemInfo(BaseModel):
     size: Optional[int] = None
     used: Optional[int] = None
     available: Optional[int] = None
+    capacity_issue: str = ""
     mount_targets: list[str] = Field(default_factory=list)
     mounts: list[MountInstance] = Field(default_factory=list)
     subvolumes: list[BtrfsSubvolumeInfo] = Field(default_factory=list)
