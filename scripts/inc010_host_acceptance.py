@@ -292,7 +292,8 @@ def _run_btrfs_probe() -> dict:
                     f"root_type={root_type}, nested_inode={nested_inode}, "
                     f"nested_is_mount={nested_is_mount}, status={status}"
                 )
-            if ("must-not-appear.bin" in names or "mounted-must-not-appear.bin" in names\n                    or "ordinary-mount-hidden.bin" in names):
+            if ("must-not-appear.bin" in names or "mounted-must-not-appear.bin" in names
+                    or "ordinary-mount-hidden.bin" in names):
                 raise RuntimeError(f"nested Btrfs contents leaked into selected-root sample: {names}")
             if "local.bin" not in names:
                 raise RuntimeError(f"selected-subvolume file missing from sample: {names}")
