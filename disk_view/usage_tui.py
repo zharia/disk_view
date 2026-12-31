@@ -151,6 +151,7 @@ class UsageScreen(Screen):
         self._cancel_event = threading.Event()
         self._scan_worker = None
         self._root_entry = None
+        self._loaded_paths = set()
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -288,9 +289,10 @@ class UsageScreen(Screen):
         tree.clear()
         root = result.root
         tree.root.label = Text(f"{root.name}  ·  {_fmt(root.allocated_bytes)}")
-        tree.root.data = root.path
-        tree.root.expand()
+        tree.root.data = root
+        self._loaded_paths = {root.path}
         self._add_entries(tree.root, root.children)
+        tree.root.expand()
         elapsed = f"{result.elapsed_seconds:,.1f}s"
         completion = "COMPLETE" if not result.cancelled and not result.truncated and not result.issues and not result.skipped_mounts else "PARTIAL / REQUIRES REVIEW"
         self.query_one("#usage-summary", Static).update(
@@ -334,16 +336,25 @@ class UsageScreen(Screen):
         self.refresh_treemap()
 
     def _add_entries(self, parent, entries):
+        """Materialise only one directory level; descendants load on expansion."""
         for entry in entries:
             label = (
                 f"↗ {entry.name}  ·  symlink (not followed)" if entry.is_symlink
                 else f"{entry.name}  ·  {_fmt(entry.allocated_bytes)}"
             )
-            if entry.is_directory:
-                node = parent.add(label, data=entry.path, expand=False)
-                self._add_entries(node, entry.children)
+            if entry.is_directory and entry.children:
+                parent.add(label, data=entry, expand=False, allow_expand=True)
             else:
-                parent.add_leaf(label, data=entry.path)
+                parent.add_leaf(label, data=entry)
+
+    def on_tree_node_expanded(self, event: Tree.NodeExpanded):
+        entry = event.node.data
+        if not isinstance(entry, type(self._root_entry)) or not entry.is_directory:
+            return
+        if entry.path in self._loaded_paths:
+            return
+        self._loaded_paths.add(entry.path)
+        self._add_entries(event.node, entry.children)
 
     def on_tree_node_highlighted(self, event):
         self.refresh_treemap()
@@ -357,25 +368,13 @@ class UsageScreen(Screen):
         if self._root_entry is None:
             return
         node = tree.cursor_node
-        selected_path = getattr(node, "data", None) if node else None
-        selected_entry = self._root_entry
-        view_entry = self._root_entry
-
-        if node is not None and node is not tree.root:
-            selected_entry = next(
-                (entry for entry in self._walk_entries(self._root_entry)
-                 if entry.path == selected_path),
-                self._root_entry,
-            )
-            if selected_entry.is_directory:
-                view_entry = selected_entry
-            else:
-                parent_path = getattr(node.parent, "data", None) if node.parent else None
-                view_entry = next(
-                    (entry for entry in self._walk_entries(self._root_entry)
-                     if entry.path == parent_path and entry.is_directory),
-                    self._root_entry,
-                )
+        selected_entry = node.data if node and isinstance(node.data, type(self._root_entry)) else self._root_entry
+        selected_path = selected_entry.path
+        view_entry = selected_entry if selected_entry.is_directory else self._root_entry
+        if not selected_entry.is_directory and node is not None and node.parent is not None:
+            parent_entry = node.parent.data
+            if isinstance(parent_entry, type(self._root_entry)) and parent_entry.is_directory:
+                view_entry = parent_entry
 
         entries = view_entry.children
         width = max(1, canvas.size.width - 2)
