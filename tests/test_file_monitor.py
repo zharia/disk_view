@@ -20,6 +20,15 @@ class FileGrowthMonitorTests(unittest.TestCase):
             self.assertEqual(samples[0].apparent_bytes, 5)
             self.assertGreaterEqual(samples[0].allocated_bytes, 0)
 
+    def test_sampler_accepts_a_single_regular_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "one.bin"
+            path.write_bytes(b"1234")
+            samples, status = sample_filesystem(path)
+            self.assertTrue(status["complete"])
+            self.assertEqual(len(samples), 1)
+            self.assertEqual(samples[0].apparent_bytes, 4)
+
     def test_sampler_enforces_entry_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("a", "b", "c"):
