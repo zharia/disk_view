@@ -2489,7 +2489,7 @@ class DiskTuiApp(App):
             if mount.mount_id is not None:
                 metadata[f"mount_id:{mount.mount_id}"] = record
         for target, records in by_target.items():
-            if len(records) == 1:
+            if records and all(record == records[0] for record in records[1:]):
                 metadata[target] = records[0]
         return metadata
 
