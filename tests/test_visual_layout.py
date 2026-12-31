@@ -18,7 +18,7 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         self.original = (
             self.manager._storage_nodes, self.manager._roots,
             self.manager._mounts, self.manager._health_cache,
-            self.manager._partitions,
+            self.manager._partitions, self.manager._filesystems,
         )
         disk = StorageNode(
             id="disk:8:0", name="sda", path="/dev/sda", node_type="disk",
@@ -38,12 +38,13 @@ class VisualDiskLayoutTests(unittest.IsolatedAsyncioTestCase):
         self.manager._mounts = []
         self.manager._health_cache = {}
         self.manager._partitions = {}
+        self.manager._filesystems = []
 
     def tearDown(self):
         (
             self.manager._storage_nodes, self.manager._roots,
             self.manager._mounts, self.manager._health_cache,
-            self.manager._partitions,
+            self.manager._partitions, self.manager._filesystems,
         ) = self.original
 
     def test_shared_visual_tokens_are_defined_and_used(self):
@@ -567,3 +568,31 @@ if __name__ == "__main__":
             await pilot.pause()
             self.assertEqual(results, [False])
             self.assertEqual(app.screen.query_one("#topology", Tree).id, "topology")
+
+
+    async def test_visual_overview_deduplicates_by_fallback_canonical_identity(self):
+        from disk_view.models import FilesystemInfo
+        second = StorageNode(
+            id="part:8:2", name="sda2", path="/dev/sda2", node_type="part",
+            size=1_000_000, parent_id="disk:8:0", parent_name="sda",
+            filesystem_type="ext4", filesystem_size=1_000_000,
+            filesystem_used=650_000, filesystem_available=350_000,
+            mount_points=["/bind"],
+        )
+        self.manager._storage_nodes[second.id] = second
+        self.manager._storage_nodes["disk:8:0"].children = ["part:8:1", second.id]
+        self.manager._filesystems = [FilesystemInfo(
+            identity="source:/dev/shared", identity_source="source",
+            source="/dev/shared", filesystem_type="ext4",
+            member_node_ids=["part:8:1", second.id],
+            mount_targets=["/", "/bind"], size=1_000_000,
+            used=650_000, available=350_000,
+        )]
+        app = disk_tui.DiskTuiApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            console = Console(width=120, record=True, color_system=None)
+            console.print(app._render_visual_overview())
+            rendered = console.export_text()
+            self.assertIn("Member of filesystem source:/dev/shared", rendered)
+            self.assertIn("Filesystem capacity is shown with /dev/sda1", rendered)
