@@ -10,7 +10,7 @@ Help users understand what consumes space on mounted filesystems. Provide an on-
 
 ## Scope and safety contract
 
-- Scan only a selected mounted filesystem; unrelated nested filesystems and bind mounts remain explicit boundaries. Btrfs subvolume mounts belonging to the same mounted Btrfs superblock are traversed as part of that filesystem, while duplicate mounts of the same subvolume are counted once.
+- Scan only a selected mounted filesystem; unrelated nested filesystems and bind mounts remain explicit boundaries. Btrfs subvolume mounts are traversed only when canonical filesystem UUID metadata confirms that they belong to the selected filesystem and their subvolume IDs are distinct; duplicate mounts of the same subvolume are counted once. Ambiguous identity remains a boundary.
 - Report apparent size (st_size) and allocated size (st_blocks × 512 on Linux) as separate measurements.
 - Do not follow symlinks. Do not traverse across device boundaries.
 - Count hard-linked regular files once per scan to avoid inflated aggregate totals.
@@ -23,7 +23,7 @@ Help users understand what consumes space on mounted filesystems. Provide an on-
 ### Sprint 1 — Scanner design and safety — Complete
 - Added disk_view/usage.py with an isolated scanner and typed result/issue records.
 - Resolves the selected root once and traverses by open directory descriptors. Entries are inspected with descriptor-relative stat; child directories are opened with O_DIRECTORY|O_NOFOLLOW and verified with fstat before descent. Symlink substitution between inspection and open is rejected.
-- Reads /proc/self/mountinfo and descriptor mount IDs. Ordinary nested filesystems and bind mounts remain boundaries, including same-device bind mounts. Btrfs subvolume mounts are distinguished by filesystem type and superblock major:minor identity, rather than being rejected merely because their mount IDs differ. Repeated mounts of the same Btrfs subvolume root are skipped to avoid duplicate accounting.
+- Reads /proc/self/mountinfo and descriptor mount IDs. Ordinary nested filesystems and bind mounts remain boundaries, including same-device bind mounts. Btrfs subvolume mounts are traversed only when filesystem UUID metadata supplied by the filesystem inventory confirms common identity; major:minor equality alone is not accepted. Repeated mounts of the same Btrfs subvolume root are skipped to avoid duplicate accounting.
 - Tracks (st_dev, st_ino) for hard-link de-duplication within a scan.
 - Permission and disappearing-path errors are retained as issues rather than aborting the entire scan.
 - Cancellation returns partial aggregate results; interactive scans are capped at 50,000 directory entries.
@@ -54,14 +54,14 @@ Help users understand what consumes space on mounted filesystems. Provide an on-
 - Directory metadata, symlink target contents, device nodes, sockets and other non-regular files are not included in file totals.
 - Hard-linked files are charged to the first encountered path only. Their allocation is not duplicated across directory totals.
 - Filesystem compression, reflinks, snapshots, quotas and copy-on-write sharing can make allocated totals differ from physical device consumption.
-- The scan is a live observation, not a filesystem snapshot; files may change while it runs. Descriptor-relative traversal prevents path replacement from redirecting recursion through a symlink; opened directory identity and mount ID are rechecked before descent. Btrfs subvolume roots mounted within the selected filesystem are included, but snapshots/reflinks and copy-on-write sharing mean their apparent allocated totals are not equivalent to unique physical consumption.
+- The scan is a live observation, not a filesystem snapshot; files may change while it runs. Descriptor-relative traversal prevents path replacement from redirecting recursion through a symlink; opened directory identity and mount ID are rechecked before descent. Btrfs subvolume roots are included only when canonical filesystem UUID and distinct subvolume-ID metadata are available. Snapshots/reflinks and copy-on-write sharing mean their reported allocated totals are not equivalent to unique physical consumption.
 - The interactive view deliberately limits a scan to 50,000 entries. Truncated scans are labelled as partial.
 - Permission errors are collected by the scanner; a summary count is shown in the TUI.
 
 ## Acceptance criteria
 
 - [x] Scanner cannot follow symlink cycles or symlink targets.
-- [x] Unrelated nested mount points and bind mounts are skipped even when they share the root device number; same-filesystem Btrfs subvolume mounts are included and duplicate subvolume mounts are not double-counted.
+- [x] Unrelated nested mount points and bind mounts are skipped even when they share the root device number; UUID-confirmed same-filesystem Btrfs subvolume mounts are included and duplicate subvolume mounts are not double-counted; ambiguous identity remains excluded.
 - [x] Cancellation returns partial results and a cancellation state.
 - [x] Apparent and allocated sizes remain distinct throughout aggregation and display.
 - [x] A nested proportional treemap makes large space consumers visually prominent and remains paired with keyboard-accessible directory navigation.
