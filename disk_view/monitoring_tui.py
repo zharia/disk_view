@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import os
-import sqlite3
-from pathlib import Path
 import threading
 import time
 
@@ -11,11 +9,11 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static
 
-from .file_monitor import BpftraceObserver, GrowthStore, sample_filesystem
+from .file_monitor import BpftraceObserver, InMemoryGrowthStore, sample_filesystem
 
 
 class FileMonitorScreen(Screen):
-    """Opt-in, bounded file-growth history with optional bpftrace observation."""
+    """Session-only, bounded file-growth history with optional bpftrace observation."""
 
     BINDINGS = [
         Binding("escape", "app.pop_screen", "Back"),
@@ -34,7 +32,9 @@ class FileMonitorScreen(Screen):
         self.root = os.path.abspath(root)
         self.interval_seconds = interval_seconds
         self.max_files = max_files
-        self._store_path = None
+        self._store = InMemoryGrowthStore()
+        self._lifecycle_lock = threading.Lock()
+        self._closed = False
         self._known_paths = {}
         self._timer = None
         self._activity_timer = None
@@ -50,7 +50,7 @@ class FileMonitorScreen(Screen):
     def compose(self):
         yield Header()
         yield Static(f"FILESYSTEM INTELLIGENCE  ·  {self.root}", id="file-monitor-heading")
-        yield Static("Initialising opt-in growth history…", id="file-monitor-status")
+        yield Static("Initialising volatile, session-only monitoring…", id="file-monitor-status")
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
@@ -60,14 +60,15 @@ class FileMonitorScreen(Screen):
         yield Footer()
 
     def on_mount(self):
-        state_dir = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
-        self._store_path = str(state_dir / "disk_view" / "file-growth.sqlite3")
         self._timer = self.set_interval(self.interval_seconds, self.action_sample_now)
         self._activity_timer = self.set_interval(1.0, self._refresh_activity)
         self.action_sample_now()
 
     def on_unmount(self):
         self._sample_cancel.set()
+        with self._lifecycle_lock:
+            self._closed = True
+            self._store.clear()
         if self._timer:
             self._timer.stop()
         if self._activity_timer:
@@ -90,9 +91,10 @@ class FileMonitorScreen(Screen):
             samples, status = sample_filesystem(
                 self.root, max_files=self.max_files, cancel_event=self._sample_cancel
             )
-            store = GrowthStore(self._store_path)
             forecast = {"available": False, "reason": "inventory is incomplete"}
-            try:
+            with self._lifecycle_lock:
+                if self._closed:
+                    return
                 if status["complete"] and not status["truncated"] and not status["issues"]:
                     capacity = os.statvfs(self.root)
                     block_size = capacity.f_frsize
@@ -100,20 +102,18 @@ class FileMonitorScreen(Screen):
                     used_bytes = (capacity.f_blocks - capacity.f_bfree) * block_size
                     available_bytes = capacity.f_bavail * block_size
                     sampled_at = samples[0].sampled_at if samples else time.time()
-                    store.record(
+                    self._store.record(
                         self.root, samples,
                         capacity=(total_bytes, used_bytes, available_bytes),
                         sampled_at=sampled_at,
                     )
-                    forecast = store.capacity_forecast(self.root)
-                growth = store.growth(self.root, window_seconds=7 * 86400, limit=20)
-            finally:
-                store.close()
+                    forecast = self._store.capacity_forecast(self.root)
+                growth = self._store.growth(self.root, window_seconds=7 * 86400, limit=20)
             paths = {item.identity.key: item.path for item in samples}
             self.app.call_from_thread(
                 self._show_sample, status, len(samples), growth, paths, forecast
             )
-        except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             try:
                 self.app.call_from_thread(
                     self._set_monitor_error, f"Monitoring failed: {exc}"
@@ -123,10 +123,12 @@ class FileMonitorScreen(Screen):
 
     def _show_sample(self, status, count, growth, paths, forecast):
         self._known_paths.update(paths)
+        while len(self._known_paths) > 100_000:
+            self._known_paths.pop(next(iter(self._known_paths)))
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
         self.query_one("#file-monitor-status", Static).update(
             f"{state}  ·  {count:,} files sampled  ·  {len(status['issues']):,} issues  ·  "
-            f"history: {self._store_path}  ·  interval: {self.interval_seconds}s"
+            f"volatile session history  ·  interval: {self.interval_seconds}s"
         )
         lines = ["FASTEST GROWING FILES  ·  apparent and allocated size"]
         positive = [item for item in growth if item.delta_bytes > 0]
@@ -179,7 +181,7 @@ class FileMonitorScreen(Screen):
             self.action_sample_now()
             state = "Sampling resumed."
         else:
-            state = "Sampling paused; existing history retained."
+            state = "Sampling paused; in-memory session history retained."
         self.query_one("#file-monitor-status", Static).update(state)
 
     def action_toggle_activity(self):
