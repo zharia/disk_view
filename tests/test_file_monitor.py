@@ -182,9 +182,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
         ]
         with patch("builtins.open", return_value=__import__("io").StringIO("\\n".join(lines))):
             self.assertEqual(
-                __import__("disk_view.file_monitor", fromlist=["_filesystem_type_for_path"])
-                ._filesystem_type_for_path(Path("/mnt/data sets/subdir")),
-                "btrfs",
+                _filesystem_type_for_path(Path("/mnt/data sets/subdir")), "btrfs"
             )
 
     def test_sampler_excludes_nested_btrfs_subvolume_inode_256(self):
