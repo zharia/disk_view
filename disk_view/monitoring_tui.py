@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import shutil
 import threading
 import time
 
@@ -90,11 +89,15 @@ class FileMonitorScreen(Screen):
             forecast = {"available": False, "reason": "inventory is incomplete"}
             try:
                 if status["complete"] and not status["truncated"] and not status["issues"]:
-                    usage = shutil.disk_usage(self.root)
+                    capacity = os.statvfs(self.root)
+                    block_size = capacity.f_frsize
+                    total_bytes = capacity.f_blocks * block_size
+                    used_bytes = (capacity.f_blocks - capacity.f_bfree) * block_size
+                    available_bytes = capacity.f_bavail * block_size
                     sampled_at = samples[0].sampled_at if samples else time.time()
                     store.record(
                         self.root, samples,
-                        capacity=(usage.total, usage.used, usage.free),
+                        capacity=(total_bytes, used_bytes, available_bytes),
                         sampled_at=sampled_at,
                     )
                     forecast = store.capacity_forecast(self.root)
