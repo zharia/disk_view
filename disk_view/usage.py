@@ -190,7 +190,14 @@ def scan_directory(
     boundaries = set()
     mount_by_target = {}
     for record in mount_table.values():
-        mount_by_target.setdefault(record["target"], []).append(record)
+        target = os.path.abspath(os.path.normpath(record["target"]))
+        mount_by_target.setdefault(target, []).append(record)
+    if len(mount_by_target.get(root_real, [])) > 1:
+        os.close(root_fd)
+        raise ValueError(
+            "Selected root is a stacked mount target; a path-based scan cannot "
+            "select a hidden lower mount."
+        )
     for point in all_mounts:
         try:
             if point != root_real and os.path.commonpath((root_real, point)) == root_real:
