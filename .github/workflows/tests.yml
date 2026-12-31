@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Keep the newest commit's matrix authoritative; stale push runs only consume
+# runner capacity and can delay verification of the current master head.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unittest:
     name: Python ${{ matrix.python-version }}
