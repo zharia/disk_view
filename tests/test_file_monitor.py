@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from disk_view.file_monitor import (
     BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore,
-    _kernel_dev_to_st_dev, _parse_mountinfo_mountpoints, sample_filesystem,
+    _kernel_dev_to_st_dev, _parse_mountinfo_mountpoints,
+    _filesystem_type_for_path, sample_filesystem,
 )
 from disk_view.monitoring_tui import _bytes_per_second
 
@@ -173,6 +174,46 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 samples, status = sample_filesystem(root)
             self.assertTrue(status["complete"])
             self.assertEqual([Path(item.path).name for item in samples], ["ordinary"])
+
+    def test_filesystem_type_resolver_selects_deepest_mount(self):
+        lines = [
+            "36 25 8:1 / / rw,relatime - ext4 /dev/sda1 rw",
+            "37 25 0:42 / /mnt/data\\040sets rw,relatime - btrfs /dev/loop0 rw",
+        ]
+        with patch("builtins.open", return_value=__import__("io").StringIO("\\n".join(lines))):
+            self.assertEqual(
+                __import__("disk_view.file_monitor", fromlist=["_filesystem_type_for_path"])
+                ._filesystem_type_for_path(Path("/mnt/data sets/subdir")),
+                "btrfs",
+            )
+
+    def test_sampler_excludes_nested_btrfs_subvolume_inode_256(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nested = root / "nested-subvolume"
+            nested.mkdir()
+            (nested / "foreign.bin").write_bytes(b"not part of this subvolume")
+            (root / "local.bin").write_bytes(b"local")
+            real_lstat = os.lstat
+
+            def fake_lstat(path):
+                result = real_lstat(path)
+                if os.fspath(path) == str(nested):
+                    return SimpleNamespace(
+                        st_mode=result.st_mode, st_dev=result.st_dev, st_ino=256,
+                        st_size=result.st_size, st_blocks=result.st_blocks,
+                        st_mtime_ns=result.st_mtime_ns,
+                    )
+                return result
+
+            with patch("disk_view.file_monitor._filesystem_type_for_path",
+                       return_value="btrfs"):
+                with patch("disk_view.file_monitor.os.lstat", side_effect=fake_lstat):
+                    samples, status = sample_filesystem(root)
+            self.assertTrue(status["complete"])
+            self.assertEqual(status["excluded_subvolumes"], 1)
+            self.assertEqual([Path(item.path).name for item in samples], ["local.bin"])
 
     def test_mountinfo_parser_decodes_mountpoint_escapes(self):
         lines = [

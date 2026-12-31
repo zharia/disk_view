@@ -81,6 +81,8 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
         raise ValueError("Monitoring root must be a regular file or directory")
     root_dev = root_stat.st_dev
     nested_mountpoints = _nested_mountpoints(root_path)
+    root_filesystem_type = _filesystem_type_for_path(root_path)
+    excluded_subvolumes = 0
     samples: list[FileSample] = []
     sample_time = time.time()
     seen_identities: set[str] = set()
@@ -107,6 +109,9 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
                 if (os.path.islink(path) or info.st_dev != root_dev or
                         path in nested_mountpoints or os.path.ismount(path)):
                     continue
+                if root_filesystem_type == "btrfs" and info.st_ino == 256:
+                    excluded_subvolumes += 1
+                    continue
                 kept_dirs.append(name)
             except OSError as exc:
                 issues.append({"path": path, "error": str(exc)})
@@ -128,7 +133,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             if seen > max_files:
                 return samples, {"complete": False, "cancelled": False,
                                  "truncated": True, "files_seen": seen,
-                                 "issues": issues}
+                                 "issues": issues, "excluded_subvolumes": excluded_subvolumes}
             identity = FileIdentity(info.st_dev, info.st_ino)
             if identity.key in seen_identities:
                 continue
@@ -138,6 +143,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
     return samples, {
         "complete": not cancel_event.is_set() and not issues, "cancelled": cancel_event.is_set(),
         "truncated": False, "files_seen": seen, "issues": issues,
+        "excluded_subvolumes": excluded_subvolumes,
     }
 
 
@@ -340,6 +346,33 @@ def _parse_mountinfo_mountpoints(lines: Iterable[str]) -> set[str]:
         if os.path.isabs(path):
             mountpoints.add(os.path.normpath(path))
     return mountpoints
+
+
+def _filesystem_type_for_path(path: Path) -> str | None:
+    """Resolve the filesystem type of the deepest mount containing path."""
+    target = os.path.normpath(str(path))
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as stream:
+            lines = stream.readlines()
+    except OSError:
+        return None
+    matches = []
+    escapes = {"040": " ", "011": "\t", "012": "\n", "134": "\\"}
+    for line in lines:
+        before, separator, after = line.partition(" - ")
+        fields, filesystem = before.split(), after.split()
+        if not separator or len(fields) < 6 or not filesystem:
+            continue
+        mountpoint = fields[4]
+        for encoded, decoded in escapes.items():
+            mountpoint = mountpoint.replace("\\" + encoded, decoded)
+        mountpoint = os.path.normpath(mountpoint)
+        try:
+            if os.path.commonpath((mountpoint, target)) == mountpoint:
+                matches.append((len(mountpoint), filesystem[0]))
+        except ValueError:
+            continue
+    return max(matches, default=(0, None))[1]
 
 
 def _nested_mountpoints(root: Path) -> set[str]:

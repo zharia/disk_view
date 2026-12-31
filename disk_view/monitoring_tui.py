@@ -166,6 +166,7 @@ class FileMonitorScreen(Screen):
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
         self.query_one("#file-monitor-status", Static).update(
             f"{state}  ·  {count:,} files sampled  ·  {len(status['issues']):,} issues  ·  "
+            f"{status.get('excluded_subvolumes', 0):,} nested Btrfs subvolumes excluded  ·  "
             f"volatile session history  ·  interval: {self.interval_seconds}s  ·  "
             f"growth alert: {_format_bytes(round(self._growth_alert_bytes_per_second * 3600))}/h"
         )
