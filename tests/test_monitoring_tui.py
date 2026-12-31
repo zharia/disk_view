@@ -59,6 +59,56 @@ class MonitoringScreenTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(screen._known_paths, {})
                         self.assertEqual(screen._activity, {})
 
+    async def test_exit_stops_an_active_vfs_observer(self):
+        stopped = threading.Event()
+
+        class EmptyStream:
+            def readline(self):
+                return ""
+
+        class FakeProcess:
+            stdout = EmptyStream()
+
+        class FakeObserver:
+            def __init__(self):
+                self.process = None
+
+            def start(self, *, device):
+                self.process = FakeProcess()
+                return self.process
+
+            def stop(self):
+                self.process = None
+                stopped.set()
+
+        with tempfile.TemporaryDirectory() as root:
+            app = MonitoringTestApp(root)
+            with patch(
+                "disk_view.monitoring_tui.sample_filesystem",
+                side_effect=_complete_empty_sample,
+            ):
+                with patch(
+                    "disk_view.monitoring_tui.BpftraceObserver",
+                    side_effect=FakeObserver,
+                ):
+                    async with app.run_test(size=(80, 24)) as pilot:
+                        await pilot.pause(0.1)
+                        screen = app.monitor
+                        screen._monitored_identities.add("1:2")
+                        await pilot.press("a")
+                        for _ in range(40):
+                            if screen._observer is not None:
+                                break
+                            await pilot.pause(0.025)
+                        self.assertIsNotNone(screen._observer)
+                        await pilot.press("q")
+                        for _ in range(40):
+                            if stopped.is_set():
+                                break
+                            await pilot.pause(0.025)
+                        self.assertTrue(stopped.is_set())
+                        self.assertTrue(screen._closed)
+
     async def test_exit_cancels_an_active_filesystem_scan(self):
         started = threading.Event()
 
