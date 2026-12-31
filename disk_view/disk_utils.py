@@ -15,7 +15,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Dict, List, Optional, Tuple
 
 from .models import (
-    BlockDevice, DeviceHealth, FilesystemInfo, HealthMetric, MountInstance, PartitionInfo, StorageNode,
+    BlockDevice, BtrfsSubvolumeInfo, DeviceHealth, FilesystemInfo, HealthMetric, MountInstance, PartitionInfo, StorageNode,
 )
 
 
@@ -228,9 +228,21 @@ class DeviceManager:
             self._warnings.append(f"blkid enrichment unavailable: {error}")
             return {}
 
+    @staticmethod
+    def _mount_option(options, name):
+        for option in str(options or "").split(","):
+            key, separator, value = option.partition("=")
+            if separator and key == name:
+                return value
+        return ""
+
     def _read_mounts(self):
-        """Read the current mount namespace as independent mount instances."""
+        """Read independent mount instances, retaining filesystem and Btrfs root metadata."""
         commands = [
+            ["findmnt", "--json", "--list", "--output",
+             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,UUID,FSROOT,ID,MAJ:MIN"],
+            ["findmnt", "--json", "--list", "--output",
+             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,UUID,FSROOT"],
             ["findmnt", "--json", "--list", "--output", "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS"],
             ["findmnt", "--json", "--list", "--output", "SOURCE,FSTYPE,TARGET,OPTIONS"],
         ]
@@ -256,20 +268,37 @@ class DeviceManager:
                         validate_entries(children)
                 validate_entries(entries)
                 mounts = []
-                def visit(entries):
-                    for item in entries:
+                def visit(items):
+                    for item in items:
                         target = item.get("target")
                         if target:
                             source = str(item.get("source") or "")
                             raw_sources = item.get("sources") or []
                             sources = self._as_list(raw_sources)
+                            options = str(item.get("options") or "")
+                            uuid = str(item.get("uuid") or "")
+                            if not uuid and source.startswith("UUID="):
+                                uuid = source[5:]
+                            raw_id = self._optional_int(item.get("id"))
+                            subvol_id = self._optional_int(self._mount_option(options, "subvolid"))
+                            root = str(item.get("fsroot") or "")
+                            subvol_path = self._mount_option(options, "subvol")
+                            if not subvol_path and root.startswith("/") and str(item.get("fstype") or "").lower() == "btrfs":
+                                subvol_path = root
+                            identity = "uuid:" + uuid.lower() if uuid else ""
                             mounts.append(MountInstance(
                                 source=source,
                                 sources=sources or ([source] if source else []),
                                 target=self._decode_mount_path(str(target)),
-                                filesystem_type=str(item.get("fstype") or "unknown"),
-                                options=str(item.get("options") or ""),
-                                uuid=(source[5:] if source.startswith("UUID=") else ""),
+                                filesystem_type=str(item.get("fstype") or "unknown").lower(),
+                                options=options,
+                                uuid=uuid,
+                                filesystem_identity=identity,
+                                mount_id=raw_id,
+                                major_minor=str(item.get("maj:min") or ""),
+                                filesystem_root=self._decode_mount_path(root),
+                                subvolume_id=subvol_id,
+                                subvolume_path=self._decode_mount_path(subvol_path),
                             ))
                         visit(item.get("children") or [])
                 visit(entries)
@@ -388,7 +417,7 @@ class DeviceManager:
             if node.path:
                 by_path[node.path] = node
             if node.filesystem_uuid:
-                by_uuid[node.filesystem_uuid] = node
+                by_uuid.setdefault(node.filesystem_uuid.lower(), []).append(node)
             by_name[node.name] = node
             by_name[node.kernel_name] = node
         for mount in mounts:
@@ -398,9 +427,13 @@ class DeviceManager:
                 clean = source.split("[", 1)[0]
                 matched = by_path.get(clean) or by_name.get(clean)
                 if matched is None and clean.startswith("UUID="):
-                    matched = by_uuid.get(clean[5:])
-                if matched is not None:
+                    for candidate in by_uuid.get(clean[5:].lower(), []):
+                        matched_nodes[candidate.id] = candidate
+                elif matched is not None:
                     matched_nodes[matched.id] = matched
+            if mount.uuid:
+                for candidate in by_uuid.get(mount.uuid.lower(), []):
+                    matched_nodes[candidate.id] = candidate
             for matched in matched_nodes.values():
                 if not mount.uuid:
                     mount.uuid = matched.filesystem_uuid
@@ -408,37 +441,107 @@ class DeviceManager:
                     matched.mount_points.append(mount.target)
                 if matched.filesystem_type == "unknown":
                     matched.filesystem_type = mount.filesystem_type.lower()
+            if mount.uuid:
+                mount.filesystem_identity = "uuid:" + mount.uuid.lower()
+            elif matched_nodes:
+                identities = {node.filesystem_uuid.lower() for node in matched_nodes.values() if node.filesystem_uuid}
+                if len(identities) == 1:
+                    mount.uuid = next(iter(identities))
+                    mount.filesystem_identity = "uuid:" + mount.uuid
+                elif len(matched_nodes) == 1:
+                    node = next(iter(matched_nodes.values()))
+                    mount.filesystem_identity = "source:" + (node.path or node.id)
 
     def _build_filesystems(self, nodes, mounts):
-        by_source = {}
-        for mount in mounts:
-            for source in mount.sources or ([mount.source] if mount.source else []):
-                by_source.setdefault(source.split("[", 1)[0], []).append(mount.target)
+        """Build filesystem records by canonical UUID, retaining all mount/member edges."""
         filesystems = {}
+        node_filesystems = {}
         for node in nodes.values():
-            fstype = node.filesystem_type
+            fstype = (node.filesystem_type or "unknown").lower()
             if fstype in self.NON_FILESYSTEM_SIGNATURES:
                 continue
-            if fstype in ("", "unknown") and not node.filesystem_uuid:
+            uuid = (node.filesystem_uuid or "").strip()
+            if fstype in ("", "unknown") and not uuid:
                 continue
-            identity = node.filesystem_uuid or node.path or node.id
-            targets = list(dict.fromkeys(
-                node.mount_points + by_source.get(node.path, [])))
+            identity = "uuid:" + uuid.lower() if uuid else "source:" + (node.path or node.id)
+            node_filesystems[node.id] = identity
             current = filesystems.get(identity)
             if current is None:
-                filesystems[identity] = FilesystemInfo(
-                    identity=identity, source=node.path, sources=[node.path] if node.path else [],
+                current = FilesystemInfo(
+                    identity=identity, identity_source="uuid" if uuid else "block-source",
+                    source=node.path, sources=[], member_node_ids=[],
                     filesystem_type=fstype, version=node.filesystem_version,
-                    label=node.filesystem_label, uuid=node.filesystem_uuid,
+                    label=node.filesystem_label, uuid=uuid,
                     size=node.filesystem_size, used=node.filesystem_used,
-                    available=node.filesystem_available, mount_targets=targets,
+                    available=node.filesystem_available,
                 )
-            else:
-                if node.path and node.path not in current.sources:
-                    current.sources.append(node.path)
-                current.mount_targets = list(dict.fromkeys(current.mount_targets + targets))
-                if current.filesystem_type == "unknown" and fstype != "unknown":
-                    current.filesystem_type = fstype
+                filesystems[identity] = current
+            if node.path and node.path not in current.sources:
+                current.sources.append(node.path)
+            if node.id not in current.member_node_ids:
+                current.member_node_ids.append(node.id)
+            if current.filesystem_type == "unknown" and fstype != "unknown":
+                current.filesystem_type = fstype
+            if current.size is None and node.filesystem_size is not None:
+                current.size, current.used, current.available = (
+                    node.filesystem_size, node.filesystem_used, node.filesystem_available
+                )
+
+        for mount in mounts:
+            identity = mount.filesystem_identity
+            if not identity and mount.uuid:
+                identity = "uuid:" + mount.uuid.lower()
+            if not identity:
+                candidates = [
+                    node_filesystems[node.id] for node in nodes.values()
+                    if any(source.split("[", 1)[0] in {node.path, node.name, node.kernel_name}
+                           for source in (mount.sources or ([mount.source] if mount.source else [])))
+                ]
+                identity = candidates[0] if candidates and len(set(candidates)) == 1 else ""
+            if not identity:
+                # Do not merge mounts solely because their major:minor or target matches.
+                source = (mount.source or (mount.sources[0] if mount.sources else "")).split("[", 1)[0]
+                if source:
+                    identity = "source:" + source
+                else:
+                    continue
+            current = filesystems.get(identity)
+            if current is None:
+                current = FilesystemInfo(
+                    identity=identity, identity_source="mount-uuid" if mount.uuid else "mount-source",
+                    source=mount.source, sources=list(mount.sources),
+                    filesystem_type=mount.filesystem_type.lower(), uuid=mount.uuid,
+                )
+                filesystems[identity] = current
+            current.mounts.append(mount)
+            if mount.target not in current.mount_targets:
+                current.mount_targets.append(mount.target)
+            for source in mount.sources or ([mount.source] if mount.source else []):
+                clean = source.split("[", 1)[0]
+                if clean and clean not in current.sources:
+                    current.sources.append(clean)
+            if mount.filesystem_type != "unknown" and current.filesystem_type == "unknown":
+                current.filesystem_type = mount.filesystem_type.lower()
+            if mount.filesystem_type.lower() == "btrfs":
+                sub_id = mount.subvolume_id
+                sub_path = mount.subvolume_path or mount.filesystem_root
+                if sub_id is not None:
+                    sub_identity = f"{identity}:subvol:{sub_id}"
+                elif sub_path:
+                    sub_identity = f"{identity}:root:{sub_path}"
+                else:
+                    sub_identity = ""
+                if sub_identity:
+                    subvolumes = {item.identity: item for item in current.subvolumes}
+                    subvolume = subvolumes.get(sub_identity)
+                    if subvolume is None:
+                        subvolume = BtrfsSubvolumeInfo(
+                            identity=sub_identity, subvolume_id=sub_id, path=sub_path,
+                        )
+                        current.subvolumes.append(subvolume)
+                    if mount.target not in subvolume.mount_targets:
+                        subvolume.mount_targets.append(mount.target)
+                    subvolume.mounted = True
         return list(filesystems.values())
 
     def _partition_from_node(self, node, root_name):
