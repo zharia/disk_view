@@ -1,0 +1,81 @@
+# INC-009 — Implementation evidence packet
+
+**Evidence status:** Automated verification in progress; host acceptance outstanding  
+**Implementation commit under verification:** `5273fe7a348017a10d4945141531e5235ff24e18`  
+**CI run:** [Tests — run 884](https://github.com/zharia/disk_view/actions/runs/52951176691) — queued at packet creation  
+**Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
+
+This packet distinguishes implemented code from verified behaviour. A green result from an earlier commit is not evidence for the implementation commit named above.
+
+## 1. Requirement traceability
+
+| Criterion ID | Requirement / implementation | Positive and negative evidence | Current disposition |
+|---|---|---|---|
+| INC009-M1-AC01 | Canonical UUID identity and multi-device member aggregation — `disk_view/models.py:FilesystemInfo`; `disk_view/disk_utils.py:DeviceManager._build_filesystems` | `test_multidevice_btrfs_is_one_filesystem_with_all_members_and_subvolumes`; `test_distinct_filesystem_uuids_are_not_merged` | Implemented; exact-commit CI pending |
+| INC009-M1-AC02 | Preserve UUID provenance from lsblk, blkid and findmnt — `StorageNode.filesystem_uuid_source`; `FilesystemInfo.identity_sources` | `test_duplicate_block_rows_merge_late_filesystem_uuid_evidence`; `test_mount_uuid_enriches_block_node_when_blkid_uuid_is_missing` | Implemented; exact-commit CI pending |
+| INC009-M1-AC03 | Reject contradictory UUID evidence rather than merging — `DeviceManager._reconcile_mounts` | `test_conflicting_mount_and_block_uuids_are_not_reconciled` | Implemented; exact-commit CI pending |
+| INC009-M2-AC01 | Preserve mount instances, mount IDs, roots, UUIDs, filesystem options and Btrfs subvolume metadata — `MountInstance`; `DeviceManager._read_mounts` | `test_findmnt_metadata_populates_mount_and_subvolume_identity` | Implemented; exact-commit CI pending |
+| INC009-M2-AC02 | Keep repeated mounts under one filesystem/subvolume identity — `DeviceManager._build_filesystems` | `test_repeated_mounts_of_same_subvolume_share_one_subvolume_record`; navigator repeated-mount test | Implemented; exact-commit CI pending |
+| INC009-M2-AC03 | Optional unmounted-subvolume discovery, without making btrfs-progs mandatory — `DeviceManager.discover_filesystem_subvolumes`; `_discover_btrfs_subvolumes` | `test_optional_btrfs_list_adds_unmounted_subvolumes`; `test_optional_btrfs_list_failure_does_not_break_inventory` | Implemented; exact-commit CI pending |
+| INC009-M2-AC04 | Reconcile CLI-discovered subvolume IDs with already mounted roots by path — `_discover_btrfs_subvolumes` | Optional discovery fixture includes a mounted root with missing ID and checks it is enriched, not duplicated | Implemented; exact-commit CI pending |
+| INC009-M3-AC01 | Keep filesystem/subvolume hierarchy separate from block topology — `disk_view/filesystem_tui.py:FilesystemScreen` | `test_filesystem_navigator_separates_filesystem_subvolume_and_mount_nodes` | Implemented; automated UI test pending |
+| INC009-M3-AC02 | Navigate from a block node to its filesystem and back to a backing block node — `DiskTuiApp.action_show_filesystems`; `FilesystemScreen.action_backing_device` | UI integration is present; end-to-end selection/return test and real-terminal review remain outstanding | Implemented; not fully verified |
+| INC009-M4-AC01 | Require explicit mount/subvolume selection when a filesystem has multiple roots — `DiskTuiApp.action_usage_analysis`; `FilesystemScreen.action_usage` | Navigator exposes each mount instance separately; repeated same-target mounts are refused for path-based scanning | Implemented; exact-commit UI tests pending |
+| INC009-M4-AC02 | Traverse nested Btrfs subvolumes only with matching canonical UUID and distinct subvolume IDs — `disk_view/usage.py:_is_distinct_btrfs_subvolume` | `test_btrfs_subvolume_mount_is_scanned_with_parent_filesystem`; `test_btrfs_bind_mount_of_same_subvolume_remains_a_boundary`; `test_btrfs_mounts_with_only_matching_major_minor_are_not_assumed_same_filesystem`; `test_btrfs_mount_metadata_from_filesystem_inventory_enables_safe_subvolume_traversal` | Implemented; exact-commit CI pending |
+| INC009-M4-AC03 | Scope hard-link de-duplication to Btrfs subvolume identity — `scan_directory.walk` | `test_btrfs_inode_numbers_are_scoped_to_subvolume_for_hardlink_deduplication` | Implemented; exact-commit CI pending |
+| INC009-M5-AC01 | Refresh filesystem capacity once as a shared filesystem-wide value — `DeviceManager.refresh_filesystem_capacity` | `test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value` | Implemented; exact-commit CI pending |
+| INC009-M5-AC02 | Deduplicate aggregate capacity by canonical UUID; retain physical-device I/O and health semantics — `DiskTuiApp._analytics_unique_mounted_filesystems`; visualisation shared-member reference cards | Code review; cross-view automated aggregation assertions remain outstanding | Implemented; not fully verified |
+| INC009-M5-AC03 | Exclude kernel pseudo-filesystems from the storage navigator while retaining remote filesystems — `DeviceManager.NON_STORAGE_MOUNT_TYPES` | `test_filesystem_inventory_excludes_kernel_pseudo_mounts_but_keeps_network_filesystems` | Implemented; exact-commit CI pending |
+
+## 2. Scanner regression tests
+
+The INC-004 scanner boundary suite remains part of the full regression run. INC-009 adds:
+- canonical-UUID inclusion across Btrfs subvolume mounts;
+- same-subvolume bind/repeated-mount exclusion;
+- same-major:minor but different/unknown UUID exclusion;
+- explicit mount metadata enrichment;
+- inode-number collision protection across subvolumes.
+
+Existing symlink, descriptor-relative traversal, cancellation, entry-bound, permission/race, sparse-file and hard-link tests remain required regressions.
+
+## 3. Automated verification
+
+| Check | Exact commit | Result |
+|---|---|---|
+| Python 3.10 regression matrix | `5273fe7a348017a10d4945141531e5235ff24e18` | Pending |
+| Python 3.11 regression matrix | same | Pending |
+| Python 3.12 regression matrix | same | Pending |
+| Python 3.13 regression matrix | same | Pending |
+| Ruff | same | Pending |
+| Compile/import checks | same | Pending |
+| Wheel and source-distribution build/smoke tests | same | Pending |
+
+The CI run link above is the authoritative execution record. Update this table only from its final job results and record the actual test count for each matrix job. Do not infer a pass from an earlier commit.
+
+## 4. Visual and host acceptance
+
+**Not accepted.** Automated Textual tests do not prove terminal presentation or live Btrfs behaviour.
+
+Outstanding real-host scenarios:
+1. Single-device Btrfs with separately mounted root and home subvolumes.
+2. Multi-device Btrfs with all member devices visible and one filesystem capacity identity.
+3. Repeated mount instances and a stacked-target case, confirming ambiguous path-based scans are refused.
+4. Snapshots/reflinks, confirming directory allocation is not described as unique physical extent consumption.
+5. Missing `btrfs` utility or denied read-only listing, confirming ordinary inventory remains usable and the navigator reports the limitation.
+6. Real terminal review at narrow, medium and wide dimensions, including keyboard-only navigation and refresh/return transitions.
+
+No real Btrfs host or terminal capture was available to this implementation session. These scenarios remain **Host acceptance outstanding**, not passed.
+
+## 5. Review and limitations
+
+- A second-pass source review was performed against the INC-009 criteria and the relevant discovery, model, navigator, usage and analytics paths.
+- An independent reviewer was not available; independent review remains outstanding.
+- No destructive operation or privileged filesystem mutation was used.
+- `statvfs` remains filesystem-wide; no per-subvolume free-space or quota figure is claimed.
+- `st_blocks` remains reported allocation, not unique physical extents; Btrfs snapshots/reflinks may share storage.
+- Optional unmounted-subvolume discovery is best-effort and depends on read-only `btrfs subvolume list -a` support and permissions.
+- A stacked mount target cannot address a hidden lower mount through a normal path; Disk View displays the instances but refuses the ambiguous path-based scan.
+
+## 6. Closure rule
+
+INC-009 must not be marked Complete until the exact-commit CI matrix passes, the remaining cross-view/UI assertions are resolved, the live-host scenarios are recorded on an actual Btrfs host, and the final criterion ledger is reviewed. Any unavailable host scenario must remain an explicit blocker or approved deferral; it must not be silently treated as passed.
