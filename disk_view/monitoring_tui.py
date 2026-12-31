@@ -27,7 +27,7 @@ class FileMonitorScreen(Screen):
         Binding("]", "increase_interval", "Faster sampling"),
         Binding("-", "decrease_growth_threshold", "Lower growth alert"),
         Binding("=", "increase_growth_threshold", "Raise growth alert"),
-        Binding(",", "decrease_activity_threshold", "Lower activity alert"),
+        Binding("comma", "decrease_activity_threshold", "Lower activity alert"),
         Binding(".", "increase_activity_threshold", "Raise activity alert"),
         Binding("m", "cycle_memory_limit", "Adjust memory ceiling"),
     ]
