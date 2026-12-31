@@ -1,6 +1,6 @@
 # INC-010 implementation evidence
 
-**Implementation status:** Implementation and Linux host acceptance delivered; exact-commit CI run 1278 passed 279 tests; independent review, manual node review and repeat performance characterization remain open.  
+**Implementation status:** Implementation and Linux host acceptance delivered; exact-commit CI run 1278 passed 279 tests. A follow-up host-probe revision now uses five-run medians for buffered observer-overhead and 10,000-file scan timings; its exact-commit CI run 1282 is in progress. Independent review, manual node review and target-host validation remain open.  
 **Date:** 2027-01-01
 
 ## Files delivered
@@ -37,6 +37,10 @@ The workflow ran scripts/inc010_host_acceptance.py as root on a GitHub-hosted Li
 - TUI: Textual Pilot tests cover 100x30 and 42x14 layouts, exit during an active scan, and stopping an active observer.
 
 These are actual Linux-host integration results, but the single-run timing is not a cross-host benchmark and does not substitute for testing the user's target node.
+
+## Follow-up performance measurement revision (2027-01-01)
+
+The acceptance harness was strengthened to repeat the buffered baseline, traced workload and 10,000-file scan five times and report medians plus individual run timings. This avoids treating a single noisy observation as a representative performance estimate. The ratio remains diagnostic rather than a benchmark-grade claim; the scan fixture and workload are unchanged. The revision is committed as `ec0c178e00cd4cb087ebafee516070a54aefec5c`; exact-commit Actions run [1282](https://github.com/zharia/disk_view/actions/runs/53052843306) was still running when this evidence note was prepared. Its results must be appended after completion; no result is inferred from an in-progress run.
 
 ## Remaining acceptance
 
