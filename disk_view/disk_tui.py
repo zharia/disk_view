@@ -226,6 +226,7 @@ class SystemAnalyticsScreen(Screen):
         Binding("q", "app.pop_screen", "Back"),
         Binding("r", "refresh_analytics", "Refresh"),
         Binding("enter", "open_selected_device", "Open device detail"),
+        Binding("d", "open_selected_device", "Device detail"),
         Binding("a", "open_selected_device", "Device detail"),
     ]
 
