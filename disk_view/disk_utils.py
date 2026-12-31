@@ -775,7 +775,7 @@ class DeviceManager:
         total = node.filesystem_size
         used = node.filesystem_used
         available = node.filesystem_available
-        warning = ""
+        warning = node.capacity_issue or ""
         free = None
 
         if total is not None and total < 0:
@@ -934,6 +934,7 @@ class DeviceManager:
                         member.filesystem_used = None
                         member.filesystem_available = None
                         member.filesystem_use_percent = None
+                        member.capacity_issue = "Capacity has not been refreshed successfully."
                         for partitions in self._partitions.values():
                             for partition in partitions:
                                 if partition.path == member.path:
@@ -968,6 +969,10 @@ class DeviceManager:
                     targets = list(dict.fromkeys(targets))
                 if not targets:
                     filesystem.capacity_issue = "No mounted target is available for a capacity observation."
+                    for member_id in filesystem.member_node_ids:
+                        member = self._storage_nodes.get(member_id)
+                        if member is not None and member_id not in ambiguous_member_ids:
+                            member.capacity_issue = filesystem.capacity_issue
                     continue
                 stats = None
                 failures = []
@@ -982,6 +987,10 @@ class DeviceManager:
                         "Capacity unavailable; all known mount targets failed: "
                         + "; ".join(failures)
                     )
+                    for member_id in filesystem.member_node_ids:
+                        member = self._storage_nodes.get(member_id)
+                        if member is not None and member_id not in ambiguous_member_ids:
+                            member.capacity_issue = filesystem.capacity_issue
                     continue
                 block_bytes = stats.f_frsize or stats.f_bsize
                 total = stats.f_blocks * block_bytes
@@ -994,6 +1003,10 @@ class DeviceManager:
                     filesystem.capacity_issue = (
                         "Capacity unavailable; statvfs returned inconsistent values."
                     )
+                    for member_id in filesystem.member_node_ids:
+                        member = self._storage_nodes.get(member_id)
+                        if member is not None and member_id not in ambiguous_member_ids:
+                            member.capacity_issue = filesystem.capacity_issue
                     continue
                 used = total - free
                 filesystem.size = total
@@ -1008,6 +1021,7 @@ class DeviceManager:
                     member.filesystem_used = used
                     member.filesystem_available = available
                     member.filesystem_use_percent = (used / total) * 100
+                    member.capacity_issue = ""
                     updated += 1
                     for partitions in self._partitions.values():
                         for partition in partitions:
@@ -1031,6 +1045,10 @@ class DeviceManager:
                 member.filesystem_used = None
                 member.filesystem_available = None
                 member.filesystem_use_percent = None
+                member.capacity_issue = (
+                    "This block node is associated with multiple filesystem identities; "
+                    "inspect the filesystem navigator for per-filesystem capacity."
+                )
                 for partitions in self._partitions.values():
                     for partition in partitions:
                         if partition.path == member.path:
@@ -1053,6 +1071,7 @@ class DeviceManager:
                 node.filesystem_used = None
                 node.filesystem_available = None
                 node.filesystem_use_percent = None
+                node.capacity_issue = "Capacity has not been refreshed successfully."
                 for partitions in self._partitions.values():
                     for partition in partitions:
                         if partition.path == node.path:
@@ -1077,6 +1096,7 @@ class DeviceManager:
                     except OSError:
                         continue
                 if stats is None:
+                    node.capacity_issue = "Capacity unavailable; all known mount targets failed."
                     continue
                 block_bytes = stats.f_frsize or stats.f_bsize
                 total = stats.f_blocks * block_bytes
@@ -1086,6 +1106,7 @@ class DeviceManager:
                     block_bytes <= 0 or total <= 0 or free < 0
                     or available < 0 or free > total or available > free
                 ):
+                    node.capacity_issue = "Capacity unavailable; statvfs returned inconsistent values."
                     continue
                 used = total - free
                 sampled.add(identity)
@@ -1093,6 +1114,7 @@ class DeviceManager:
                 node.filesystem_used = used
                 node.filesystem_available = available
                 node.filesystem_use_percent = (used / total) * 100
+                node.capacity_issue = ""
                 updated += 1
                 for partitions in self._partitions.values():
                     for partition in partitions:
