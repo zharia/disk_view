@@ -1,6 +1,6 @@
 # INC-009 — Implementation evidence packet
 
-**Evidence status:** Capacity propagation, canonical analytics identity and unavailable-capacity presentation passed on commit `80c0651a3282b02e646a647f58402b5592bc843c` (run 1020; 240 tests on each Python version). Documentation updates are being verified separately. Live-host and terminal acceptance remain outstanding.  
+**Evidence status:** Capacity propagation, canonical analytics identity and unavailable-capacity presentation passed on commit `80c0651a3282b02e646a647f58402b5592bc843c` (run 1020; 240 tests on each Python version). Latest mountinfo/fallback-root hardening is awaiting exact-commit CI. Live-host and terminal acceptance remain outstanding.  
 **Last fully verified implementation/test commit:** `80c0651a3282b02e646a647f58402b5592bc843c`  
 **CI run:** [Tests — run 1020](https://github.com/zharia/disk_view/actions/runs/52958875815) — all four Python jobs passed, 240 tests per job; Ruff, compile and package checks passed  
 **Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
@@ -113,7 +113,17 @@ CI findings and corrections for the capacity-status propagation pass:
 - Run 1013 then exposed an older assertion that expected the analytics projection ID to be a block-node ID. Analytics now deliberately keys the projection by canonical filesystem identity; the first stale assertion was updated to `filesystem:uuid:abc-uuid` (commit `faef10a44aa46f3320f62e6bb005995bddb47447`). Run 1016 exposed two further assertions for other filesystem identities, now updated to their canonical IDs in commit `80c0651a3282b02e646a647f58402b5592bc843c`.
 - The analytics capacity-validity check now excludes numeric values whenever an explicit capacity observation issue exists, and has a direct regression test (`test_analytics_rejects_numeric_capacity_when_observation_is_marked_invalid`).
 - These corrections are awaiting the next exact-commit CI result; earlier passing runs do not cover them.
-## 7. Visual and host acceptance
+
+## 7. Partial mount metadata and no-findmnt navigator fallback — exact-commit CI pending
+
+A further scanner audit found that inventory metadata with a UUID but no subvolume ID overwrote a valid `subvolid` parsed directly from `/proc/self/mountinfo` with `None`. Metadata enrichment now fills only values that are actually supplied; kernel mountinfo subvolume identity remains authoritative when the higher-level inventory is partial. Regression: `test_partial_inventory_metadata_preserves_mountinfo_subvolume_ids`.
+
+When `findmnt` is unavailable and `lsblk` still supplies mount points, `_build_filesystems` now synthesises conservative `MountInstance` records from those targets. These records intentionally omit mount IDs and subvolume IDs, but preserve the canonical filesystem identity and make roots visible/selectable in the filesystem navigator. The scanner then enriches from mountinfo and keeps boundaries if subvolume identity cannot be proven. Regression: `test_lsblk_mount_points_remain_navigable_when_findmnt_is_unavailable`.
+
+Stacked mount protection now also applies to the selected scan root, not only nested mount targets. If `/proc/self/mountinfo` reports multiple instances at the selected path, `scan_directory` rejects the scan with an explicit error rather than silently scanning the visible top mount. Regression: `test_scan_refuses_selected_root_when_mount_target_is_stacked`.
+
+Implementation commits: `0f8c0e0a09e0c661e597091db5f578f3d3237845`, `43de5f13824d06c3879407526655f302cb945f61`, `e46bf0ab488bafb1e5a5934b24ce4a0b085d2428`. Test commits: `908a9969a3529b1ff65e6618a2a2d04f7e26f739`, `469d9f5fa26a0cb40d0761b373320a5a307d6b4b`, `86ba60104ce00911c8168af6eaeeeec76e58c3eb`. Exact-commit CI pending.
+## 8. Visual and host acceptance
 
 **Not accepted.** Automated Textual tests do not prove terminal presentation or live Btrfs behaviour.
 
@@ -127,7 +137,7 @@ Outstanding real-host scenarios:
 
 No real Btrfs host or terminal capture was available to this implementation session. These scenarios remain **Host acceptance outstanding**, not passed.
 
-## 8. Review and limitations
+## 9. Review and limitations
 
 - A second-pass source review was performed against the INC-009 criteria and the relevant discovery, model, navigator, usage and analytics paths.
 - An independent reviewer was not available; independent review remains outstanding.
@@ -137,6 +147,6 @@ No real Btrfs host or terminal capture was available to this implementation sess
 - Optional unmounted-subvolume discovery is best-effort and depends on read-only `btrfs subvolume list -a` support and permissions.
 - A stacked mount target cannot address a hidden lower mount through a normal path; Disk View displays the instances but refuses the ambiguous path-based scan.
 
-## 9. Closure rule
+## 10. Closure rule
 
 INC-009 must not be marked Complete until the exact-commit CI matrix passes, the remaining cross-view/UI assertions are resolved, the live-host scenarios are recorded on an actual Btrfs host, and the final criterion ledger is reviewed. Any unavailable host scenario must remain an explicit blocker or approved deferral; it must not be silently treated as passed.
