@@ -5,7 +5,7 @@ import time
 import unittest
 from pathlib import Path
 
-from disk_view.file_monitor import BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore, _kernel_dev_to_st_dev, sample_filesystem
+from disk_view.file_monitor import BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore, _kernel_dev_to_st_dev, _parse_mountinfo_mountpoints, sample_filesystem
 from disk_view.monitoring_tui import _bytes_per_second
 
 
@@ -149,6 +149,17 @@ class FileGrowthMonitorTests(unittest.TestCase):
         self.assertEqual(result[0].delta_bytes, 10)
         store.clear()
 
+
+
+    def test_mountinfo_parser_decodes_mountpoint_escapes(self):
+        lines = [
+            "36 25 8:1 / /mnt/data\\040sets rw,relatime - ext4 /dev/sda1 rw",
+            "37 25 8:1 / /mnt/other\\134path rw,relatime - ext4 /dev/sda1 rw",
+        ]
+        self.assertEqual(
+            _parse_mountinfo_mountpoints(lines),
+            {"/mnt/data sets", "/mnt/other\\path"},
+        )
 
     def test_kernel_device_number_is_normalized_to_python_stat_encoding(self):
         major, minor = 0x1234, 0x123456
