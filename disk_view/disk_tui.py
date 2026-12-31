@@ -355,6 +355,8 @@ def _capacity_label(node):
 
 def filesystem_capacity_validation_error(node):
     """Explain why filesystem utilisation cannot safely be presented."""
+    if node.capacity_issue:
+        return node.capacity_issue
     percent = node.filesystem_use_percent
     total = node.filesystem_size
     used = node.filesystem_used
