@@ -572,6 +572,50 @@ class DeviceManager:
                     subvolume.mounted = True
         return list(filesystems.values())
 
+    def _discover_btrfs_subvolumes(self, filesystems):
+        """Optionally list unmounted Btrfs subvolumes using the read-only CLI."""
+        attempted = False
+        available = False
+        for filesystem in filesystems:
+            if filesystem.filesystem_type.lower() != "btrfs" or not filesystem.mount_targets:
+                continue
+            attempted = True
+            target = next((
+                mount.target for mount in filesystem.mounts
+                if mount.subvolume_id == 5
+            ), filesystem.mount_targets[0])
+            try:
+                result = self._run_readonly(
+                    ["btrfs", "subvolume", "list", target], timeout=3,
+                )
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if result.returncode:
+                continue
+            available = True
+            known = {item.subvolume_id: item for item in filesystem.subvolumes
+                     if item.subvolume_id is not None}
+            for line in (result.stdout or "").splitlines():
+                match = re.search(r"\\bID\\s+(\\d+).*?\\bpath\\s+(.+?)\\s*$", line)
+                if not match:
+                    continue
+                subvolume_id = self._optional_int(match.group(1))
+                path = match.group(2).strip()
+                if subvolume_id is None:
+                    continue
+                existing = known.get(subvolume_id)
+                if existing is not None:
+                    if not existing.path:
+                        existing.path = path
+                    continue
+                filesystem.subvolumes.append(BtrfsSubvolumeInfo(
+                    identity=f"{filesystem.identity}:subvol:{subvolume_id}",
+                    subvolume_id=subvolume_id, path=path, mounted=False,
+                ))
+                known[subvolume_id] = filesystem.subvolumes[-1]
+        if attempted:
+            self._set_capability("btrfs_subvolume_list", available)
+
     def _partition_from_node(self, node, root_name):
         total = node.filesystem_size
         used = node.filesystem_used
@@ -694,6 +738,7 @@ class DeviceManager:
         self._partitions = partitions
         self._mounts = mounts
         self._filesystems = self._build_filesystems(nodes, mounts)
+        self._discover_btrfs_subvolumes(self._filesystems)
         with self._health_lock:
             self._health_cache = {
                 key: value for key, value in self._health_cache.items()
