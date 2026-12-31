@@ -419,12 +419,13 @@ class FileMonitorScreen(Screen):
                     self._activity_dropped += 1
                     continue
                 values = self._activity.setdefault(
-                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp, 0, time.monotonic()]
+                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp, 0, time.monotonic(), 0]
                 )
                 values[0] += event.requested_bytes
                 values[1] += 1
                 values[2:6] = [event.pid, event.comm, values[4], event.timestamp]
                 values[6] += event.requested_bytes
+                values[8] += 1
         error = process.stderr.read().strip() if process.stderr else ""
         if error:
             try:
@@ -439,11 +440,14 @@ class FileMonitorScreen(Screen):
         with self._activity_lock:
             all_activity = []
             for (dev, ino, op, pid, comm), value in self._activity.items():
-                rate = _bytes_per_second(value[6], now - value[7])
+                elapsed = max(0.001, now - value[7])
+                rate = _bytes_per_second(value[6], elapsed)
+                operations_rate = _bytes_per_second(value[8], elapsed)
                 value[6] = 0
                 value[7] = now
+                value[8] = 0
                 all_activity.append(
-                    (dev, ino, op, value[0], value[1], pid, comm, rate)
+                    (dev, ino, op, value[0], value[1], pid, comm, rate, operations_rate)
                 )
             dropped = self._activity_dropped
         snapshot = []
@@ -473,13 +477,14 @@ class FileMonitorScreen(Screen):
             selected = [item for item in snapshot if item[2] == operation]
             if not selected:
                 lines.append("  No activity observed.")
-            for device, inode, _, byte_count, count, pid, comm, rate in selected:
+            for device, inode, _, byte_count, count, pid, comm, rate, operations_rate in selected:
                 path = self._known_paths.get(
                     f"{device}:{inode}", f"dev={device} inode={inode}"
                 )
                 lines.append(
-                    f"  {_format_bytes(round(rate))}/s  {_format_bytes(byte_count):>10} total  "
-                    f"{count:,} events  pid={pid} {comm}  {path}"
+                    f"  {_format_bytes(round(rate))}/s  {operations_rate:.1f} ops/s  "
+                    f"{_format_bytes(byte_count):>10} total  {count:,} events  "
+                    f"pid={pid} {comm}  {path}"
                 )
         self.query_one("#file-monitor-activity", Static).update("\n".join(lines))
 
