@@ -1,10 +1,11 @@
 """Tests for opt-in per-file growth monitoring and VFS event parsing."""
+import os
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-from disk_view.file_monitor import BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore, sample_filesystem
+from disk_view.file_monitor import BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore, _kernel_dev_to_st_dev, sample_filesystem
 from disk_view.monitoring_tui import _bytes_per_second
 
 
@@ -147,6 +148,17 @@ class FileGrowthMonitorTests(unittest.TestCase):
         self.assertEqual(result[0].path, "/root/new")
         self.assertEqual(result[0].delta_bytes, 10)
         store.clear()
+
+
+    def test_kernel_device_number_is_normalized_to_python_stat_encoding(self):
+        major, minor = 0x1234, 0x123456
+        encoded = (
+            ((major & 0xFFF) << 8) | (minor & 0xFF) |
+            ((minor & ~0xFF) << 12) | ((major & ~0xFFF) << 32)
+        )
+        normalized = _kernel_dev_to_st_dev(encoded)
+        self.assertEqual(os.major(normalized), major)
+        self.assertEqual(os.minor(normalized), minor)
 
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
         event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
