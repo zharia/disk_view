@@ -41,7 +41,7 @@ The UI must state whether values represent requested/logical I/O, syscall-level 
 | Percentage growth rate | Relative size change, with zero/near-zero baselines handled explicitly |
 | Growth acceleration | Change in growth rate over time |
 | Churn | Observed or inferred rewrite/replacement activity; measurement basis must be stated |
-| Persistence | Whether growth continues across multiple intervals rather than one transient sample |
+| Continuity | Whether growth continues across multiple intervals rather than one transient sample |
 
 Use actual timestamps, not assumed sample intervals. Represent clock changes, missed samples and long gaps. Negative deltas (truncation, replacement or shrinkage) are valid observations.
 
@@ -87,7 +87,7 @@ Apparent size, allocated blocks, qgroup referenced/exclusive values and unique p
 - Treating inotify notifications as byte counts or complete I/O telemetry.
 - Treating process-level I/O counters as per-file activity.
 - Exact physical extent attribution where the kernel/filesystem provides no reliable evidence.
-- Unbounded historical databases or unlimited background crawling.
+- Persistent monitoring databases or unlimited background crawling.
 - Automatic monitoring of every mounted filesystem without explicit scope and resource controls.
 
 ## 5. Architecture
@@ -144,7 +144,7 @@ Provide a dedicated filesystem activity/monitoring screen with:
 - Selected-file history and metadata.
 - Active roots, sampling interval and observer status.
 - Scan coverage, event loss, permissions and backend limitations.
-- Retention and resource-budget status.
+- In-memory retention and resource-budget status.
 
 Integrate with the filesystem usage tree: selecting a file opens its history without losing filesystem/subvolume context. Distinguish live rates, rolling-window aggregates and historical deltas.
 
@@ -195,7 +195,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Add bounded process-local sample retention and explicit memory ceilings; prohibit persistent storage.
 - Support live-only mode and bounded history.
 - Ensure monitoring writes do not contaminate observed results.
-- Provide explicit pause, resume, clear-history and export behaviour.
+- Provide explicit pause, resume and clear-history behaviour.
 
 **M2 acceptance gate**
 - [ ] Repeated samples produce correct rates for stable, growing, shrinking and replaced files.
@@ -259,7 +259,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 **Sprint 5.1 — Monitoring experience**
 - Add the activity/growth screen and selected-file history.
 - Integrate file selection from the existing usage tree.
-- Show observer, sampler, persistence, coverage and quality status.
+- Show observer, sampler, in-memory retention, coverage and quality status.
 - Provide narrow/medium/wide layouts and keyboard-only workflows.
 
 **Sprint 5.2 — Controls and alerts**
@@ -303,14 +303,14 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 ### Privacy and security
 - Monitoring is off by default and explicit in scope.
 - Collect no file contents.
-- Minimise process metadata; do not persist command lines or environment variables.
-- Restrict local store permissions and provide deletion/export controls.
+- Minimise process metadata; do not retain command lines or environment variables.
+- Provide an in-session clear-history control and bounded eviction; no local store exists.
 - Explain privilege requirements and kernel attachment points before enabling the observer.
 - Never silently elevate privileges or install/load kernel components.
 
 ### Reliability
 - Treat incomplete scans and event loss as first-class quality states.
-- Recover cleanly after crashes and observer restarts.
+- Recover cleanly after observer restarts; volatile history is intentionally lost on application exit or crash.
 - Do not introduce persistent monitoring schemas or migrations.
 - Avoid duplicate sampling workers and unbounded background tasks.
 - Ensure monitoring does not materially observe or amplify its own storage writes.
@@ -329,7 +329,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 2. Typed file identity, sample and activity-event models.
 3. Bounded, cancellable metadata sampler.
 4. Reconciliation and growth analytics.
-5. Opt-in bounded historical store.
+5. Bounded process-local historical store.
 6. Optional Linux per-file activity observer and capability diagnostics.
 7. Rankings, trends, selected-file history and cautious capacity forecasts.
 8. TUI monitoring screen and operational controls.
@@ -379,6 +379,6 @@ This order separates the broadly available, low-privilege growth capability from
 
 - The activity backend reports requested VFS read/write sizes. It does not measure physical disk traffic, completed bytes, or device IOPS.
 - Device+inode is a best-effort identity; inode reuse can create a false continuity unless a generation identifier is available.
-- The first TUI implementation ranks file growth and live activity, but does not yet provide configurable alerts or history export/clear controls.
+- The TUI ranks file growth and live activity; configurable alerts and an in-session clear-history control remain outstanding. Persistent export is intentionally excluded.
 - Capacity forecasts are filesystem-level and based on observed free-space decline, not a sum of per-file allocations. Btrfs snapshots/shared extents therefore do not get misrepresented as unique per-file physical consumption.
 - No real-host eBPF/bpftrace acceptance is claimed by this implementation record.
