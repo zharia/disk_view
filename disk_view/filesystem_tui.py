@@ -214,6 +214,11 @@ class FilesystemScreen(Screen):
         for mount_target, records in by_target.items():
             if records and all(record == records[0] for record in records[1:]):
                 metadata[mount_target] = records[0]
+        if filesystem.filesystem_type.lower() == "btrfs" and not filesystem.uuid:
+            self.app.notify(
+                "Canonical Btrfs filesystem UUID is unavailable. Nested subvolume mounts will remain scan boundaries.",
+                title="Filesystem identity", severity="warning",
+            )
         mount_id = selected_mount.mount_id if selected_mount is not None else data.get("mount_id")
         self.app.push_screen(UsageScreen(target, metadata, mount_id))
 
