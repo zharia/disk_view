@@ -2446,14 +2446,17 @@ class DiskTuiApp(App):
 
     @staticmethod
     def _usage_mount_metadata(filesystem):
-        return {
-            mount.target: {
+        metadata = {}
+        for mount in filesystem.mounts:
+            record = {
                 "uuid": mount.uuid or filesystem.uuid,
                 "filesystem_identity": mount.filesystem_identity or filesystem.identity,
                 "subvolume_id": mount.subvolume_id,
             }
-            for mount in filesystem.mounts
-        }
+            metadata[mount.target] = record
+            if mount.mount_id is not None:
+                metadata[f"mount_id:{mount.mount_id}"] = record
+        return metadata
 
     def action_usage_analysis(self):
         """Open a read-only scan for the selected filesystem or choose its mount root."""
