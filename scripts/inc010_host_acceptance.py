@@ -256,15 +256,8 @@ def _run_btrfs_probe() -> dict:
             (nested / "must-not-appear.bin").write_bytes(b"nested")
 
             mounted_child.mkdir()
-            source = subprocess.run(
-                ["findmnt", "-n", "-o", "SOURCE", "--target", str(mountpoint)],
-                capture_output=True, text=True, timeout=5, check=False,
-            )
-            if source.returncode:
-                raise RuntimeError("findmnt could not resolve the Btrfs loop device")
-            device = source.stdout.strip().split("[", 1)[0]
             child_mount = subprocess.run(
-                ["mount", "-o", "subvol=nested-subvolume", device, str(mounted_child)],
+                ["mount", "--bind", str(nested), str(mounted_child)],
                 capture_output=True, text=True, timeout=15, check=False,
             )
             if child_mount.returncode:
