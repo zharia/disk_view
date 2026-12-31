@@ -231,8 +231,15 @@ class FilesystemIdentityTests(unittest.TestCase):
         app._io_sparkline = io_sparkline
         app.search_query = ""
         app.selected_node_id = None
+        filesystem = FilesystemInfo(
+            identity="uuid:shared-fs", uuid="shared-fs",
+            filesystem_type="btrfs",
+            member_node_ids=["member-a", "member-b"],
+            mount_targets=["/"],
+        )
         with patch.object(device_manager, "_storage_nodes", nodes), \
-             patch.object(device_manager, "_roots", ["disk-a", "disk-b"]):
+             patch.object(device_manager, "_roots", ["disk-a", "disk-b"]), \
+             patch.object(device_manager, "_filesystems", [filesystem]):
             app._render_visual_overview()
         self.assertEqual(app._visual_node_ids, ["member-a"])
 
