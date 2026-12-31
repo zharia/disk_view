@@ -182,7 +182,7 @@ Directory enumeration now streams directly from `os.scandir` rather than first m
 
 The usage explorer has been redesigned as a responsive two-pane view: a space map and directory breakdown at wider terminal widths, and a compact stacked layout at narrow widths. The screen displays the selected mount and filesystem/subvolume identity, live scan counters and byte totals, final apparent versus allocated usage, file/directory counts, elapsed time, and explicit completeness status. Unreadable/changed paths and excluded nested mountpoints are listed rather than buried in a generic status line. Cancelled or explicitly truncated results are labelled incomplete; results with scan issues or excluded mountpoints are labelled partial/requires review. Btrfs allocated usage remains clearly distinguished from unique physical extent consumption.
 
-Regression coverage added for default unbounded scans, explicit invalid limits, detailed progress callbacks during large-directory enumeration, live byte totals, and the screen's scan invocation. Existing explicit-limit truncation and cancellation tests remain.
+Regression coverage added for default unbounded scans, explicit invalid limits, detailed progress callbacks during large-directory enumeration, live byte totals, and the screen's scan invocation. Existing explicit-limit truncation and cancellation tests remain. Symlinks are now represented in the directory tree and counted, but are never followed. Tree branches are populated lazily on expansion so the UI does not instantiate every descendant Textual node at once.
 
 Implementation commits:
 - `f722aaf776be95acef825383a55e58910a1fc898` — remove the default 50,000-entry ceiling.
@@ -193,3 +193,6 @@ Implementation commits:
 
 Exact-commit CI: run 1082 is in progress. Do not treat this change as CI-verified until the run completes successfully. A real Btrfs host scan and terminal visual review are still required to establish host-specific completeness and usability.
 
+
+
+The first layout CI attempt (run 1082) caught a zero-height directory tree at narrow terminal dimensions. The compact breakpoint was corrected to prioritise the directory tree and hide the map pane when width is constrained; the map and tree return side-by-side at wider widths. Run 1089 passed all 252 tests on Python 3.10–3.13, with static checks, compilation and packaging checks successful. The subsequent lazy-tree materialisation change and its expansion regression are on commit `72ecb4aad8b95f4be0fa0eb98715d9503d3e575b`; exact-commit run 1091 is pending.
