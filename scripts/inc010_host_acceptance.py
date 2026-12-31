@@ -52,9 +52,10 @@ def _run_bpftrace_probe() -> dict:
         path.write_bytes(b"\0" * 4096)
         identity = path.stat()
         workload = (
-            "import os, pathlib, sys; p=pathlib.Path(sys.argv[1]); "
-            "p.write_bytes(b'B'*1048576); "
-            "f=p.open('rb'); f.read(); f.close()"
+            "import os, sys; p=sys.argv[1]; "
+            "fd=os.open(p, os.O_WRONLY|os.O_TRUNC); "
+            "os.write(fd, b'B'*1048576); os.fsync(fd); os.close(fd); "
+            "fd=os.open(p, os.O_RDONLY); os.read(fd, 1048576); os.close(fd)"
         )
         baseline_started = time.monotonic()
         baseline_child = subprocess.run(
