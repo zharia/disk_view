@@ -293,7 +293,7 @@ class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
         finally:
             (
                 manager._storage_nodes, manager._roots, manager._partitions,
-                manager._mounts, manager._health_cache,
+                manager._mounts, manager._health_cache, manager._filesystems,
             ) = original
 
 
@@ -307,7 +307,7 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
         manager = disk_tui.device_manager
         original = (
             manager._storage_nodes, manager._roots, manager._partitions,
-            manager._mounts, manager._health_cache,
+            manager._mounts, manager._health_cache, manager._filesystems,
         )
         node = StorageNode(
             id="part:8:99", name="fixture1", path="/dev/fixture1",
@@ -321,6 +321,7 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
         manager._partitions = {}
         manager._mounts = []
         manager._health_cache = {}
+        manager._filesystems = []
         try:
             app = disk_tui.DiskTuiApp()
             with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
@@ -377,7 +378,7 @@ class AnalyticsScreenTests(unittest.IsolatedAsyncioTestCase):
         finally:
             (
                 manager._storage_nodes, manager._roots, manager._partitions,
-                manager._mounts, manager._health_cache,
+                manager._mounts, manager._health_cache, manager._filesystems,
             ) = original
 
 
@@ -391,7 +392,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         manager = disk_tui.device_manager
         original = (
             manager._storage_nodes, manager._roots, manager._partitions,
-            manager._mounts, manager._health_cache,
+            manager._mounts, manager._health_cache, manager._filesystems,
         )
         disk_a = StorageNode(
             id="dev:259:0", name="nvme0n1", path="/dev/nvme0n1",
@@ -430,6 +431,12 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         manager._partitions = {}
         manager._mounts = []
         manager._health_cache = {}
+        manager._filesystems = [FilesystemInfo(
+            identity="uuid:fs-root", uuid="fs-root", filesystem_type="ext4",
+            member_node_ids=[partition.id, duplicate_mount.id],
+            mount_targets=["/", "/bind"], size=1_000_000,
+            used=700_000, available=200_000,
+        )]
         app = disk_tui.DiskTuiApp()
         try:
             sample_at = time.monotonic() + 1_000.0
@@ -486,7 +493,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         finally:
             (
                 manager._storage_nodes, manager._roots, manager._partitions,
-                manager._mounts, manager._health_cache,
+                manager._mounts, manager._health_cache, manager._filesystems,
             ) = original
 
     async def test_missing_counters_keep_independent_coverage_and_no_share(self):
@@ -498,7 +505,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         manager = disk_tui.device_manager
         original = (
             manager._storage_nodes, manager._roots, manager._partitions,
-            manager._mounts, manager._health_cache,
+            manager._mounts, manager._health_cache, manager._filesystems,
         )
         read_only = StorageNode(
             id="dev:8:0", name="sda", path="/dev/sda",
@@ -515,6 +522,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         manager._partitions = {}
         manager._mounts = []
         manager._health_cache = {}
+        manager._filesystems = []
         app = disk_tui.DiskTuiApp()
         try:
             start = time.monotonic() + 1_000.0
@@ -540,7 +548,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         finally:
             (
                 manager._storage_nodes, manager._roots, manager._partitions,
-                manager._mounts, manager._health_cache,
+                manager._mounts, manager._health_cache, manager._filesystems,
             ) = original
 
     async def test_system_overview_navigation_opens_device_detail(self):
@@ -551,7 +559,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         manager = disk_tui.device_manager
         original = (
             manager._storage_nodes, manager._roots, manager._partitions,
-            manager._mounts, manager._health_cache,
+            manager._mounts, manager._health_cache, manager._filesystems,
         )
         node = StorageNode(
             id="dev:8:0", name="sda", path="/dev/sda",
@@ -562,6 +570,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         manager._partitions = {}
         manager._mounts = []
         manager._health_cache = {}
+        manager._filesystems = []
         try:
             app = disk_tui.DiskTuiApp()
             with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
@@ -584,7 +593,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         finally:
             (
                 manager._storage_nodes, manager._roots, manager._partitions,
-                manager._mounts, manager._health_cache,
+                manager._mounts, manager._health_cache, manager._filesystems,
             ) = original
 
 
