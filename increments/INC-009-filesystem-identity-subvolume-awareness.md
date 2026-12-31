@@ -355,3 +355,11 @@ Latest cross-view continuation (CI pending):
 - Analytics projections are now uniquely keyed by canonical filesystem identity even when one block node appears in multiple filesystem records. The aggregate capacity panel explicitly counts unavailable observations and displays representative failure reasons.
 - Added regression coverage for ambiguous-member analytics projection and exact capacity-failure propagation.
 - Current commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`, `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. Exact-commit CI pending.
+
+
+CI findings and corrections for the capacity-status propagation pass:
+
+- Runs 1004–1012 exposed that `StorageNode.capacity_issue` had been used by the new projection logic before the field was added to the model. The field is now explicit on `StorageNode` (commit `3c0c721d523b9760851d879e2b45d495e18cbf98`).
+- Run 1013 then exposed an older assertion that expected the analytics projection ID to be a block-node ID. Analytics now deliberately keys the projection by canonical filesystem identity; the stale assertion was updated to `filesystem:uuid:abc-uuid` (commit `faef10a44aa46f3320f62e6bb005995bddb47447`).
+- The analytics capacity-validity check now excludes numeric values whenever an explicit capacity observation issue exists, and has a direct regression test (`test_analytics_rejects_numeric_capacity_when_observation_is_marked_invalid`).
+- These corrections are awaiting the next exact-commit CI result; earlier passing runs do not cover them.
