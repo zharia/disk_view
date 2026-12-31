@@ -185,7 +185,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
         )
 
     def test_kernel_device_number_is_normalized_to_python_stat_encoding(self):
-        major, minor = 0x1234, 0x123456
+        major, minor = 0xABC, 0x54321
         encoded = (major << 20) | minor
         normalized = _kernel_dev_to_st_dev(encoded)
         self.assertEqual(os.major(normalized), major)
