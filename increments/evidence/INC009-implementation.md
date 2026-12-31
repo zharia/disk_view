@@ -110,7 +110,7 @@ Implementation commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343
 CI findings and corrections for the capacity-status propagation pass:
 
 - Runs 1004–1012 exposed that `StorageNode.capacity_issue` had been used by the new projection logic before the field was added to the model. The field is now explicit on `StorageNode` (commit `3c0c721d523b9760851d879e2b45d495e18cbf98`).
-- Run 1013 then exposed an older assertion that expected the analytics projection ID to be a block-node ID. Analytics now deliberately keys the projection by canonical filesystem identity; the stale assertion was updated to `filesystem:uuid:abc-uuid` (commit `faef10a44aa46f3320f62e6bb005995bddb47447`).
+- Run 1013 then exposed an older assertion that expected the analytics projection ID to be a block-node ID. Analytics now deliberately keys the projection by canonical filesystem identity; the first stale assertion was updated to `filesystem:uuid:abc-uuid` (commit `faef10a44aa46f3320f62e6bb005995bddb47447`). Run 1016 exposed two further assertions for other filesystem identities, now updated to their canonical IDs in commit `80c0651a3282b02e646a647f58402b5592bc843c`.
 - The analytics capacity-validity check now excludes numeric values whenever an explicit capacity observation issue exists, and has a direct regression test (`test_analytics_rejects_numeric_capacity_when_observation_is_marked_invalid`).
 - These corrections are awaiting the next exact-commit CI result; earlier passing runs do not cover them.
 ## 7. Visual and host acceptance
