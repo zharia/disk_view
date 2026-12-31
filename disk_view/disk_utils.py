@@ -830,31 +830,41 @@ class DeviceManager:
             return self._filesystems
 
     def refresh_filesystem_capacity(self):
-        """Refresh mounted filesystem capacity cheaply via statvfs, without rescanning devices."""
+        """Refresh each mounted filesystem identity once via statvfs."""
         updated = 0
         with self._refresh_lock:
+            capacity_by_identity = {}
             for node in self._storage_nodes.values():
                 if not node.mount_points:
                     continue
-                stats = None
-                for target in node.mount_points:
-                    try:
-                        stats = os.statvfs(target)
-                        break
-                    except OSError:
+                identity = (
+                    node.filesystem_uuid.casefold()
+                    if node.filesystem_uuid else f"node:{node.id}"
+                )
+                capacity = capacity_by_identity.get(identity)
+                if capacity is None:
+                    stats = None
+                    for target in node.mount_points:
+                        try:
+                            stats = os.statvfs(target)
+                            break
+                        except OSError:
+                            continue
+                    if stats is None:
                         continue
-                if stats is None:
-                    continue
-                block_bytes = stats.f_frsize or stats.f_bsize
-                total = stats.f_blocks * block_bytes
-                free = stats.f_bfree * block_bytes
-                available = stats.f_bavail * block_bytes
-                used = total - free
-                if (
-                    block_bytes <= 0 or total <= 0 or free < 0
-                    or available < 0 or free > total or available > free
-                ):
-                    continue
+                    block_bytes = stats.f_frsize or stats.f_bsize
+                    total = stats.f_blocks * block_bytes
+                    free = stats.f_bfree * block_bytes
+                    available = stats.f_bavail * block_bytes
+                    used = total - free
+                    if (
+                        block_bytes <= 0 or total <= 0 or free < 0
+                        or available < 0 or free > total or available > free
+                    ):
+                        continue
+                    capacity = (total, free, available, used)
+                    capacity_by_identity[identity] = capacity
+                total, free, available, used = capacity
                 node.filesystem_size = total
                 node.filesystem_used = used
                 node.filesystem_available = available
@@ -869,7 +879,7 @@ class DeviceManager:
                             partition.capacity_issue = ""
                             partition.free_size_str = self._human_bytes(free)
             # Capacity belongs to the filesystem identity, not to each member
-            # device or mount instance. Copy one valid observation only.
+            # device or mount instance. Copy one shared observation only.
             for filesystem in self._filesystems:
                 for member_id in filesystem.member_node_ids:
                     member = self._storage_nodes.get(member_id)
