@@ -289,3 +289,9 @@ disk-view --update
 `--check-update` compares the installed version with the latest stable GitHub release. `--update` downloads the matching wheel and `SHA256SUMS` release asset, verifies the wheel checksum, then invokes pip through the same Python interpreter that runs Disk View. It does not use `sudo`, change environments, or update automatically. It now refuses to invoke pip when running from an externally managed system Python (PEP 668). For a system-Python installation—including the published 0.4.1 release—use the checksum-verifying pipx bootstrap above to move into an isolated environment. Release checks require an internet connection and a published stable GitHub release. The first release can be published from GitHub Actions using the **Publish Release** workflow.
 
 You can also launch it as a Python module with `python -m disk_view`. After installation, the section 1 manual page is available as `man disk-view` where the installer places packaged manual pages. See the [command-line reference](docs/CLI.md) for invocation details and the manual-page installation note.
+## Project support and contribution
+
+- [Troubleshooting](docs/TROUBLESHOOTING.md) covers installation, PEP 668, missing utilities, telemetry and stale information.
+- [Security policy](SECURITY.md) explains private vulnerability reporting and the scope of automated dependency auditing.
+- [Contributor guide](docs/CONTRIBUTING.md) describes the development environment, test commands and storage-safety requirements.
+- [1.0 Golden Path](docs/RELEASE-1.0-PLAN.md) is the authoritative statement of release gates and current acceptance status.
