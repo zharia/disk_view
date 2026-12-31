@@ -165,7 +165,7 @@ Milestones are sequential quality gates. Sprint labels indicate order, not calen
 **M3 acceptance gate**
 - [ ] Filesystems are not represented as partitions or block nodes.
 - [ ] A multi-device filesystem links to every known member without duplicating the filesystem.
-- [ ] One block node can link to multiple filesystems where the observed data supports it.
+- [ ] Conflicting filesystem UUIDs on one block node are not merged into a guessed relationship; the unresolved mount remains separately represented and a discovery warning is surfaced.
 - [ ] Mount instances and subvolumes are navigable under the correct filesystem.
 - [ ] Existing topology navigation and keybindings remain intact.
 - [ ] Unresolved relationships are visible as unresolved, not guessed.
