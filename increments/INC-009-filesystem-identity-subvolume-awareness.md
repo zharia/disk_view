@@ -365,3 +365,11 @@ CI findings and corrections for the capacity-status propagation pass:
 - These corrections are awaiting the next exact-commit CI result; earlier passing runs do not cover them.
 
 The analytics projection now uses `filesystem:<canonical identity>` as its record ID, rather than borrowing the representative block node ID. CI exposed stale expectations for all three fixture identities; these assertions were corrected in commits `faef10a44aa46f3320f62e6bb005995bddb47447` and `80c0651a3282b02e646a647f58402b5592bc843c`. The canonical analytics capacity-validity check also refuses numeric values carrying an explicit observation issue. The latest implementation/test commit `80c0651a3282b02e646a647f58402b5592bc843c` passed [run 1020](https://github.com/zharia/disk_view/actions/runs/52958875815), all four Python versions with 240 tests each, including Ruff and packaging checks. Documentation updates are being verified separately.
+
+Latest mount/scanner continuation (CI pending):
+
+- Partial inventory enrichment no longer overwrites subvolume IDs already parsed from `/proc/self/mountinfo` when the higher-level metadata supplies only a filesystem UUID.
+- If `findmnt` is unavailable but `lsblk` supplies mount points, canonical filesystem records now expose conservative fallback mount instances so the navigator retains selectable roots. Missing mount/subvolume IDs are not fabricated; the scanner obtains them from mountinfo where possible.
+- `scan_directory` now refuses a selected root whose target has multiple mount records, complementing the existing nested stacked-target boundary. This closes the top-level case where the navigator cannot distinguish hidden lower mounts from a path alone.
+- Regressions: `test_partial_inventory_metadata_preserves_mountinfo_subvolume_ids`, `test_lsblk_mount_points_remain_navigable_when_findmnt_is_unavailable`, `test_scan_refuses_selected_root_when_mount_target_is_stacked`.
+- Commits: `0f8c0e0a09e0c661e597091db5f578f3d3237845`, `43de5f13824d06c3879407526655f302cb945f61`, `e46bf0ab488bafb1e5a5934b24ce4a0b085d2428`, `908a9969a3529b1ff65e6618a2a2d04f7e26f739`, `469d9f5fa26a0cb40d0761b373320a5a307d6b4b`, `86ba60104ce00911c8168af6eaeeeec76e58c3eb`. Exact-commit CI pending.
