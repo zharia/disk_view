@@ -198,6 +198,8 @@ class UsageScreen(Screen):
         workspace.styles.height = "1fr"
         if width < 80:
             workspace.styles.layout = "vertical"
+            map_panel.styles.display = "none"
+            tree_panel.styles.display = "block"
             map_panel.styles.width = "100%"
             map_panel.styles.height = 5
             tree_panel.styles.width = "100%"
@@ -209,6 +211,8 @@ class UsageScreen(Screen):
             tree.styles.height = "1fr"
         else:
             workspace.styles.layout = "horizontal"
+            map_panel.styles.display = "block"
+            tree_panel.styles.display = "block"
             map_panel.styles.width = "1fr"
             map_panel.styles.height = "1fr"
             tree_panel.styles.width = 42
