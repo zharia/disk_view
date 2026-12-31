@@ -22,15 +22,15 @@
 
 ## Verification
 
-Exact-commit GitHub Actions run [1167](https://github.com/zharia/disk_view/actions/runs/53042684567) passed on commit `09de9fd475cf56b7700601c2951d6968e4af15db`: all 261 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; virtual-environment and pipx installation checks; and dependency audit. No application code changed after the tested commit; subsequent changes are documentation-only.
+Exact-commit GitHub Actions run [1228](https://github.com/zharia/disk_view/actions/runs/53044706064) passed on commit `06be10fca0626a9b32aad3e4872b7306b25ef5da`: all 270 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; virtual-environment and pipx installation checks; and dependency audit. This run includes the volatile-only store, mount-boundary handling, device identity normalization, asynchronous observer lifecycle, adjustable controls, operation-rate presentation and parser regression tests.
 
 ## Outstanding acceptance
 
-1. Live bpftrace compilation and operation on a supported host; verify privilege and kernel requirements.
-2. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and overhead measurements.
-3. Rename/replacement/inode-reuse identity validation; generation identifiers remain a known gap.
-4. Real Btrfs subvolume and nested mount boundary validation.
-5. TUI visual review at narrow and wide terminal sizes and worker shutdown testing.
-6. Narrow/wide terminal review, live worker shutdown validation, real-host tracing and performance acceptance, and independent review. Persistent export is excluded by design.
+1. Live bpftrace attachment and file/process attribution on a supported host; verify kernel tracepoint/BTF and privilege requirements.
+2. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and CPU/memory overhead measurements.
+3. Host validation of rename/replacement/inode reuse and Btrfs cross-subvolume attribution; device+inode generation remains a known identity limitation.
+4. Real Btrfs subvolume and nested-mount boundary validation on supported filesystems.
+5. Narrow/wide terminal visual review and live worker shutdown validation.
+6. Independent source review and host performance evidence. Persistent export is excluded by design.
 
 No live-host or independent-review acceptance is claimed.
