@@ -167,6 +167,26 @@ class UsageScreen(Screen):
         self._start_scan()
 
     def on_resize(self, event):
+        try:
+            workspace = self.query_one("#usage-workspace", Horizontal)
+            canvas = self.query_one("#usage-map", Static)
+            tree = self.query_one("#usage-tree", Tree)
+        except Exception:
+            return
+        if event.size.width < 80:
+            workspace.styles.layout = "vertical"
+            canvas.styles.width = "100%"
+            canvas.styles.height = 5
+            canvas.styles.margin = 0
+            tree.styles.width = "100%"
+            tree.styles.height = "1fr"
+        else:
+            workspace.styles.layout = "horizontal"
+            canvas.styles.width = "1fr"
+            canvas.styles.height = "1fr"
+            canvas.styles.margin_right = 1
+            tree.styles.width = 36
+            tree.styles.height = "1fr"
         self.call_after_refresh(self.refresh_treemap)
 
     def _start_scan(self):
@@ -301,7 +321,7 @@ class UsageScreen(Screen):
             f"{share:.1f}% of scanned root"
         )
         self.query_one("#usage-breadcrumb", Static).update(
-            f"{view_entry.path}  ·  {len(entries):,} immediate entries\\n{selection_label}"
+            f"{view_entry.name}  ·  {len(entries):,} entries  ·  {selection_label}"
         )
 
     def _walk_entries(self, root):
