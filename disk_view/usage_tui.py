@@ -6,7 +6,7 @@ from rich.style import Style
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal
+from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static, Tree
 
@@ -162,17 +162,21 @@ class UsageScreen(Screen):
         subvolume = metadata.get("subvolume_id")
         subvolume_label = f"  ·  subvolume {subvolume}" if subvolume is not None else ""
         yield Static(
-            f"FILESYSTEM MAP  ·  {self.mount_path}  ·  {identity}{subvolume_label}",
+            f"FILESYSTEM USAGE  ·  {self.mount_path}  ·  {identity}{subvolume_label}",
             id="usage-heading",
         )
-        yield Static("Scanning directory hierarchy…", id="usage-summary")
-        yield Static("Rectangle area uses reported allocated blocks, not unique physical extents; Btrfs snapshots/reflinks may share storage.",
-                     id="usage-breadcrumb")
+        yield Static("Preparing a complete directory inventory…", id="usage-summary")
+        yield Static("ALLOCATED SPACE  ·  Treemap area represents allocated blocks. Btrfs snapshots and reflinks can share physical extents; this is not unique physical consumption.", id="usage-breadcrumb")
         with Horizontal(id="usage-workspace"):
-            yield Static("Waiting for scan…", id="usage-map", markup=False)
-            yield Tree("Directory contents", id="usage-tree")
-        yield Static("j/k select  ·  Enter expand/collapse  ·  Home root  ·  r rescan  ·  c cancel",
-                     id="usage-status")
+            with Vertical(id="usage-map-panel"):
+                yield Static("SPACE MAP  ·  Largest items first", classes="usage-panel-heading")
+                yield Static("Waiting for scan…", id="usage-map", markup=False)
+            with Vertical(id="usage-tree-panel"):
+                yield Static("DIRECTORY BREAKDOWN", classes="usage-panel-heading")
+                yield Tree("Selected mount root", id="usage-tree")
+        yield Static("No scan results yet.", id="usage-details")
+        yield Static("No scan issues reported.", id="usage-issues")
+        yield Static("j/k navigate  ·  Enter expand/collapse  ·  Home root  ·  r rescan  ·  c cancel", id="usage-status")
         yield Footer()
 
     def on_mount(self):
@@ -192,7 +196,7 @@ class UsageScreen(Screen):
         if width < 80:
             workspace.styles.layout = "vertical"
             canvas.styles.width = "100%"
-            canvas.styles.height = 5
+            canvas.styles.height = 8
             canvas.styles.margin = 0
             tree.styles.width = "100%"
             tree.styles.height = "1fr"
@@ -200,8 +204,8 @@ class UsageScreen(Screen):
             workspace.styles.layout = "horizontal"
             canvas.styles.width = "1fr"
             canvas.styles.height = "1fr"
-            canvas.styles.margin = 1
-            tree.styles.width = 36
+            canvas.styles.margin = 0
+            tree.styles.width = 42
             tree.styles.height = "1fr"
         self.call_after_refresh(self.refresh_treemap)
 
@@ -212,6 +216,10 @@ class UsageScreen(Screen):
         scan_event = threading.Event()
         self._cancel_event = scan_event
         self.query_one("#usage-status", Static).update("Scanning…  Press C to cancel.")
+        self.query_one("#usage-summary", Static).update("Scanning the selected mount root…")
+        self.query_one("#usage-map", Static).update("Enumerating directories and files…")
+        self.query_one("#usage-details", Static).update("Live scan metrics will appear here.")
+        self.query_one("#usage-issues", Static).update("Checking for unreadable paths and excluded mountpoints…")
         self._scan_worker = self.run_worker(
             lambda: self._scan(self.mount_path, scan_event, self.mount_metadata),
             thread=True, exclusive=True,
@@ -219,10 +227,10 @@ class UsageScreen(Screen):
 
     def _scan(self, mount_path, scan_event, mount_metadata=None):
         return scan_directory(
-            mount_path, cancel_event=scan_event, max_entries=50000,
+            mount_path, cancel_event=scan_event,
             mount_metadata=mount_metadata,
-            progress_callback=lambda files, directories: self._report_progress(
-                scan_event, files, directories
+            progress_detail_callback=lambda files, directories, entries, path: self._report_progress_detail(
+                scan_event, files, directories, entries, path
             ),
         )
 
@@ -231,17 +239,23 @@ class UsageScreen(Screen):
         if self._scan_worker is not None and not self._scan_worker.is_finished:
             self._scan_worker.cancel()
 
-    def _report_progress(self, scan_event, files, directories):
+    def _report_progress_detail(self, scan_event, files, directories, entries, path):
         try:
-            self.app.call_from_thread(self._set_progress, scan_event, files, directories)
+            self.app.call_from_thread(
+                self._set_progress_detail, scan_event, files, directories, entries, path
+            )
         except RuntimeError:
             pass
 
-    def _set_progress(self, scan_event, files, directories):
+    def _set_progress_detail(self, scan_event, files, directories, entries, path):
         if scan_event is not self._cancel_event:
             return
+        self.query_one("#usage-summary", Static).update(
+            f"SCANNING  ·  {entries:,} entries examined  ·  {files:,} files counted  ·  {directories:,} directories visited"
+        )
+        self.query_one("#usage-details", Static).update(f"Current directory: {path}")
         self.query_one("#usage-status", Static).update(
-            f"Scanning… {files:,} files · {directories:,} directories · press C to cancel"
+            "Scan in progress — results are being accumulated. Press C to cancel; R to restart."
         )
 
     def on_worker_state_changed(self, event):
@@ -265,14 +279,41 @@ class UsageScreen(Screen):
             f"{root.file_count:,} files  ·  {root.directory_count:,} directories"
         )
         self.query_one("#usage-summary", Static).update(summary)
-        status = (
-            f"{result.scanned_files:,} files scanned · {result.scanned_directories:,} directories"
-            f" · {len(result.issues)} unreadable paths · {len(result.skipped_mounts)} nested mounts skipped"
+        elapsed = f"{result.elapsed_seconds:,.1f}s"
+        completion = "COMPLETE" if not result.cancelled and not result.truncated and not result.issues and not result.skipped_mounts else "PARTIAL / REQUIRES REVIEW"
+        self.query_one("#usage-summary", Static).update(
+            f"{completion}  ·  {result.entries_seen:,} entries examined  ·  "
+            f"{result.scanned_files:,} files  ·  {result.scanned_directories:,} directories  ·  {elapsed}"
         )
+        self.query_one("#usage-details", Static).update(
+            f"SCANNED ROOT  {root.path}\n"
+            f"ALLOCATED  {_fmt(root.allocated_bytes)}     APPARENT  {_fmt(root.apparent_bytes)}\n"
+            f"CONTENTS  {root.file_count:,} files     {root.directory_count:,} directories"
+        )
+        issue_lines = []
+        if result.skipped_mounts:
+            issue_lines.append(f"EXCLUDED MOUNTPOINTS ({len(result.skipped_mounts)}):")
+            issue_lines.extend(f"  • {path}" for path in result.skipped_mounts[:5])
+            if len(result.skipped_mounts) > 5:
+                issue_lines.append(f"  • … and {len(result.skipped_mounts) - 5} more")
+        if result.issues:
+            issue_lines.append(f"UNREADABLE / CHANGED PATHS ({len(result.issues)}):")
+            issue_lines.extend(f"  • {issue.path}: {issue.message}" for issue in result.issues[:5])
+            if len(result.issues) > 5:
+                issue_lines.append(f"  • … and {len(result.issues) - 5} more")
         if result.cancelled:
-            status += " · CANCELLED — partial results"
+            issue_lines.insert(0, "CANCELLED — displayed totals are incomplete.")
         if result.truncated:
-            status += " · ENTRY LIMIT REACHED — partial results"
+            issue_lines.insert(0, "ENTRY LIMIT REACHED — displayed totals are incomplete.")
+        self.query_one("#usage-issues", Static).update(
+            "\n".join(issue_lines) if issue_lines else "No unreadable paths or excluded nested mounts were reported."
+        )
+        status = (
+            f"{result.entries_seen:,} entries examined  ·  {len(result.issues)} issues  ·  "
+            f"{len(result.skipped_mounts)} excluded mountpoints  ·  elapsed {elapsed}"
+        )
+        if result.cancelled or result.truncated or result.issues or result.skipped_mounts:
+            status = "REVIEW SCAN COMPLETENESS  ·  " + status
         self.query_one("#usage-status", Static).update(status)
         tree.focus()
         self.refresh_treemap()
@@ -338,7 +379,7 @@ class UsageScreen(Screen):
             f"{share:.1f}% of scanned root"
         )
         self.query_one("#usage-breadcrumb", Static).update(
-            f"{view_entry.name}  ·  {len(entries):,} entries  ·  {selection_label}"
+            f"{view_entry.name}  ·  {len(entries):,} immediate entries  ·  {selection_label}"
         )
 
     def _walk_entries(self, root):
