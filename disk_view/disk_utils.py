@@ -506,8 +506,13 @@ class DeviceManager:
             if current is None:
                 current = FilesystemInfo(
                     identity=identity,
-                    identity_source=(node.filesystem_uuid_source if uuid else "block-source"),
-                    identity_sources=([node.filesystem_uuid_source] if uuid else ["block-source"]),
+                    identity_source=(
+                        node.filesystem_uuid_source if uuid and node.filesystem_uuid_source != "unknown"
+                        else "uuid" if uuid else "block-source"
+                    ),
+                    identity_sources=([
+                        node.filesystem_uuid_source if node.filesystem_uuid_source != "unknown" else "uuid"
+                    ] if uuid else ["block-source"]),
                     source=node.path, sources=[], member_node_ids=[],
                     filesystem_type=fstype, version=node.filesystem_version,
                     label=node.filesystem_label, uuid=uuid,
@@ -517,8 +522,12 @@ class DeviceManager:
                 filesystems[identity] = current
             if node.path and node.path not in current.sources:
                 current.sources.append(node.path)
-            if node.filesystem_uuid_source and node.filesystem_uuid_source not in current.identity_sources:
-                current.identity_sources.append(node.filesystem_uuid_source)
+            node_uuid_source = (
+                node.filesystem_uuid_source if node.filesystem_uuid_source != "unknown"
+                else "uuid" if node.filesystem_uuid else ""
+            )
+            if node_uuid_source and node_uuid_source not in current.identity_sources:
+                current.identity_sources.append(node_uuid_source)
             if node.id not in current.member_node_ids:
                 current.member_node_ids.append(node.id)
             if current.filesystem_type == "unknown" and fstype != "unknown":
