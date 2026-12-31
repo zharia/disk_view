@@ -497,6 +497,7 @@ kprobe:vfs_write
                 if (
                     check.returncode != 0
                     and "usage:" in detail.lower()
+                    and "examples:" in detail.lower()
                 ):
                     check = subprocess.run(
                         [self.executable, "-d", "-e", script],
