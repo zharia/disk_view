@@ -753,7 +753,7 @@ class DiskTuiApp(App):
             else:
                 pending = list(self._children.get(disk.id, []))
             seen = set()
-            seen_filesystem_cards = set()
+            seen_filesystem_cards = {}
             while pending:
                 identity = pending.pop(0)
                 if identity in seen or identity not in nodes or identity not in visible:
@@ -766,10 +766,22 @@ class DiskTuiApp(App):
                     filesystem_identity and node.filesystem_type != "unknown"
                     and filesystem_identity in seen_filesystem_cards
                 ):
+                    first_member = seen_filesystem_cards[filesystem_identity]
+                    cards.append(Panel(
+                        Text(
+                            f"Member of filesystem {filesystem_identity}\\n"
+                            f"Filesystem capacity is shown with {first_member}; "
+                            "this member is not counted again.",
+                            style="dim",
+                        ),
+                        title="FILESYSTEM MEMBER",
+                        border_style="grey50",
+                        padding=(0, 1),
+                    ))
                     pending.extend(sorted(children, key=lambda child_id: self._sort_key(child_id, sort_mode)))
                     continue
                 if filesystem_identity and node.filesystem_type != "unknown":
-                    seen_filesystem_cards.add(filesystem_identity)
+                    seen_filesystem_cards[filesystem_identity] = node.path or node.name
                 if node.is_partition or node.filesystem_type != "unknown" or not children:
                     visual_ids.append(identity)
                     label = node.filesystem_label or node.partition_label or node.name
