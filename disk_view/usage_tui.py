@@ -143,17 +143,21 @@ class UsageScreen(Screen):
         Binding("home", "select_root", "Root"),
     ]
 
-    def __init__(self, mount_path, mount_metadata=None):
+    def __init__(self, mount_path, mount_metadata=None, mount_id=None):
         super().__init__()
         self.mount_path = mount_path
         self.mount_metadata = mount_metadata or {}
+        self.mount_id = mount_id
         self._cancel_event = threading.Event()
         self._scan_worker = None
         self._root_entry = None
 
     def compose(self) -> ComposeResult:
         yield Header()
-        metadata = self.mount_metadata.get(self.mount_path, {})
+        metadata = (
+            self.mount_metadata.get(f"mount_id:{self.mount_id}")
+            or self.mount_metadata.get(self.mount_path, {})
+        )
         identity = metadata.get("uuid") or "filesystem UUID unavailable"
         subvolume = metadata.get("subvolume_id")
         subvolume_label = f"  ·  subvolume {subvolume}" if subvolume is not None else ""
