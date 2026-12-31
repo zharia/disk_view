@@ -2528,7 +2528,14 @@ class DiskTuiApp(App):
             self.notify("No mounted root is available for the selected filesystem.",
                         title="Filesystem usage", severity="warning")
             return
-        if len(mounts) > 1 or len(targets) > 1:
+        stacked_targets = {
+            target for target in targets
+            if sum(
+                1 for filesystem in device_manager.filesystems
+                for mount in filesystem.mounts if mount.target == target
+            ) > 1
+        }
+        if len(mounts) > 1 or len(targets) > 1 or stacked_targets:
             self.notify(
                 "This filesystem has multiple mount instances or roots. Choose the intended mount/subvolume in the filesystem navigator.",
                 title="Filesystem usage", severity="information",
