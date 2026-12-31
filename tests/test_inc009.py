@@ -359,6 +359,29 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertIsNone(node.filesystem_used)
         self.assertIsNone(node.filesystem_available)
 
+    def test_discovery_does_not_enrich_block_node_from_conflicting_source_aliases(self):
+        node = self.node("node-a", "/dev/sda2", "")
+        mounts = [
+            MountInstance(
+                source="/dev/sda2", target="/mnt/first",
+                filesystem_type="ext4", uuid="first-fs",
+            ),
+            MountInstance(
+                source="sda2", target="/mnt/second",
+                filesystem_type="xfs", uuid="second-fs",
+            ),
+        ]
+        self.manager._reconcile_mounts({node.id: node}, mounts)
+        self.assertEqual(node.filesystem_uuid, "")
+        self.assertEqual(node.mount_points, [])
+        self.assertTrue(any("Ambiguous mount source" in warning
+                            for warning in self.manager.warnings))
+
+        filesystems = self.manager._build_filesystems({node.id: node}, mounts)
+        self.assertEqual(len(filesystems), 2)
+        self.assertTrue(all(not item.member_node_ids for item in filesystems))
+        self.assertEqual({item.uuid for item in filesystems}, {"first-fs", "second-fs"})
+
     def test_findmnt_metadata_populates_mount_and_subvolume_identity(self):
         payload = {
             "filesystems": [{
