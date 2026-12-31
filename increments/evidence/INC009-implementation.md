@@ -1,6 +1,6 @@
 # INC-009 — Implementation evidence packet
 
-**Evidence status:** Capacity propagation, canonical analytics identity and unavailable-capacity presentation passed on commit `80c0651a3282b02e646a647f58402b5592bc843c` (run 1020; 240 tests on each Python version). Latest mountinfo/fallback-root hardening is awaiting exact-commit CI. Live-host and terminal acceptance remain outstanding.  
+**Evidence status:** Capacity propagation, canonical analytics identity and unavailable-capacity presentation passed on commit `80c0651a3282b02e646a647f58402b5592bc843c` (run 1020; 240 tests on each Python version). Latest mountinfo/fallback-root hardening and topology/partition capacity-status propagation passed run 1037 (244 tests on each Python version). Live-host and terminal acceptance remain outstanding.  
 **Last fully verified implementation/test commit:** `80c0651a3282b02e646a647f58402b5592bc843c`  
 **CI run:** [Tests — run 1020](https://github.com/zharia/disk_view/actions/runs/52958875815) — all four Python jobs passed, 240 tests per job; Ruff, compile and package checks passed  
 **Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
@@ -114,7 +114,7 @@ CI findings and corrections for the capacity-status propagation pass:
 - The analytics capacity-validity check now excludes numeric values whenever an explicit capacity observation issue exists, and has a direct regression test (`test_analytics_rejects_numeric_capacity_when_observation_is_marked_invalid`).
 - These corrections are awaiting the next exact-commit CI result; earlier passing runs do not cover them.
 
-## 7. Partial mount metadata and no-findmnt navigator fallback — exact-commit CI pending
+## 7. Partial mount metadata and no-findmnt navigator fallback — verified by run 1037
 
 A further scanner audit found that inventory metadata with a UUID but no subvolume ID overwrote a valid `subvolid` parsed directly from `/proc/self/mountinfo` with `None`. Metadata enrichment now fills only values that are actually supplied; kernel mountinfo subvolume identity remains authoritative when the higher-level inventory is partial. Regression: `test_partial_inventory_metadata_preserves_mountinfo_subvolume_ids`.
 
@@ -122,7 +122,7 @@ When `findmnt` is unavailable and `lsblk` still supplies mount points, `_build_f
 
 Stacked mount protection now also applies to the selected scan root, not only nested mount targets. If `/proc/self/mountinfo` reports multiple instances at the selected path, `scan_directory` rejects the scan with an explicit error rather than silently scanning the visible top mount. Regression: `test_scan_refuses_selected_root_when_mount_target_is_stacked`.
 
-Implementation commits: `0f8c0e0a09e0c661e597091db5f578f3d3237845`, `43de5f13824d06c3879407526655f302cb945f61`, `e46bf0ab488bafb1e5a5934b24ce4a0b085d2428`. Test commits: `908a9969a3529b1ff65e6618a2a2d04f7e26f739`, `469d9f5fa26a0cb40d0761b373320a5a307d6b4b`, `86ba60104ce00911c8168af6eaeeeec76e58c3eb`. Exact-commit CI pending.
+Implementation commits: `0f8c0e0a09e0c661e597091db5f578f3d3237845`, `43de5f13824d06c3879407526655f302cb945f61`, `e46bf0ab488bafb1e5a5934b24ce4a0b085d2428`. Test commits: `908a9969a3529b1ff65e6618a2a2d04f7e26f739`, `469d9f5fa26a0cb40d0761b373320a5a307d6b4b`, `86ba60104ce00911c8168af6eaeeeec76e58c3eb`. These implementation and regression changes passed [Tests — run 1037](https://github.com/zharia/disk_view/actions/runs/52959987305): all four Python jobs, 244 tests each, with Ruff and packaging checks successful.
 
 The latest presentation pass also wires `StorageNode.capacity_issue` into the shared `filesystem_capacity_validation_error` path. The topology detail panel and visual usage validation now show the exact observation failure instead of replacing it with a generic missing-capacity message. The failed-refresh regression additionally asserts that the same reason reaches `PartitionInfo`. Tests: `test_capacity_validation_prefers_explicit_observation_failure` and the extended `test_failed_capacity_refresh_invalidates_stale_filesystem_and_member_values`. Commits: `4d77f7d84c5ca5bf752dd0aa38f40bfde9973cc5`, `8e09de36b551b54f2d3d5b546fbd3fbbd2060c9e`, `3d5e650e30bda8751c834f064cb341729713c3c9`. Exact-commit CI pending.
 ## 8. Visual and host acceptance
