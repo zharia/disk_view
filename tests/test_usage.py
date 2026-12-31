@@ -121,6 +121,25 @@ class UsageScannerTests(unittest.TestCase):
         self.assertEqual(result.root.apparent_bytes, 0)
         self.assertEqual(result.skipped_mounts, [str(nested)])
 
+    def test_btrfs_mount_metadata_from_filesystem_inventory_enables_safe_subvolume_traversal(self):
+        nested = self.root / "home"
+        nested.mkdir()
+        (nested / "profile").write_bytes(b"x" * 123)
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1", "super_options": "rw,subvolid=5"},
+            11: {"major_minor": "0:43", "root": "/@home", "target": str(nested),
+                 "filesystem_type": "btrfs", "source": "/dev/sdb1", "super_options": "rw,subvolid=256"},
+        }
+        metadata = {
+            str(self.root): {"uuid": "shared-filesystem-uuid", "subvolume_id": 5},
+            str(nested): {"uuid": "shared-filesystem-uuid", "subvolume_id": 256},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), patch("disk_view.usage._fd_mount_id", side_effect=[10, 11]):
+            result = scan_directory(self.root, mount_points={str(nested)}, mount_metadata=metadata)
+        self.assertEqual(result.root.apparent_bytes, 123)
+        self.assertEqual(result.skipped_mounts, [])
+
     def test_btrfs_mounts_with_only_matching_major_minor_are_not_assumed_same_filesystem(self):
         nested = self.root / "home"
         nested.mkdir()
