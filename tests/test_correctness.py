@@ -82,6 +82,23 @@ class DeviceManagerTests(unittest.TestCase):
         self.assertIsNone(part.used_size)
         self.assertIn("exceeds total", part.capacity_warning)
 
+    def test_partition_projection_does_not_resample_filesystem_capacity(self):
+        manager = DeviceManager()
+        node = StorageNode(
+            id="dev:8:1", name="sda1", path="/dev/sda1", node_type="part",
+            filesystem_type="ext4", filesystem_size=1000,
+            filesystem_used=700, filesystem_available=250,
+            mount_points=["/mnt/data", "/mnt/alternate"],
+        )
+        with patch("disk_view.disk_utils.os.statvfs", side_effect=AssertionError(
+            "Partition projection must not independently sample statvfs"
+        )):
+            part = manager._partition_from_node(node, "sda")
+        self.assertEqual(part.filesystem_size, 1000)
+        self.assertEqual(part.free_size, 300)
+        self.assertEqual(part.available_size, 250)
+        self.assertEqual(part.mount_points, ["/mnt/data", "/mnt/alternate"])
+
     def test_mount_targets_parses_multiple_mounts(self):
         class Runner:
             def __call__(self, *args, **kwargs):
