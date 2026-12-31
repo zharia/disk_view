@@ -286,9 +286,7 @@ Tree > .tree--cursor {
 
 
 #usage-heading {
-    height: auto;
-    min-height: 3;
-    max-height: 5;
+    height: 3;
     padding: 1 2;
     background: $surface-overview;
     color: $text-overview;
@@ -296,22 +294,53 @@ Tree > .tree--cursor {
     overflow-x: auto;
 }
 
-#usage-status {
-    height: auto;
-    min-height: 2;
+#usage-summary {
+    height: 2;
     padding: 0 2;
-    color: $text-secondary;
     background: $surface-toolbar;
+    color: $text-high;
+    text-style: bold;
+}
+
+#usage-breadcrumb {
+    height: 2;
+    padding: 0 2;
+    background: $surface-panel;
+    color: $text-secondary;
+}
+
+#usage-workspace {
+    height: 1fr;
+    layout: horizontal;
+    padding: 1;
+}
+
+#usage-map {
+    width: 1fr;
+    height: 1fr;
+    margin-right: 1;
+    padding: 0;
+    border: round $accent;
+    background: $surface-panel;
+    color: $text-primary;
+    overflow: hidden;
 }
 
 #usage-tree {
+    width: 36;
     height: 1fr;
-    margin: 1;
     padding: 0 1;
     border: round $accent;
     background: $surface-panel;
     color: $text-primary;
     overflow: auto;
+}
+
+#usage-status {
+    height: 2;
+    padding: 0 2;
+    color: $text-secondary;
+    background: $surface-toolbar;
 }
 
 
