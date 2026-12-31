@@ -283,7 +283,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
         observer.executable = "/usr/bin/bpftrace"
         observer.process = None
         unsupported = subprocess.CompletedProcess(
-            args=[], returncode=1, stdout="USAGE: bpftrace [options]",
+            args=[], returncode=1, stdout="USAGE: bpftrace [options]\nEXAMPLES: bpftrace -l",
             stderr="unknown option --dry-run",
         )
         compiled = subprocess.CompletedProcess(
