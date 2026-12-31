@@ -56,6 +56,8 @@ class FileMonitorScreen(Screen):
         self._sample_cancel = threading.Event()
         self._observer = None
         self._observer_worker = None
+        self._observer_starting = False
+        self._observer_start_cancelled = False
         self._activity_lock = threading.Lock()
         self._activity = {}
         self._monitored_identities = set()
@@ -310,25 +312,63 @@ class FileMonitorScreen(Screen):
         self.query_one("#file-monitor-status", Static).update(state)
 
     def action_toggle_activity(self):
-        if self._observer is not None:
-            self._stop_observer()
-            self.query_one("#file-monitor-activity", Static).update("VFS activity observer stopped.")
-            return
-        try:
-            self._observer = BpftraceObserver()
-            process = self._observer.start()
-        except (RuntimeError, OSError) as exc:
-            self._observer = None
+        if self._observer_starting:
+            self._observer_start_cancelled = True
             self.query_one("#file-monitor-activity", Static).update(
-                f"VFS activity unavailable: {exc}. Growth monitoring remains available."
+                "Observer startup cancellation requested…"
             )
             return
+        if self._observer is not None:
+            observer, self._observer = self._observer, None
+            self.run_worker(observer.stop, thread=True, exclusive=False)
+            self.query_one("#file-monitor-activity", Static).update(
+                "VFS activity observer stopping…"
+            )
+            return
+        self._observer_starting = True
+        self._observer_start_cancelled = False
+        self.query_one("#file-monitor-activity", Static).update(
+            "Checking bpftrace support and compiling probes…"
+        )
+        self.run_worker(self._start_observer, thread=True, exclusive=False)
+
+    def _start_observer(self):
+        observer = None
+        try:
+            observer = BpftraceObserver()
+            process = observer.start()
+            self.app.call_from_thread(self._observer_started, observer, process)
+        except (RuntimeError, OSError) as exc:
+            if observer is not None:
+                observer.stop()
+            try:
+                self.app.call_from_thread(self._observer_start_failed, str(exc))
+            except RuntimeError:
+                pass
+
+    def _observer_started(self, observer, process):
+        if self._closed or self._observer_start_cancelled:
+            self._observer_starting = False
+            self.run_worker(observer.stop, thread=True, exclusive=False)
+            if not self._closed:
+                self.query_one("#file-monitor-activity", Static).update(
+                    "VFS observer startup cancelled."
+                )
+            return
+        self._observer_starting = False
+        self._observer = observer
         self.query_one("#file-monitor-activity", Static).update(
             "VFS observer active: requested VFS bytes for files in the selected root, by process. "
             "New files appear after a complete sample; not physical I/O."
         )
         self._observer_worker = self.run_worker(
             lambda: self._read_activity(process), thread=True, exclusive=False
+        )
+
+    def _observer_start_failed(self, message):
+        self._observer_starting = False
+        self.query_one("#file-monitor-activity", Static).update(
+            f"VFS activity unavailable: {message}. Growth monitoring remains available."
         )
 
     def _read_activity(self, process):
