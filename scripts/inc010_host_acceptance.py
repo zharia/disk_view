@@ -402,9 +402,37 @@ def _run_multidevice_btrfs_probe() -> dict:
                 subprocess.run(["losetup", "-d", device], check=False, timeout=10)
 
 
+def _run_large_tree_probe() -> dict:
+    with tempfile.TemporaryDirectory(prefix="disk-view-inc010-large-tree-") as directory:
+        root = Path(directory)
+        for directory_index in range(100):
+            child = root / f"directory-{directory_index:03d}"
+            child.mkdir()
+            for file_index in range(100):
+                (child / f"file-{file_index:03d}.dat").write_bytes(b"x" * 64)
+
+        before = _proc_metrics(os.getpid())
+        started = time.monotonic()
+        samples, status = sample_filesystem(root, max_files=10_000)
+        elapsed = time.monotonic() - started
+        after = _proc_metrics(os.getpid())
+        if (not status["complete"] or status["truncated"] or
+                len(samples) != 10_000 or status["files_seen"] != 10_000):
+            raise RuntimeError(
+                f"10,000-file inventory incomplete: count={len(samples)}, status={status}"
+            )
+        return {
+            "status": "PASS",
+            "files": len(samples),
+            "elapsed_seconds": round(elapsed, 3),
+            "rss_kib_before_after": [before["rss_kib"], after["rss_kib"]],
+            "cpu_ticks_before_after": [before["cpu_ticks"], after["cpu_ticks"]],
+        }
+
+
 def main() -> int:
     results = {}
-    for name, probe in (("bpftrace", _run_bpftrace_probe), ("btrfs", _run_btrfs_probe), ("btrfs_multi_device", _run_multidevice_btrfs_probe)):
+    for name, probe in (("bpftrace", _run_bpftrace_probe), ("btrfs", _run_btrfs_probe), ("btrfs_multi_device", _run_multidevice_btrfs_probe), ("large_tree", _run_large_tree_probe)):
         try:
             results[name] = probe()
         except Exception as exc:  # host evidence must preserve the actual failure
