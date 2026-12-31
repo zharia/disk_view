@@ -381,6 +381,51 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app.rebuilt_node_id, "node-a")
             self.assertNotIsInstance(app.screen, FilesystemScreen)
 
+    async def test_multi_device_backing_navigation_requires_member_selection(self):
+        first = self._node_for_navigation("node-a", "/dev/sda2")
+        second = self._node_for_navigation("node-b", "/dev/sdb2")
+        filesystem = FilesystemInfo(
+            identity="uuid:fs-uuid", uuid="fs-uuid", filesystem_type="btrfs",
+            member_node_ids=["node-a", "node-b"],
+        )
+
+        class Harness(App):
+            selected_node_id = None
+            rebuilt_node_id = None
+
+            def compose(self) -> ComposeResult:
+                yield Static("Harness")
+
+            def _rebuild_topology(self, preferred_id=None):
+                self.rebuilt_node_id = preferred_id
+
+        app = Harness()
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.push_screen(FilesystemScreen(
+                [filesystem], {"node-a": first, "node-b": second},
+            ))
+            await pilot.pause()
+            tree = app.screen.query_one("#filesystem-tree", Tree)
+            fs_node = tree.root.children[0]
+            tree.move_cursor(fs_node)
+            app.screen.action_backing_device()
+            await pilot.pause()
+            self.assertIsInstance(app.screen, FilesystemScreen)
+            backing_group = fs_node.children[-1]
+            self.assertEqual(len(backing_group.children), 2)
+            tree.move_cursor(backing_group.children[1])
+            app.screen.action_backing_device()
+            await pilot.pause()
+            self.assertEqual(app.selected_node_id, "node-b")
+            self.assertEqual(app.rebuilt_node_id, "node-b")
+
+    @staticmethod
+    def _node_for_navigation(identity, path):
+        return StorageNode(
+            id=identity, name=path.rsplit("/", 1)[-1], path=path,
+            node_type="part", filesystem_type="btrfs", filesystem_uuid="fs-uuid",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
