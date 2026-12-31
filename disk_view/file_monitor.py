@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import os
+import re
 from pathlib import Path
 import shutil
 from statistics import median
@@ -413,9 +414,11 @@ tracepoint:vfs:vfs_write
         if check.returncode != 0:
             detail = (check.stderr or check.stdout or "unknown compiler error").strip()
             raise RuntimeError(f"bpftrace probe compilation failed: {detail[-800:]}")
+        # Merge diagnostics into the event stream. A separately piped stderr
+        # that is not drained can fill and deadlock the observer under warnings.
         self.process = subprocess.Popen(
             [self.executable, "-q", "-e", self.SCRIPT],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         return self.process
 
     def stop(self):
@@ -429,6 +432,24 @@ tracepoint:vfs:vfs_write
             self.process.kill()
             self.process.wait(timeout=3)
         self.process = None
+
+    @staticmethod
+    def parse_diagnostic_line(line: str) -> dict | None:
+        """Recognise bounded bpftrace warnings and explicit lost-event reports."""
+        message = "".join(
+            character if character.isprintable() else "?"
+            for character in line.strip()
+        )
+        if not message:
+            return None
+        lost = re.search(r"\b(?:lost|dropped)\s+(\d+)\s+events?\b",
+                         message, flags=re.IGNORECASE)
+        if lost:
+            return {"lost_events": int(lost.group(1)), "message": message[:240]}
+        if re.search(r"\b(error|warning|failed|denied|unsupported)\b",
+                     message, flags=re.IGNORECASE):
+            return {"lost_events": 0, "message": message[:240]}
+        return None
 
     @staticmethod
     def parse_line(line: str) -> ActivityRecord | None:

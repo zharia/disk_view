@@ -64,6 +64,8 @@ class FileMonitorScreen(Screen):
         self._activity = {}
         self._monitored_identities = set()
         self._activity_dropped = 0
+        self._observer_lost_events = 0
+        self._observer_diagnostics = []
         self._growth_alert_bytes_per_second = 100 * 1024 * 1024 / 3600
         self._activity_alert_bytes_per_second = 50 * 1024 * 1024
         self._memory_limits = tuple(sorted({25_000, 50_000, 100_000, 200_000, self._store.max_total_samples}))
@@ -395,7 +397,7 @@ class FileMonitorScreen(Screen):
             "New files appear after a complete sample; not physical I/O."
         )
         self._observer_worker = self.run_worker(
-            lambda: self._read_activity(process), thread=True, exclusive=False
+            lambda: self._read_activity(process, observer), thread=True, exclusive=False
         )
 
     def _observer_start_failed(self, message):
@@ -406,10 +408,17 @@ class FileMonitorScreen(Screen):
             f"VFS activity unavailable: {message}. Growth monitoring remains available."
         )
 
-    def _read_activity(self, process):
+    def _read_activity(self, process, observer):
         for line in iter(process.stdout.readline, ""):
             event = BpftraceObserver.parse_line(line)
             if event is None:
+                diagnostic = BpftraceObserver.parse_diagnostic_line(line)
+                if diagnostic is not None:
+                    with self._activity_lock:
+                        self._observer_lost_events += diagnostic["lost_events"]
+                        if diagnostic["message"] not in self._observer_diagnostics:
+                            self._observer_diagnostics.append(diagnostic["message"])
+                            self._observer_diagnostics = self._observer_diagnostics[-5:]
                 continue
             key = (event.device, event.inode, event.operation, event.pid, event.comm)
             with self._activity_lock:
@@ -426,14 +435,20 @@ class FileMonitorScreen(Screen):
                 values[2:6] = [event.pid, event.comm, values[4], event.timestamp]
                 values[6] += event.requested_bytes
                 values[8] += 1
-        error = process.stderr.read().strip() if process.stderr else ""
-        if error:
-            try:
-                self.app.call_from_thread(
-                    self._set_activity_error, f"VFS observer stopped: {error}"
-                )
-            except RuntimeError:
-                pass
+        try:
+            self.app.call_from_thread(
+                self._observer_exited, observer, process.poll()
+            )
+        except RuntimeError:
+            pass
+
+    def _observer_exited(self, observer, returncode):
+        if self._observer is not observer or self._closed:
+            return
+        self._observer = None
+        self.query_one("#file-monitor-activity", Static).update(
+            f"VFS observer exited (status {returncode}); growth monitoring remains available."
+        )
 
     def _refresh_activity(self):
         now = time.monotonic()
@@ -450,21 +465,27 @@ class FileMonitorScreen(Screen):
                     (dev, ino, op, value[0], value[1], pid, comm, rate, operations_rate)
                 )
             dropped = self._activity_dropped
+            lost_events = self._observer_lost_events
+            diagnostics = list(self._observer_diagnostics)
         snapshot = []
         for operation in ("read", "write"):
             snapshot.extend(sorted(
                 (item for item in all_activity if item[2] == operation),
                 key=lambda item: item[7], reverse=True,
             )[:6])
-        if snapshot or self._observer is not None or dropped:
-            self._show_activity(snapshot, dropped)
+        if snapshot or self._observer is not None or dropped or lost_events or diagnostics:
+            self._show_activity(snapshot, dropped, lost_events, diagnostics)
 
-    def _show_activity(self, snapshot, dropped):
+    def _show_activity(self, snapshot, dropped, lost_events=0, diagnostics=None):
         lines = ["LIVE VFS ACTIVITY  ·  requested VFS bytes, not physical device traffic"]
         if not snapshot:
             lines.append("Waiting for file operations…")
         if dropped:
             lines.append(f"Aggregation key cap reached; {dropped:,} events not retained.")
+        if lost_events:
+            lines.append(f"Kernel/bpftrace reported {lost_events:,} lost events; rates are incomplete.")
+        for diagnostic in (diagnostics or [])[-3:]:
+            lines.append(f"Observer diagnostic: {diagnostic}")
         alerts = [item for item in snapshot if item[7] >= self._activity_alert_bytes_per_second]
         if alerts and not self._activity_alert_acknowledged:
             lines.append("ACTIVITY ALERTS — rate threshold exceeded:")

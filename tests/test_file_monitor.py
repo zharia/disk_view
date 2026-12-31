@@ -217,6 +217,15 @@ class FileGrowthMonitorTests(unittest.TestCase):
             with patch("disk_view.file_monitor.subprocess.Popen", return_value=process) as popen:
                 self.assertIs(observer.start(), process)
                 popen.assert_called_once()
+                self.assertIs(popen.call_args.kwargs["stderr"], subprocess.STDOUT)
+
+    def test_bpftrace_diagnostic_parser_reports_lost_events_and_errors(self):
+        lost = BpftraceObserver.parse_diagnostic_line("WARNING: Lost 37 events")
+        self.assertEqual(lost["lost_events"], 37)
+        self.assertIn("Lost 37 events", lost["message"])
+        denied = BpftraceObserver.parse_diagnostic_line("ERROR: Permission denied")
+        self.assertEqual(denied["lost_events"], 0)
+        self.assertIsNone(BpftraceObserver.parse_diagnostic_line("ordinary status"))
 
 
     def test_bpftrace_parser_preserves_commas_and_sanitizes_controls(self):
