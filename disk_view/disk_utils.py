@@ -1052,6 +1052,20 @@ class DeviceManager:
             for node in self._storage_nodes.values():
                 if node.id in covered_node_ids or not node.mount_points:
                     continue
+                node.filesystem_size = None
+                node.filesystem_used = None
+                node.filesystem_available = None
+                node.filesystem_use_percent = None
+                for partitions in self._partitions.values():
+                    for partition in partitions:
+                        if partition.path == node.path:
+                            partition.filesystem_size = None
+                            partition.free_size = None
+                            partition.available_size = None
+                            partition.free_size_str = "N/A"
+                            partition.capacity_issue = (
+                                "Capacity has not been refreshed successfully."
+                            )
                 identity = (
                     "uuid:" + node.filesystem_uuid.casefold()
                     if node.filesystem_uuid else f"node:{node.id}"
