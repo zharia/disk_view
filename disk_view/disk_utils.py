@@ -794,27 +794,13 @@ class DeviceManager:
         ):
             warning = "Filesystem available capacity is inconsistent with total/free capacity."
             available = None
+        # Do not independently sample statvfs here. Inventory construction can
+        # create several legacy PartitionInfo projections for one filesystem;
+        # sampling each projection would duplicate work and could report
+        # contradictory values for stacked or repeated mount instances.
+        # DeviceManager.refresh_filesystem_capacity owns the single canonical
+        # filesystem observation and propagates it to these projections.
         points = list(node.mount_points)
-        if points:
-            try:
-                stats = os.statvfs(points[0])
-                block_bytes = stats.f_frsize or stats.f_bsize
-                observed_total = stats.f_blocks * block_bytes
-                observed_free = stats.f_bfree * block_bytes
-                observed_available = stats.f_bavail * block_bytes
-                if (
-                    block_bytes <= 0 or observed_total < 0 or observed_free < 0
-                    or observed_available < 0 or observed_free > observed_total
-                    or observed_available > observed_free
-                ):
-                    raise ValueError("statvfs returned contradictory filesystem capacity values")
-                total, free, available = observed_total, observed_free, observed_available
-                warning = ""
-            except OSError:
-                pass
-            except ValueError as error:
-                total = free = available = None
-                warning = str(error)
         return PartitionInfo(
             name=node.name, path=node.path, type=node.filesystem_type,
             part_name=node.partition_label, label=node.filesystem_label,
