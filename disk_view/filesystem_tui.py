@@ -7,6 +7,17 @@ from textual.widgets import Footer, Header, Static, Tree
 from .usage_tui import UsageScreen
 
 
+def _format_bytes(value):
+    if value is None:
+        return "unavailable"
+    amount = float(value)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB", "PiB"):
+        if amount < 1024 or unit == "PiB":
+            return f"{int(amount):,} B" if unit == "B" else f"{amount:,.1f} {unit}"
+        amount /= 1024
+    return f"{amount:,.1f} PiB"
+
+
 class FilesystemScreen(Screen):
     """Browse filesystem identities, Btrfs subvolumes and their mount instances."""
 
@@ -17,11 +28,11 @@ class FilesystemScreen(Screen):
         Binding("b", "backing_device", "Backing device"),
     ]
 
-    def __init__(self, filesystems, storage_nodes):
+    def __init__(self, filesystems, storage_nodes, selected_node_id=None):
         super().__init__()
         self.filesystems = list(filesystems)
         self.storage_nodes = storage_nodes
-        self._selection = {}
+        self.selected_node_id = selected_node_id
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -34,11 +45,14 @@ class FilesystemScreen(Screen):
     def on_mount(self):
         tree = self.query_one("#filesystem-tree", Tree)
         tree.root.expand()
+        selected_filesystem_node = None
         for filesystem in sorted(self.filesystems, key=lambda item: (item.filesystem_type, item.identity)):
             uuid = filesystem.uuid or "UUID unavailable"
             label = f"{filesystem.filesystem_type.upper()}  ·  {uuid}  ·  {len(filesystem.mount_targets)} mount(s)"
             fs_node = tree.root.add(label, data={"kind": "filesystem", "filesystem": filesystem})
             fs_node.expand()
+            if self.selected_node_id in filesystem.member_node_ids:
+                selected_filesystem_node = fs_node
             for subvolume in filesystem.subvolumes:
                 sub_label = f"Subvolume {subvolume.subvolume_id if subvolume.subvolume_id is not None else '?'}  ·  {subvolume.path or '/'}"
                 sub_node = fs_node.add(sub_label, data={
@@ -50,14 +64,14 @@ class FilesystemScreen(Screen):
                         "kind": "mount", "filesystem": filesystem, "target": target,
                         "subvolume": subvolume,
                     })
-                    self._selection[id(mount_node)] = mount_node.data
+                    pass
             for mount in filesystem.mounts:
                 if any(mount.target in item.mount_targets for item in filesystem.subvolumes):
                     continue
                 mount_node = fs_node.add(f"Mounted at {mount.target}", data={
                     "kind": "mount", "filesystem": filesystem, "target": mount.target,
                 })
-                self._selection[id(mount_node)] = mount_node.data
+                pass
             if filesystem.member_node_ids:
                 members = [
                     self.storage_nodes[identity].path or self.storage_nodes[identity].name
@@ -66,6 +80,8 @@ class FilesystemScreen(Screen):
                 fs_node.add_leaf("Backing block nodes: " + (", ".join(members) if members else "unresolved"))
             else:
                 fs_node.add_leaf("Backing block nodes: unresolved")
+        if selected_filesystem_node is not None:
+            tree.select_node(selected_filesystem_node)
         tree.focus()
         if not self.filesystems:
             self.query_one("#filesystem-details", Static).update(
@@ -84,7 +100,10 @@ class FilesystemScreen(Screen):
             f"UUID: {filesystem.uuid or 'unavailable'}",
             f"Backing block nodes: {', '.join(filesystem.member_node_ids) or 'unresolved'}",
             f"Mount targets: {', '.join(filesystem.mount_targets) or 'none'}",
-            "Capacity: filesystem-wide; mount instances are not additive.",
+            f"Capacity total: {_format_bytes(filesystem.size)}",
+            f"Used: {_format_bytes(filesystem.used)}",
+            f"Available to users: {_format_bytes(filesystem.available)}",
+            "Capacity is filesystem-wide; mount instances and member devices are not additive.",
         ]
         if data.get("subvolume"):
             subvolume = data["subvolume"]
