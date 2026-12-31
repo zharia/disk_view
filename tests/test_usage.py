@@ -296,6 +296,34 @@ class UsageScannerTests(unittest.TestCase):
         result = scan_directory(self.root, mount_points=set(), max_entries=2)
         self.assertTrue(result.truncated)
 
+    def test_default_scan_has_no_arbitrary_entry_limit(self):
+        for index in range(7):
+            (self.root / str(index)).touch()
+        result = scan_directory(self.root, mount_points=set())
+        self.assertFalse(result.truncated)
+        self.assertEqual(result.entries_seen, 7)
+        self.assertEqual(result.scanned_files, 7)
+        self.assertGreaterEqual(result.elapsed_seconds, 0)
+
+    def test_detailed_progress_reports_counts_and_current_directory(self):
+        for index in range(3):
+            (self.root / str(index)).touch()
+        updates = []
+        result = scan_directory(
+            self.root, mount_points=set(),
+            progress_detail_callback=lambda files, dirs, entries, path:
+                updates.append((files, dirs, entries, path)),
+        )
+        self.assertTrue(updates)
+        self.assertEqual(updates[-1][0], result.scanned_files)
+        self.assertEqual(updates[-1][1], result.scanned_directories)
+        self.assertEqual(updates[-1][2], result.entries_seen)
+        self.assertEqual(updates[-1][3], str(self.root))
+
+    def test_non_positive_explicit_entry_limit_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "max_entries must be positive"):
+            scan_directory(self.root, mount_points=set(), max_entries=0)
+
     def test_worker_uses_the_cancellation_event_captured_for_its_scan(self):
         screen = UsageScreen("/tmp")
         worker_event = threading.Event()
@@ -303,13 +331,15 @@ class UsageScannerTests(unittest.TestCase):
         with patch("disk_view.usage_tui.scan_directory") as scanner:
             screen._scan("/tmp", worker_event)
         self.assertIs(scanner.call_args.kwargs["cancel_event"], worker_event)
+        self.assertNotIn("max_entries", scanner.call_args.kwargs)
+        self.assertIn("progress_detail_callback", scanner.call_args.kwargs)
 
     def test_stale_worker_progress_is_ignored_after_rescan(self):
         screen = UsageScreen("/tmp")
         screen._cancel_event = threading.Event()
         stale_event = threading.Event()
         with patch.object(screen, "query_one") as query_one:
-            screen._set_progress(stale_event, 5, 2)
+            screen._set_progress_detail(stale_event, 5, 2, 10, "/stale")
         query_one.assert_not_called()
 
     def test_missing_root_is_reported(self):
