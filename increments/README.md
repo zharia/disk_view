@@ -36,6 +36,7 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-007 | Terminal-native product polish | **In progress — implementation across all five milestones; 171 tests pass on Python 3.10–3.13; independent review and live-host acceptance outstanding** |
 | INC-008 | Read-only storage analytics | **Active — implementation and 195-test Python 3.10–3.13 CI matrix verified; sustained resource profiling and live-host acceptance pending** |
 | INC-009 | Filesystem identity and subvolume awareness | **Active — canonical cross-view identity, single-sample capacity, stacked-mount refusal, capacity-status propagation and analytics reporting verified on run 1020 (240 tests per Python version); mountinfo preservation, no-findmnt navigator roots (including unknown mounted filesystems), stacked-root refusal and capacity-status propagation passed run 1048 (245 tests on Python 3.10–3.13); live-host, terminal review and independent review outstanding** |
+| INC-010 | Filesystem activity and growth monitoring | **Planned — per-file growth history, optional Linux file-level I/O observation, process attribution, bounded retention, analytics and capacity intelligence** |
 
 See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory.
 
@@ -73,6 +74,8 @@ Latest filesystem-usage implementation: `73af44f6d4d2af24e657d685a17f75f768cef01
 Local host evidence can be collected with `python scripts/inc009_host_audit.py --output inc009-host-evidence.json`. The collector is read-only, writes locally with mode 0600 and never uploads. Its report contains device paths, mount paths, UUIDs and subvolume names; review/redact before sharing.
 
 Still outstanding: actual single- and multi-device Btrfs host acceptance, terminal visual review, independent review and final criterion-ledger closure. INC-009 remains Active.
+
+[INC-010 — Filesystem Activity and Growth Monitoring](INC-010-filesystem-activity-and-growth-monitoring.md) is the planned observability increment. It separates per-file size-growth sampling from live file-level I/O observation, defines filesystem-scoped file identity and Btrfs accounting constraints, and scopes opt-in bounded history, optional Linux eBPF observation, process attribution, rankings, trends and guarded capacity forecasts. Growth-only operation is deliberately useful without eBPF or elevated privileges; kernel-level activity observation remains optional and must report its semantics, limitations and overhead.
 
 The filesystem usage screen's fixed 50,000-entry ceiling has been removed. Directory enumeration streams and reports live counts and apparent/allocated byte totals; symlinks are visible but not followed; directory-tree branches are populated lazily. The responsive usage view surfaces final totals, elapsed time, excluded mountpoints, unreadable paths and partial-result status. Final usage implementation `73af44f6d4d2af24e657d685a17f75f768cef017` passed exact-commit CI run 1097: all 252 tests on Python 3.10–3.13, plus static checks, compilation and packaging. See [evidence section 12](evidence/INC009-implementation.md#12-filesystem-usage-scan-completeness-and-presentation).
 
