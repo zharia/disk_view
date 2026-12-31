@@ -102,20 +102,24 @@ class FilesystemScreen(Screen):
                     "kind": "mount", "filesystem": filesystem, "target": mount.target,
                     "mount_id": mount.mount_id, "mount": mount,
                 })
-            if filesystem.member_node_ids:
-                members = [
-                    self.storage_nodes[identity].path or self.storage_nodes[identity].name
-                    for identity in filesystem.member_node_ids if identity in self.storage_nodes
-                ]
-                fs_node.add_leaf(
-                    "Backing block nodes: " + (", ".join(members) if members else "unresolved"),
-                    data={"kind": "backing", "filesystem": filesystem},
-                )
+            backing_node = fs_node.add(
+                "Backing block nodes",
+                data={"kind": "backing", "filesystem": filesystem},
+            )
+            members = [
+                identity for identity in filesystem.member_node_ids
+                if identity in self.storage_nodes
+            ]
+            if members:
+                for identity in members:
+                    member = self.storage_nodes[identity]
+                    backing_node.add_leaf(
+                        member.path or member.name,
+                        data={"kind": "backing_node", "filesystem": filesystem,
+                              "node_id": identity},
+                    )
             else:
-                fs_node.add_leaf(
-                    "Backing block nodes: unresolved",
-                    data={"kind": "backing", "filesystem": filesystem},
-                )
+                backing_node.add_leaf("unresolved")
         if selected_filesystem_node is not None:
             tree.move_cursor(selected_filesystem_node)
         tree.focus()
@@ -216,13 +220,22 @@ class FilesystemScreen(Screen):
 
     def action_backing_device(self):
         node = self.query_one("#filesystem-tree", Tree).cursor_node
-        filesystem = (node.data or {}).get("filesystem")
+        data = node.data or {}
+        filesystem = data.get("filesystem")
         if filesystem is None or not filesystem.member_node_ids:
             self.app.notify("No backing block-device relationship is known for this filesystem.",
                             title="Filesystem inventory", severity="warning")
             return
-        identity = next((item for item in filesystem.member_node_ids if item in self.storage_nodes), None)
+        identity = data.get("node_id")
+        if identity is None and len(filesystem.member_node_ids) == 1:
+            identity = filesystem.member_node_ids[0]
         if identity is None:
+            self.app.notify(
+                "This filesystem has multiple backing devices. Expand Backing block nodes and select the intended device.",
+                title="Filesystem inventory", severity="warning",
+            )
+            return
+        if identity not in self.storage_nodes:
             self.app.notify("The backing block node is no longer present in the inventory.",
                             title="Filesystem inventory", severity="warning")
             return
