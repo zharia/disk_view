@@ -1,8 +1,8 @@
 # INC-009 — Implementation evidence packet
 
-**Evidence status:** Implementation and regression suite passed on commit `e7b7411e4cb9155d795145dc0f7770ef8a1fd5df` (run 997; 237 tests on each Python version). Documentation updates are being verified separately. Live-host and terminal acceptance remain outstanding.  
-**Last fully verified implementation/test commit:** `e7b7411e4cb9155d795145dc0f7770ef8a1fd5df`  
-**CI run:** [Tests — run 997](https://github.com/zharia/disk_view/actions/runs/52957018729) — all four Python jobs passed, 237 tests per job; Ruff and packaging checks passed  
+**Evidence status:** Capacity propagation, canonical analytics identity and unavailable-capacity presentation passed on commit `80c0651a3282b02e646a647f58402b5592bc843c` (run 1020; 240 tests on each Python version). Documentation updates are being verified separately. Live-host and terminal acceptance remain outstanding.  
+**Last fully verified implementation/test commit:** `80c0651a3282b02e646a647f58402b5592bc843c`  
+**CI run:** [Tests — run 1020](https://github.com/zharia/disk_view/actions/runs/52958875815) — all four Python jobs passed, 240 tests per job; Ruff, compile and package checks passed  
 **Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
 
 This packet distinguishes implemented code from verified behaviour. A green result is evidence only for the exact commit named in its CI record. Later changes are tracked separately below.
@@ -97,7 +97,7 @@ Two additional correctness issues were found in the next cross-view pass:
 Implementation commits: `a51fe1fd287cd1656efc15b1fd573168bc6b04b9` and `0890239b57ab64e51cee52564c149a5b5940437b`. Regression-test commits: `834b5f8e576f03853220abd1e267cb63d99d4c84` and `13e12b0ffdf442d4c156af2510a32e96172159de` and `e7b7411e4cb9155d795145dc0f7770ef8a1fd5df`. These implementation and test changes passed [Tests — run 997](https://github.com/zharia/disk_view/actions/runs/52957018729): all four Python jobs, 237 tests each, with Ruff and package build/install checks successful.
 
 
-## 6. Capacity-status propagation and analytics identity — exact-commit CI pending
+## 6. Capacity-status propagation and analytics identity — verified by run 1020
 
 The next audit found that a failed canonical `statvfs` observation was recorded on `FilesystemInfo` and the filesystem navigator, but not consistently propagated to block-node and partition detail projections. Capacity refresh now copies the precise observation issue to member `StorageNode.capacity_issue` and matching `PartitionInfo.capacity_issue`; successful refresh clears it. `_partition_from_node` carries an existing node issue into the partition projection.
 
@@ -105,7 +105,7 @@ System analytics now preserves each canonical filesystem identity as its own ana
 
 New regression coverage: `test_ambiguous_member_produces_distinct_canonical_analytics_records`; the failed-capacity test now also asserts the precise reason reaches the block-node projection.
 
-Implementation commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`. Test commits: `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. Exact-commit CI is pending.
+Implementation commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`. Test commits: `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. These changes passed [Tests — run 1020](https://github.com/zharia/disk_view/actions/runs/52958875815): all four Python jobs, 240 tests each, with Ruff, compilation and package checks successful.
 
 CI findings and corrections for the capacity-status propagation pass:
 
