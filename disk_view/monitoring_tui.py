@@ -22,6 +22,9 @@ class FileMonitorScreen(Screen):
         Binding("c", "cancel_sample", "Cancel sample"),
         Binding("p", "toggle_sampling", "Pause/resume"),
         Binding("a", "toggle_activity", "Toggle VFS activity"),
+        Binding("x", "clear_history", "Clear history"),
+        Binding("[", "decrease_interval", "Slower sampling"),
+        Binding("]", "increase_interval", "Faster sampling"),
     ]
 
     def __init__(self, root: str, *, interval_seconds: int = 300,
@@ -46,6 +49,8 @@ class FileMonitorScreen(Screen):
         self._activity_lock = threading.Lock()
         self._activity = {}
         self._activity_dropped = 0
+        self._growth_alert_bytes_per_second = 100 * 1024 * 1024 / 3600
+        self._activity_alert_bytes_per_second = 50 * 1024 * 1024
 
     def compose(self):
         yield Header()
@@ -54,7 +59,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample now  ·  c cancel sample  ·  p pause/resume  ·  a VFS observer  ·  q back",
+            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
@@ -128,7 +133,8 @@ class FileMonitorScreen(Screen):
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
         self.query_one("#file-monitor-status", Static).update(
             f"{state}  ·  {count:,} files sampled  ·  {len(status['issues']):,} issues  ·  "
-            f"volatile session history  ·  interval: {self.interval_seconds}s"
+            f"volatile session history  ·  interval: {self.interval_seconds}s  ·  "
+            f"growth alert: {_format_bytes(round(self._growth_alert_bytes_per_second * 3600))}/h"
         )
         lines = ["FASTEST GROWING FILES  ·  apparent and allocated size"]
         positive = [item for item in growth if item.delta_bytes > 0]
@@ -146,6 +152,12 @@ class FileMonitorScreen(Screen):
                 f"+{_format_bytes(item.delta_bytes):>10}  {rate:>10}/s"
                 f"{percentage}{allocated}{acceleration}  {item.path}"
             )
+        alerts = [item for item in positive
+                  if item.bytes_per_second >= self._growth_alert_bytes_per_second]
+        if alerts:
+            lines.extend(["", "GROWTH ALERTS — threshold exceeded:"])
+            lines.extend(f"  {_format_bytes(round(item.bytes_per_second * 3600))}/h  {item.path}"
+                         for item in alerts)
         if forecast["available"]:
             lines.extend([
                 "",
@@ -170,6 +182,42 @@ class FileMonitorScreen(Screen):
 
     def _set_activity_error(self, message):
         self.query_one("#file-monitor-activity", Static).update(message)
+
+    def action_clear_history(self):
+        with self._lifecycle_lock:
+            self._store.clear()
+        with self._activity_lock:
+            self._activity.clear()
+            self._activity_dropped = 0
+        self._known_paths.clear()
+        self.query_one("#file-monitor-growth", Static).update(
+            "Session history cleared. A new complete sample is required."
+        )
+        self.query_one("#file-monitor-activity", Static).update(
+            "VFS activity history cleared."
+        )
+        self.query_one("#file-monitor-status", Static).update(
+            "Volatile monitoring history cleared; sampling remains " +
+            ("enabled." if self._sampling else "paused.")
+        )
+
+    def action_decrease_interval(self):
+        self.interval_seconds = min(3600, self.interval_seconds * 2)
+        if self._timer:
+            self._timer.stop()
+            self._timer = self.set_interval(self.interval_seconds, self.action_sample_now)
+        self.query_one("#file-monitor-status", Static).update(
+            f"Sampling interval: {self.interval_seconds}s"
+        )
+
+    def action_increase_interval(self):
+        self.interval_seconds = max(10, self.interval_seconds // 2)
+        if self._timer:
+            self._timer.stop()
+            self._timer = self.set_interval(self.interval_seconds, self.action_sample_now)
+        self.query_one("#file-monitor-status", Static).update(
+            f"Sampling interval: {self.interval_seconds}s"
+        )
 
     def action_cancel_sample(self):
         self._sample_cancel.set()
@@ -217,7 +265,7 @@ class FileMonitorScreen(Screen):
                     self._activity_dropped += 1
                     continue
                 values = self._activity.setdefault(
-                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp, 0, event.timestamp]
+                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp, 0, time.monotonic()]
                 )
                 values[0] += event.requested_bytes
                 values[1] += 1
@@ -259,6 +307,11 @@ class FileMonitorScreen(Screen):
             lines.append("Waiting for file operations…")
         if self._activity_dropped:
             lines.append(f"Aggregation key cap reached; {self._activity_dropped:,} events not retained.")
+        alerts = [item for item in snapshot if item[7] >= self._activity_alert_bytes_per_second]
+        if alerts:
+            lines.append("ACTIVITY ALERTS — rate threshold exceeded:")
+            lines.extend(f"  {item[2]} {_format_bytes(round(item[7]))}/s  dev={item[0]} inode={item[1]}"
+                         for item in alerts)
         for operation in ("read", "write"):
             lines.append(f"TOP {operation.upper()} FILES")
             selected = [item for item in snapshot if item[2] == operation]
