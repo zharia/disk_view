@@ -476,10 +476,12 @@ class DeviceManager:
                 clean = source.split("[", 1)[0]
                 if not clean:
                     continue
-                source_identities = identities_by_source.get(clean, set())
                 matched = by_path.get(clean) or by_name.get(clean)
                 if matched is not None:
-                    if len(node_mount_identities.get(matched.id, set())) > 1 and not matched.filesystem_uuid:
+                    if (
+                        len(node_mount_identities.get(matched.id, set())) > 1
+                        and not matched.filesystem_uuid
+                    ):
                         ambiguous_sources.add(clean)
                     else:
                         matched_nodes[matched.id] = matched
