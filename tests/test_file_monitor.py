@@ -221,6 +221,13 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 self.assertIs(observer.start(), process)
                 popen.assert_called_once()
 
+
+    def test_bpftrace_parser_preserves_commas_and_sanitizes_controls(self):
+        event = BpftraceObserver.parse_line(
+            "READ,1000000000,123,proc,name\\x1b,2049,77,4096"
+        )
+        self.assertEqual(event.comm, "proc,name?")
+
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
         event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
         self.assertEqual(event.operation, "write")
