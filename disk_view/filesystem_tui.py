@@ -64,7 +64,7 @@ class FilesystemScreen(Screen):
                 })
                 sub_node.expand()
                 for target in subvolume.mount_targets:
-                    mount_node = sub_node.add(f"Mounted at {target}", data={
+                    sub_node.add(f"Mounted at {target}", data={
                         "kind": "mount", "filesystem": filesystem, "target": target,
                         "subvolume": subvolume,
                     })
