@@ -69,6 +69,9 @@ class MonitoringScreenTests(unittest.IsolatedAsyncioTestCase):
         class FakeProcess:
             stdout = EmptyStream()
 
+            def poll(self):
+                return None
+
         class FakeObserver:
             def __init__(self):
                 self.process = None
