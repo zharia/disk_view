@@ -769,7 +769,7 @@ class DiskTuiApp(App):
                     first_member = seen_filesystem_cards[filesystem_identity]
                     cards.append(Panel(
                         Text(
-                            f"Member of filesystem {filesystem_identity}\\n"
+                            f"Member of filesystem {filesystem_identity}\n"
                             f"Filesystem capacity is shown with {first_member}; "
                             "this member is not counted again.",
                             style="dim",
