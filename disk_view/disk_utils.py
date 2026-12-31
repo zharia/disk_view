@@ -619,6 +619,13 @@ class DeviceManager:
                     )
                 ]
                 for member in matched_nodes:
+                    # A mount source is not sufficient to override a
+                    # contradictory filesystem signature on that block node.
+                    if (
+                        mount.uuid and member.filesystem_uuid
+                        and mount.uuid.casefold() != member.filesystem_uuid.casefold()
+                    ):
+                        continue
                     if member.id not in current.member_node_ids:
                         current.member_node_ids.append(member.id)
             if mount.filesystem_type != "unknown" and current.filesystem_type == "unknown":
