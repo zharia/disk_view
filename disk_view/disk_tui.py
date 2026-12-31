@@ -2478,15 +2478,19 @@ class DiskTuiApp(App):
     @staticmethod
     def _usage_mount_metadata(filesystem):
         metadata = {}
+        by_target = {}
         for mount in filesystem.mounts:
             record = {
                 "uuid": mount.uuid or filesystem.uuid,
                 "filesystem_identity": mount.filesystem_identity or filesystem.identity,
                 "subvolume_id": mount.subvolume_id,
             }
-            metadata[mount.target] = record
+            by_target.setdefault(mount.target, []).append(record)
             if mount.mount_id is not None:
                 metadata[f"mount_id:{mount.mount_id}"] = record
+        for target, records in by_target.items():
+            if len(records) == 1:
+                metadata[target] = records[0]
         return metadata
 
     def action_usage_analysis(self):
@@ -2515,14 +2519,14 @@ class DiskTuiApp(App):
             self.notify("No mounted root is available for the selected filesystem.",
                         title="Filesystem usage", severity="warning")
             return
-        if len(targets) > 1:
+        if len(mounts) > 1 or len(targets) > 1:
             self.notify(
-                "This filesystem has multiple mount roots. Choose the intended mount or subvolume in the filesystem navigator.",
+                "This filesystem has multiple mount instances or roots. Choose the intended mount/subvolume in the filesystem navigator.",
                 title="Filesystem usage", severity="information",
             )
             self.action_show_filesystems()
             return
-        mount_path = targets[0]
+        mount_path = mounts[0].target if mounts else targets[0]
         if not os.path.isdir(mount_path):
             self.notify(
                 f"Mount target is no longer accessible: {mount_path}",
