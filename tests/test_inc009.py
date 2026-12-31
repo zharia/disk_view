@@ -358,7 +358,9 @@ class FilesystemIdentityTests(unittest.TestCase):
         )
         with patch(
             "disk_view.disk_utils.os.statvfs",
-            side_effect=[first_stats, second_stats],
+            side_effect=lambda target: (
+                first_stats if target == "/mnt/first" else second_stats
+            ),
         ) as statvfs:
             self.manager.refresh_filesystem_capacity()
         self.assertEqual(statvfs.call_count, 2)
