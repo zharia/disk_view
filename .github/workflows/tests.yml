@@ -53,7 +53,7 @@ jobs:
           "$VENV/bin/pip" install --upgrade --force-reinstall dist/*.whl
           "$VENV/bin/disk-view" --version
           "$VENV/bin/pip" uninstall --yes disk_view
-      - name: Smoke-test pipx installation
+      - name: Smoke-test pipx installation and published-version upgrade
         if: matrix.python-version == '3.12'
         run: |
           python -m pip install pipx
@@ -61,8 +61,41 @@ jobs:
           export PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
           export PIPX_MAN_DIR="$RUNNER_TEMP/pipx-man"
           export PIPX_DEFAULT_PYTHON="/usr/bin/python3"
+
+          # Exercise a genuine version transition, not a reinstall of the same wheel.
+          # v0.4.7 is the stable release immediately preceding the current v0.4.8.
+          mkdir -p "$RUNNER_TEMP/disk-view-old-release"
+          cd "$RUNNER_TEMP/disk-view-old-release"
+          curl --fail --silent --show-error --location --output SHA256SUMS \
+            https://github.com/zharia/disk_view/releases/download/v0.4.7/SHA256SUMS
+          curl --fail --silent --show-error --location --output disk_view-0.4.7-py3-none-any.whl \
+            https://github.com/zharia/disk_view/releases/download/v0.4.7/disk_view-0.4.7-py3-none-any.whl
+          grep 'disk_view-0.4.7-py3-none-any.whl
+      - name: Audit runtime dependencies
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m venv "$RUNNER_TEMP/disk-view-audit"
+          "$RUNNER_TEMP/disk-view-audit/bin/pip" install pip-audit
+          "$RUNNER_TEMP/disk-view-audit/bin/pip-audit" --strict -r requirements.txt
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Run optional INC-010 Linux host acceptance
+        if: matrix.python-version == '3.12'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes bpftrace btrfs-progs
+          sudo -E "$(command -v python)" scripts/inc010_host_acceptance.py
+ SHA256SUMS | sha256sum --check -
+          python -m pipx install --force ./disk_view-0.4.7-py3-none-any.whl
+          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version | grep -F '0.4.7'
+
+          # The bootstrap installer must replace that old environment with latest stable.
+          cd "$GITHUB_WORKSPACE"
           python scripts/install_release.py
-          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
+          CURRENT_VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          PATH="$PIPX_BIN_DIR:$PATH" disk-view --version | grep -F "$CURRENT_VERSION"
+
+          # Finally replace the published wheel with the exact candidate built by this CI run.
           python -m pipx install --force dist/*.whl
           PATH="$PIPX_BIN_DIR:$PATH" disk-view --version
           python -m pipx uninstall disk_view
