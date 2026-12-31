@@ -2429,7 +2429,9 @@ class DiskTuiApp(App):
 
     def action_show_filesystems(self):
         """Open the filesystem-first view without changing block topology."""
-        self.push_screen(FilesystemScreen(device_manager.filesystems, device_manager.storage_nodes))
+        self.push_screen(FilesystemScreen(
+            device_manager.filesystems, device_manager.storage_nodes, self.selected_node_id,
+        ))
 
     @staticmethod
     def _usage_mount_metadata(filesystem):
