@@ -250,7 +250,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
         )
         with patch("disk_view.file_monitor.subprocess.run", return_value=failed) as run:
             with patch("disk_view.file_monitor.subprocess.Popen") as popen:
-                with self.assertRaisesRegex(RuntimeError, "probe compilation failed"):
+                with self.assertRaisesRegex(RuntimeError, "probe preflight failed"):
                     observer.start()
                 popen.assert_not_called()
                 self.assertIn("--dry-run", run.call_args.args[0])
