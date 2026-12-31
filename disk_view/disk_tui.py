@@ -753,6 +753,7 @@ class DiskTuiApp(App):
             else:
                 pending = list(self._children.get(disk.id, []))
             seen = set()
+            seen_filesystem_cards = set()
             while pending:
                 identity = pending.pop(0)
                 if identity in seen or identity not in nodes or identity not in visible:
@@ -760,6 +761,15 @@ class DiskTuiApp(App):
                 seen.add(identity)
                 node = nodes[identity]
                 children = self._children.get(identity, [])
+                filesystem_identity = (node.filesystem_uuid or "").casefold()
+                if (
+                    filesystem_identity and node.filesystem_type != "unknown"
+                    and filesystem_identity in seen_filesystem_cards
+                ):
+                    pending.extend(sorted(children, key=lambda child_id: self._sort_key(child_id, sort_mode)))
+                    continue
+                if filesystem_identity and node.filesystem_type != "unknown":
+                    seen_filesystem_cards.add(filesystem_identity)
                 if node.is_partition or node.filesystem_type != "unknown" or not children:
                     visual_ids.append(identity)
                     label = node.filesystem_label or node.partition_label or node.name
@@ -1800,11 +1810,11 @@ class DiskTuiApp(App):
         )
         capacity_card = metric_card(
             "Filesystem used", capacity_card_value,
-            capacity_detail, "#64a6f7",
+            capacity_detail + "  ·  filesystem-wide, not device-local", "#64a6f7",
         )
         growth_card = metric_card(
             "Net filesystem growth", rate("filesystem_growth_bytes_per_second"),
-            "Smoothed rate over the selected window", "#9cd6ad",
+            "Filesystem-wide statvfs change; not attributable to a subvolume", "#9cd6ad",
         )
 
         def compact_trace(values, ascii_mode=False):
