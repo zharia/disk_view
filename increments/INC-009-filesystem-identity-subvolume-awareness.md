@@ -376,3 +376,5 @@ Latest mount/scanner continuation (CI pending):
 
 
 The latest presentation pass also wires `StorageNode.capacity_issue` into the shared `filesystem_capacity_validation_error` path. The topology detail panel and visual usage validation now show the exact observation failure instead of replacing it with a generic missing-capacity message. The failed-refresh regression additionally asserts that the same reason reaches `PartitionInfo`. Tests: `test_capacity_validation_prefers_explicit_observation_failure` and the extended `test_failed_capacity_refresh_invalidates_stale_filesystem_and_member_values`. Commits: `4d77f7d84c5ca5bf752dd0aa38f40bfde9973cc5`, `8e09de36b551b54f2d3d5b546fbd3fbbd2060c9e`, `3d5e650e30bda8751c834f064cb341729713c3c9`. Exact-commit CI pending.
+
+The mountinfo metadata-preservation, lsblk-only navigator-root fallback, stacked-root refusal, and exact capacity-status propagation changes passed run 1037 on Python 3.10–3.13 (244 tests per version). Live-host and terminal acceptance remain outstanding.
