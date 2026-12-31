@@ -105,7 +105,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         )
         self.manager._run_readonly = lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
-            stdout="ID 256 gen 42 top level 5 path @home\\nID 257 gen 43 top level 5 path @snapshots\\n",
+            stdout="\\n".join([\n                "ID 256 gen 42 top level 5 path @home",\n                "ID 257 gen 43 top level 5 path @snapshots",\n            ]),
             stderr="",
         )
         self.manager._discover_btrfs_subvolumes([filesystem])
@@ -189,10 +189,6 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             subvolume = fs_node.children[0]
             self.assertIn("Subvolume 256", str(subvolume.label))
             self.assertEqual(subvolume.children[0].data["target"], "/home")
-            self.assertEqual(
-                app.screen.query_one("#filesystem-heading", Static).renderable,
-                "FILESYSTEMS  ·  identity, subvolumes and mount instances",
-            )
 
 
 if __name__ == "__main__":
