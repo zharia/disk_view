@@ -6,10 +6,43 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from disk_view.usage import scan_directory
-from disk_view.usage_tui import UsageScreen
+from disk_view.usage import UsageEntry, scan_directory
+from disk_view.usage_tui import UsageScreen, render_treemap
 from disk_view.disk_tui import DiskTuiApp
 from textual.widgets import Tree
+
+
+class TreemapRenderingTests(unittest.TestCase):
+    def test_nested_treemap_renders_directory_and_file_labels(self):
+        nested = UsageEntry(
+            name="large-directory", path="/root/large-directory",
+            is_directory=True, allocated_bytes=8000, apparent_bytes=9000,
+            children=[
+                UsageEntry(
+                    name="large-data.bin", path="/root/large-directory/large-data.bin",
+                    is_directory=False, allocated_bytes=7000, apparent_bytes=7000,
+                ),
+                UsageEntry(
+                    name="metadata.json", path="/root/large-directory/metadata.json",
+                    is_directory=False, allocated_bytes=1000, apparent_bytes=1000,
+                ),
+            ],
+        )
+        small = UsageEntry(
+            name="small.log", path="/root/small.log",
+            is_directory=False, allocated_bytes=2000, apparent_bytes=2000,
+        )
+        rendered = render_treemap([nested, small], 100, 30)
+        self.assertIn("large-directory", rendered.plain)
+        self.assertIn("large-data.bin", rendered.plain)
+        self.assertIn("small.log", rendered.plain)
+
+    def test_treemap_handles_empty_and_zero_allocation_entries(self):
+        empty = UsageEntry(name="empty", path="/root/empty", is_directory=True)
+        zero = UsageEntry(name="zero", path="/root/zero", is_directory=False)
+        rendered = render_treemap([empty, zero], 24, 8)
+        self.assertIsNotNone(rendered)
+        self.assertGreaterEqual(len(rendered.plain.splitlines()), 8)
 
 
 class UsageScannerTests(unittest.TestCase):
@@ -179,6 +212,7 @@ class UsageScreenLayoutTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.pause(0.5)
                     screen = app.screen
                     self.assertIsInstance(screen.query_one("#usage-tree", Tree), Tree)
+                    self.assertIsNotNone(screen.query_one("#usage-map"))
                     tree = screen.query_one("#usage-tree", Tree)
                     self.assertGreater(tree.size.height, 0)
                     self.assertEqual(app.focused.id, "usage-tree")
