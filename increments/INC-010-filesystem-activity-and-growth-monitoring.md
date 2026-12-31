@@ -361,7 +361,7 @@ This order separates the broadly available, low-privilege growth capability from
 - Added `InMemoryGrowthStore`, a bounded process-local history store. It creates no files and has no persistence path. File history is capped at 288 samples per identity and 100,000 total samples across at most 16 monitored roots; capacity history is capped at 288 samples per root. History is discarded when the monitoring screen closes.
 - Added apparent-size and allocated-block deltas, absolute and percentage growth, a simple multi-sample acceleration estimate, and a filesystem-capacity forecast based on sustained decline in user-available bytes (`statvfs.f_bavail`), rather than raw free blocks. Forecasts require at least three samples over at least 15 minutes; quality is labelled medium/high and unstable/capacity-changing histories are suppressed.
 - Added an optional `bpftrace` VFS read/write observer. It attributes requested VFS operation sizes to device/inode and process identity where kernel tracepoints/BTF and permissions allow. These are requested VFS bytes, not completed bytes or physical device traffic. Unsupported/permission-denied cases are reported without disabling growth sampling.
-- Added `FileMonitorScreen` and the `g` shortcut in the filesystem usage tree. The screen supports manual sampling (`s`), cancellation (`c`), pause/resume (`p`), and start/stop live VFS observation (`a`). Live activity is ranked separately for readers and writers, with bounded in-memory aggregation. It displays positive file growth, allocated-size deltas, acceleration, activity rates, process attribution and guarded capacity forecasts.
+- Added `FileMonitorScreen` and the `g` shortcut in the filesystem usage tree. The screen supports manual sampling (`s`), cancellation (`c`), pause/resume (`p`), start/stop live VFS observation (`a`), clearing volatile history (`x`), adjusting sampling interval (`[`/`]`) and adjusting growth/activity alert thresholds (`-`/`=`, `,`/`.`). Live activity is ranked separately for readers and writers, with bounded in-memory aggregation. It displays positive file growth, allocated-size deltas, acceleration, activity rates, process attribution and guarded capacity forecasts.
 - Added deterministic tests for safe traversal, symlink exclusion, individual-file sampling, file-count limits, growth and allocated-growth rates, zero-size percentage handling, capacity forecasts and VFS event parsing.
 
 ### Acceptance still outstanding
@@ -372,13 +372,13 @@ This order separates the broadly available, low-privilege growth capability from
 - [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
 - [ ] Verify Btrfs subvolume and nested mount boundaries on the user's host. The sampler excludes mountpoints using Linux mount detection and same-device checks, but does not yet consume INC-009's canonical mount identity metadata directly.
 - [ ] Complete TUI visual review at narrow and wide terminal sizes; verify shutdown while scans and observer workers are active.
-- [ ] Add user-facing configuration for sampling interval, scan limit, memory ceilings, in-session history clearing and alert thresholds.
+- [x] Add session controls for sampling interval, in-session history clearing and adjustable growth/activity alert thresholds. Scan limit and memory ceilings remain bounded constructor settings; a general settings surface is not part of the current TUI tranche.
 - [ ] Add host performance, event-loss, memory-bound and independent-review evidence.
 
 ### Current limitations / explicit non-claims
 
 - The activity backend reports requested VFS read/write sizes. It does not measure physical disk traffic, completed bytes, or device IOPS.
 - Device+inode is a best-effort identity; inode reuse can create a false continuity unless a generation identifier is available.
-- The TUI ranks file growth and live activity; configurable alerts and an in-session clear-history control remain outstanding. Persistent export is intentionally excluded.
+- The TUI provides adjustable growth/activity alert thresholds and an in-session clear-history control. Persistent export is intentionally excluded.
 - Capacity forecasts are filesystem-level and based on observed free-space decline, not a sum of per-file allocations. Btrfs snapshots/shared extents therefore do not get misrepresented as unique per-file physical consumption.
 - No real-host eBPF/bpftrace acceptance is claimed by this implementation record.
