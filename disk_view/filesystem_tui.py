@@ -29,16 +29,19 @@ class FilesystemScreen(Screen):
         Binding("r", "refresh_inventory", "Refresh inventory"),
     ]
 
-    def __init__(self, filesystems, storage_nodes, selected_node_id=None):
+    def __init__(self, filesystems, storage_nodes, selected_node_id=None, warnings=None):
         super().__init__()
         self.filesystems = list(filesystems)
         self.storage_nodes = storage_nodes
         self.selected_node_id = selected_node_id
+        self.warnings = list(warnings or [])
 
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("FILESYSTEMS  ·  identity, subvolumes and mount instances", id="filesystem-heading")
         yield Static("Filesystem capacity is filesystem-wide. Subvolume directory scans are not unique physical allocation.", id="filesystem-legend")
+        if self.warnings:
+            yield Static("DISCOVERY WARNINGS\\n" + "\\n".join(self.warnings), id="filesystem-warnings")
         yield Tree("Filesystem inventory", id="filesystem-tree")
         yield Static("Select a filesystem, subvolume or mount to inspect its relationships.", id="filesystem-details")
         yield Footer()
