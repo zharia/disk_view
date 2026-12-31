@@ -41,7 +41,12 @@ Exact-commit GitHub Actions run [1282](https://github.com/zharia/disk_view/actio
 1. Independent source review is required by the increment's completion rule.
 2. Manual visual review on the target node/terminal remains outstanding; automated layout tests are not a substitute.
 3. Run the host acceptance script on the target node and at least one additional supported kernel/distribution.
-4. Broader repeated performance characterisation across representative large filesystems and kernels remains outstanding.
+4. Broader repeated performance characterisation across representative large filesystems and kernels remains outstanding. A dedicated host-acceptance CI job now runs the probes on Ubuntu 22.04 and 24.04; exact-head results are pending.
 5. Inode-generation reuse remains a known identity limitation; device+inode cannot prove continuity after an inode number is recycled.
 
 No independent review or target-node acceptance is claimed.
+
+
+## Cross-LTS host acceptance expansion — 2027-01-01
+
+The previous single Ubuntu-host acceptance job has been split into a dedicated two-release matrix on Ubuntu 22.04 and 24.04. Each job installs bpftrace and btrfs-progs, installs the application, and runs the same temporary-fixture host acceptance script with the required host privileges. This provides an additional kernel/userspace comparison without multiplying the Python unit-test matrix. It does not establish support for all Linux distributions and does not replace visual review or acceptance on the user's target node. Exact-head CI result is pending.
