@@ -438,8 +438,11 @@ tracepoint:vfs:vfs_write
         if self.process is not None:
             raise RuntimeError("observer is already running")
         try:
+            # --dry-run asks bpftrace to compile and attach the probes, then
+            # exit. This is a stronger capability check than parser-only debug
+            # output and uses a stable option across current supported releases.
             check = subprocess.run(
-                [self.executable, "-d", "-e", self.SCRIPT],
+                [self.executable, "--dry-run", "-e", self.SCRIPT],
                 capture_output=True, text=True, timeout=10, check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
