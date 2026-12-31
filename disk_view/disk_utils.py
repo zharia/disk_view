@@ -28,6 +28,12 @@ class DeviceManager:
         "crypto_luks", "lvm2_member", "linux_raid_member",
         "isw_raid_member", "ddf_raid_member", "swap", "zfs_member",
     }
+    NON_STORAGE_MOUNT_TYPES = {
+        "proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "cgroup", "cgroup2",
+        "securityfs", "debugfs", "tracefs", "configfs", "pstore", "efivarfs",
+        "mqueue", "hugetlbfs", "rpc_pipefs", "fusectl", "autofs",
+        "binfmt_misc", "nsfs", "overlay",
+    }
 
     LSBLK_COLUMNS = (
         "NAME,KNAME,PATH,TYPE,SIZE,PKNAME,MAJ:MIN,MODEL,VENDOR,SERIAL,TRAN,"
@@ -538,6 +544,11 @@ class DeviceManager:
                 )
 
         for mount in mounts:
+            if (
+                mount.filesystem_type.lower() in self.NON_STORAGE_MOUNT_TYPES
+                and not mount.uuid
+            ):
+                continue
             identity = mount.filesystem_identity
             if not identity and mount.uuid:
                 identity = "uuid:" + mount.uuid.lower()
