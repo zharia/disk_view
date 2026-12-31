@@ -325,7 +325,7 @@ class FileMonitorScreen(Screen):
         with self._activity_lock:
             all_activity = []
             for (dev, ino, op), value in self._activity.items():
-                rate = value[6] / max(0.001, now - value[7])
+                rate = _bytes_per_second(value[6], now - value[7])
                 value[6] = 0
                 value[7] = now
                 all_activity.append(
@@ -371,6 +371,13 @@ class FileMonitorScreen(Screen):
         observer, self._observer = self._observer, None
         if observer is not None:
             observer.stop()
+
+
+def _bytes_per_second(byte_count: int, elapsed_seconds: float) -> float:
+    """Return a non-negative-window byte rate, avoiding division by zero."""
+    if elapsed_seconds <= 0:
+        return 0.0
+    return byte_count / elapsed_seconds
 
 
 def _format_bytes(value: int) -> str:
