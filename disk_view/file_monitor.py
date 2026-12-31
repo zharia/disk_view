@@ -477,6 +477,9 @@ tracepoint:vfs:vfs_write
             return None
         lost = re.search(r"\b(?:lost|dropped)\s+(\d+)\s+events?\b",
                          message, flags=re.IGNORECASE)
+        if lost is None:
+            lost = re.search(r"\b(\d+)\s+events?\s+(?:lost|dropped)\b",
+                             message, flags=re.IGNORECASE)
         if lost:
             return {"lost_events": int(lost.group(1)), "message": message[:240]}
         if re.search(r"\b(error|warning|failed|denied|unsupported)\b",
