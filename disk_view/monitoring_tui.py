@@ -348,10 +348,15 @@ class FileMonitorScreen(Screen):
             self.run_worker(lambda: self._stop_observer_worker(observer),
                             thread=True, exclusive=False)
             return
+        if not self._monitored_identities:
+            self.query_one("#file-monitor-activity", Static).update(
+                "Take a complete sample before starting VFS activity observation."
+            )
+            return
         self._observer_starting = True
         self._observer_start_cancelled = False
         self.query_one("#file-monitor-activity", Static).update(
-            "Checking bpftrace support and compiling probes…"
+            "Checking bpftrace support and attaching filesystem-filtered probes…"
         )
         self.run_worker(self._start_observer, thread=True, exclusive=False)
 
@@ -372,7 +377,7 @@ class FileMonitorScreen(Screen):
         observer = None
         try:
             observer = BpftraceObserver()
-            process = observer.start()
+            process = observer.start(device=os.stat(self.root).st_dev)
             self.app.call_from_thread(self._observer_started, observer, process)
         except (RuntimeError, OSError) as exc:
             if observer is not None:
