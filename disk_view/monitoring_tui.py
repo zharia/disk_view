@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import threading
 
-from rich.text import Text
 from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Static
@@ -74,7 +73,8 @@ class FileMonitorScreen(Screen):
 
     def _sample_and_record(self):
         samples, status = sample_filesystem(self.root, max_files=self.max_files)
-        self._store.record(self.root, samples)
+        if status["complete"] and not status["truncated"]:
+            self._store.record(self.root, samples)
         growth = self._store.growth(self.root, window_seconds=7 * 86400, limit=20)
         self.app.call_from_thread(self._show_sample, status, len(samples), growth)
 
@@ -154,6 +154,15 @@ class FileMonitorScreen(Screen):
                 self.app.call_from_thread(self._show_activity, snapshot)
             except RuntimeError:
                 return
+        error = process.stderr.read().strip() if process.stderr else ""
+        if error:
+            try:
+                self.app.call_from_thread(
+                    self.query_one("#file-monitor-activity", Static).update,
+                    f"VFS observer stopped: {error}"
+                )
+            except RuntimeError:
+                pass
 
     def _show_activity(self, snapshot):
         lines = ["LIVE VFS ACTIVITY  ·  requested bytes (not physical device traffic)"]
