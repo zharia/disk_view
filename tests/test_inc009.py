@@ -187,10 +187,19 @@ class FilesystemIdentityTests(unittest.TestCase):
             "disk-a": ["member-a"], "disk-b": ["member-b"],
             "member-a": [], "member-b": [],
         }
-        app._visible_node_ids = lambda _query: set(nodes)
-        app._sort_key = lambda identity, _sort_mode=None: identity
+        def visible_node_ids(_query):
+            return set(nodes)
+
+        def sort_key(identity, _sort_mode=None):
+            return identity
+
+        def io_sparkline(*_args):
+            return "—"
+
+        app._visible_node_ids = visible_node_ids
+        app._sort_key = sort_key
         app._io_rates = {}
-        app._io_sparkline = lambda *_args: "—"
+        app._io_sparkline = io_sparkline
         app.search_query = ""
         app.selected_node_id = None
         with patch.object(device_manager, "_storage_nodes", nodes), \
