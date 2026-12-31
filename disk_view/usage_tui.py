@@ -170,10 +170,10 @@ class UsageScreen(Screen):
         yield Static("ALLOCATED SPACE  ·  Treemap area represents allocated blocks. Btrfs snapshots and reflinks can share physical extents; this is not unique physical consumption.", id="usage-breadcrumb")
         with Horizontal(id="usage-workspace"):
             with Vertical(id="usage-map-panel"):
-                yield Static("SPACE MAP  ·  Largest items first", classes="usage-panel-heading")
+                yield Static("[bold #64a6f7]SPACE MAP[/]  [dim]· Largest items first[/]", classes="usage-panel-heading")
                 yield Static("Waiting for scan…", id="usage-map", markup=False)
             with Vertical(id="usage-tree-panel"):
-                yield Static("DIRECTORY BREAKDOWN", classes="usage-panel-heading")
+                yield Static("[bold #64a6f7]DIRECTORY BREAKDOWN[/]", classes="usage-panel-heading")
                 yield Tree("Selected mount root", id="usage-tree")
         yield Static("No scan results yet.", id="usage-details")
         yield Static("No scan issues reported.", id="usage-issues")
@@ -197,6 +197,10 @@ class UsageScreen(Screen):
         except Exception:
             return
         workspace.styles.height = "1fr"
+        map_panel.styles.border = ("round", "blue")
+        tree_panel.styles.border = ("round", "blue")
+        map_panel.styles.padding = (0, 1)
+        tree_panel.styles.padding = (0, 1)
         if width < 80:
             workspace.styles.layout = "vertical"
             map_panel.styles.display = "none"
