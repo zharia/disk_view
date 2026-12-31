@@ -77,11 +77,14 @@ def _run_bpftrace_probe() -> dict:
 
         events = []
         diagnostics = []
+        raw_lines = []
         reader_done = threading.Event()
 
         def read_events():
             try:
                 for line in iter(process.stdout.readline, ""):
+                    if len(raw_lines) < 30:
+                        raw_lines.append(line.strip()[:300])
                     event = BpftraceObserver.parse_line(line)
                     if event is not None:
                         events.append(event)
@@ -160,9 +163,20 @@ def _run_bpftrace_probe() -> dict:
                     "status": "SKIP",
                     "reason": "; ".join(messages[-3:])[:500],
                 }
+            parsed_sample = [
+                {
+                    "operation": event.operation, "device": event.device,
+                    "inode": event.inode, "pid": event.pid,
+                    "requested_bytes": event.requested_bytes,
+                }
+                for event in events[:10]
+            ]
             raise RuntimeError(
                 "live VFS probe did not attribute both read and write events "
-                f"to the test inode (read={len(reads)}, write={len(writes)}, "
+                f"to the test inode (backend={observer.backend}, "
+                f"test_device={identity.st_dev}, test_inode={identity.st_ino}, "
+                f"read={len(reads)}, write={len(writes)}, "
+                f"parsed={parsed_sample}, raw={raw_lines[-10:]}, "
                 f"diagnostics={messages[-3:]})"
             )
         return {
