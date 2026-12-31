@@ -4,7 +4,8 @@ import time
 import unittest
 from pathlib import Path
 
-from disk_view.file_monitor import BpftraceObserver, InMemoryGrowthStore, sample_filesystem
+from disk_view.file_monitor import BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore, sample_filesystem
+from disk_view.monitoring_tui import _bytes_per_second
 
 
 class FileGrowthMonitorTests(unittest.TestCase):
@@ -118,6 +119,34 @@ class FileGrowthMonitorTests(unittest.TestCase):
             self.assertNotIn("sqlite", source.lower())
             self.assertNotIn("file-growth.sqlite3", source)
             self.assertNotIn("XDG_STATE_HOME", source)
+
+
+    def test_live_activity_rate_uses_elapsed_monotonic_seconds(self):
+        self.assertEqual(_bytes_per_second(4096, 2.0), 2048.0)
+        self.assertEqual(_bytes_per_second(4096, 0.0), 0.0)
+        self.assertEqual(_bytes_per_second(4096, -1.0), 0.0)
+
+    def test_store_evicts_oldest_root_when_root_budget_is_exceeded(self):
+        store = InMemoryGrowthStore(max_roots=1)
+        first = FileIdentity(1, 1)
+        second = FileIdentity(1, 2)
+        now = time.time()
+        store.record("/first", [FileSample(first, "/first/a", now, 1, 1, 1)])
+        store.record("/second", [FileSample(second, "/second/b", now + 1, 2, 2, 2)])
+        self.assertEqual(store.history("/first", first.key), [])
+        self.assertEqual(len(store.history("/second", second.key)), 1)
+        store.clear()
+
+    def test_rename_with_stable_identity_uses_latest_path(self):
+        store = InMemoryGrowthStore()
+        identity = FileIdentity(1, 77)
+        now = time.time()
+        store.record("/root", [FileSample(identity, "/root/old", now, 10, 8, 1)])
+        store.record("/root", [FileSample(identity, "/root/new", now + 10, 20, 16, 2)])
+        result = store.growth("/root", window_seconds=60)
+        self.assertEqual(result[0].path, "/root/new")
+        self.assertEqual(result[0].delta_bytes, 10)
+        store.clear()
 
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
         event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
