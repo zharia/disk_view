@@ -393,6 +393,17 @@ class DeviceManager:
                         getattr(existing, field) + getattr(node, field))))
                 if existing.size is None and node.size is not None:
                     existing.size = node.size
+                for field in (
+                    "filesystem_type", "filesystem_version", "filesystem_label",
+                    "filesystem_uuid", "filesystem_uuid_source", "signature_uuid",
+                    "partition_label", "partition_uuid", "partition_type",
+                    "partition_table_type", "filesystem_size", "filesystem_available",
+                    "filesystem_used", "filesystem_use_percent",
+                ):
+                    current_value = getattr(existing, field)
+                    incoming_value = getattr(node, field)
+                    if current_value in (None, "", "unknown") and incoming_value not in (None, "", "unknown"):
+                        setattr(existing, field, incoming_value)
                 node = existing
             if parent_name_value:
                 nested_parent.setdefault(identity, parent_name_value)
