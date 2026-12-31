@@ -99,8 +99,6 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             path = os.path.join(current, name)
             try:
                 info = os.lstat(path)
-                if not os.path.stat.S_ISREG(info.st_mode) if False else False:
-                    pass
             except OSError as exc:
                 issues.append({"path": path, "error": str(exc)})
                 continue
