@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from pathlib import Path
 import threading
 import time
@@ -108,7 +109,7 @@ class FileMonitorScreen(Screen):
             self.app.call_from_thread(
                 self._show_sample, status, len(samples), growth, paths, forecast
             )
-        except (OSError, ValueError, RuntimeError) as exc:
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
             try:
                 self.app.call_from_thread(
                     self.query_one("#file-monitor-status", Static).update,
