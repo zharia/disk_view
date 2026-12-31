@@ -904,12 +904,14 @@ class DiskTuiApp(App):
             if largest else "LARGEST ROOT NODE  Unknown"
         )
         warnings = sum(1 for item in health.values() if item.status == "warning")
+        discovery_warnings = len(device_manager.warnings)
         text = (
             f"DEVICES  {len(roots)}     "
             f"STORAGE LAYERS  {len(nodes)}     "
             f"MOUNT INSTANCES  {len(mounts)}     "
             f"{largest_label}     "
             f"HEALTH WARNINGS  {warnings}     "
+            f"DISCOVERY WARNINGS  {discovery_warnings}     "
             f"{self._refresh_status_text()}"
         )
         self.query_one("#overview", Static).update(text)
