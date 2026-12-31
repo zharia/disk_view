@@ -286,8 +286,8 @@ Tree > .tree--cursor {
 
 
 #usage-heading {
-    height: 3;
-    padding: 1 2;
+    height: 1;
+    padding: 0 1;
     background: $surface-overview;
     color: $text-overview;
     text-style: bold;
@@ -295,7 +295,7 @@ Tree > .tree--cursor {
 }
 
 #usage-summary {
-    height: 2;
+    height: 1;
     padding: 0 2;
     background: $surface-toolbar;
     color: $text-high;
@@ -311,8 +311,9 @@ Tree > .tree--cursor {
 
 #usage-workspace {
     height: 1fr;
+    min-height: 3;
     layout: horizontal;
-    padding: 1;
+    padding: 0;
 }
 
 #usage-map {
@@ -337,7 +338,7 @@ Tree > .tree--cursor {
 }
 
 #usage-status {
-    height: 2;
+    height: 1;
     padding: 0 2;
     color: $text-secondary;
     background: $surface-toolbar;
