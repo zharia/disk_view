@@ -278,6 +278,28 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 popen.assert_not_called()
                 self.assertIn("--dry-run", run.call_args.args[0])
 
+    def test_bpftrace_legacy_cli_uses_debug_compile_preflight(self):
+        observer = BpftraceObserver.__new__(BpftraceObserver)
+        observer.executable = "/usr/bin/bpftrace"
+        observer.process = None
+        unsupported = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="USAGE: bpftrace [options]",
+            stderr="unknown option --dry-run",
+        )
+        compiled = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="compiled", stderr=""
+        )
+        process = object()
+        with patch("disk_view.file_monitor.subprocess.run",
+                   side_effect=[unsupported, compiled]) as run:
+            with patch("disk_view.file_monitor.subprocess.Popen",
+                       return_value=process) as popen:
+                self.assertIs(observer.start(), process)
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("--dry-run", run.call_args_list[0].args[0])
+        self.assertEqual(run.call_args_list[1].args[0][1:3], ["-d", "-e"])
+        self.assertEqual(popen.call_args.args[0][0], observer.executable)
+
     def test_bpftrace_falls_back_to_kprobes_when_vfs_tracepoints_are_missing(self):
         observer = BpftraceObserver.__new__(BpftraceObserver)
         observer.executable = "/usr/bin/bpftrace"
