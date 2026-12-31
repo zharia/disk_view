@@ -264,6 +264,8 @@ class FileGrowthMonitorTests(unittest.TestCase):
         lost = BpftraceObserver.parse_diagnostic_line("WARNING: Lost 37 events")
         self.assertEqual(lost["lost_events"], 37)
         self.assertIn("Lost 37 events", lost["message"])
+        reversed_order = BpftraceObserver.parse_diagnostic_line("WARNING: 12 events lost")
+        self.assertEqual(reversed_order["lost_events"], 12)
         denied = BpftraceObserver.parse_diagnostic_line("ERROR: Permission denied")
         self.assertEqual(denied["lost_events"], 0)
         self.assertIsNone(BpftraceObserver.parse_diagnostic_line("ordinary status"))
