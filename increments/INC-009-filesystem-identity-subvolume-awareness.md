@@ -348,3 +348,10 @@ Latest implementation continuation:
 - Added regressions `test_partition_projection_does_not_resample_filesystem_capacity`, `test_stacked_mount_target_is_a_boundary_even_with_distinct_btrfs_candidate`, and `test_path_scan_refuses_stacked_mounts_within_one_filesystem`.
 
 Implementation commits: `a51fe1fd287cd1656efc15b1fd573168bc6b04b9`, `0890239b57ab64e51cee52564c149a5b5940437b`. Test commits: `834b5f8e576f03853220abd1e267cb63d99d4c84`, `13e12b0ffdf442d4c156af2510a32e96172159de`, `e7b7411e4cb9155d795145dc0f7770ef8a1fd5df`. The latest implementation and regression suite passed [run 997](https://github.com/zharia/disk_view/actions/runs/52957018729): all four Python versions, 237 tests each, with Ruff and package checks passing. Live-host and terminal acceptance remain outstanding.
+
+Latest cross-view continuation (CI pending):
+
+- Capacity observation failures now propagate the same reason through canonical filesystem, block-node and legacy partition projections; successful refresh clears the issue. The topology detail view therefore reports the actual failed observation rather than only a generic missing-capacity warning.
+- Analytics projections are now uniquely keyed by canonical filesystem identity even when one block node appears in multiple filesystem records. The aggregate capacity panel explicitly counts unavailable observations and displays representative failure reasons.
+- Added regression coverage for ambiguous-member analytics projection and exact capacity-failure propagation.
+- Current commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`, `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. Exact-commit CI pending.
