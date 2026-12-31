@@ -2533,7 +2533,8 @@ class DiskTuiApp(App):
                 title="Filesystem usage", severity="error",
             )
             return
-        self.push_screen(UsageScreen(mount_path, metadata))
+        selected_mount_id = mounts[0].mount_id if len(mounts) == 1 else None
+        self.push_screen(UsageScreen(mount_path, metadata, selected_mount_id))
 
     def action_quit(self):
         self.exit()
