@@ -319,9 +319,9 @@ class InMemoryGrowthStore:
 
 
 def _kernel_dev_to_st_dev(device: int) -> int:
-    """Convert Linux kernel new_encode_dev() values to Python st_dev values."""
-    major = ((device & 0x000FFF00) >> 8) | ((device >> 32) & 0xFFFFF000)
-    minor = (device & 0x000000FF) | ((device >> 12) & 0xFFFFFF00)
+    """Convert the kernel internal major<<20|minor dev_t to Python st_dev."""
+    major = (device >> 20) & 0xFFF
+    minor = device & 0xFFFFF
     return os.makedev(major, minor)
 
 
