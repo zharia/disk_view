@@ -103,6 +103,10 @@ class FilesystemIdentityTests(unittest.TestCase):
             mount_targets=["/"],
             mounts=[MountInstance(source="/dev/sda2", target="/",
                                   filesystem_type="btrfs", uuid="fs", subvolume_id=5)],
+            subvolumes=[BtrfsSubvolumeInfo(
+                identity="uuid:fs:subvol:5", subvolume_id=5, path="/",
+                mount_targets=["/"], mounted=True,
+            )],
         )
         self.manager._run_readonly = lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
