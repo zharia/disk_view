@@ -255,6 +255,25 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 popen.assert_not_called()
                 self.assertIn("--dry-run", run.call_args.args[0])
 
+    def test_bpftrace_falls_back_to_kprobes_when_vfs_tracepoints_are_missing(self):
+        observer = BpftraceObserver.__new__(BpftraceObserver)
+        observer.executable = "/usr/bin/bpftrace"
+        observer.process = None
+        missing = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="", stderr="No matches for tracepoint vfs:vfs_read"
+        )
+        compiled = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="attached", stderr=""
+        )
+        with patch("disk_view.file_monitor.subprocess.run",
+                   side_effect=[missing, compiled]) as run:
+            with patch("disk_view.file_monitor.subprocess.Popen", return_value=object()) as popen:
+                observer.start()
+                self.assertEqual(observer.backend, "kprobe")
+                self.assertIs(observer.script, observer.KPROBE_SCRIPT)
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual(popen.call_args.args[0][-1], observer.KPROBE_SCRIPT)
+
     def test_bpftrace_probe_compile_success_starts_observer(self):
         observer = BpftraceObserver.__new__(BpftraceObserver)
         observer.executable = "/usr/bin/bpftrace"
