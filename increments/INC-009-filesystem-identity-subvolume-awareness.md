@@ -320,7 +320,7 @@ Implementation and automated verification are complete for the current code comm
 - Updated INC-004 and README semantics accordingly.
 - Added focused model/discovery/capacity/pseudo-filesystem/navigator fixtures in `tests/test_inc009.py` and stricter scanner boundary plus cross-subvolume inode-collision coverage in `tests/test_usage.py`.
 
-Outstanding: live-host acceptance on real single-device and multi-device Btrfs hosts, independent review, and final criterion-level milestone closure. Exact-commit CI and the synthetic regression matrix have passed.
+Outstanding: live-host acceptance on real single-device and multi-device Btrfs hosts, independent review, and final criterion-level milestone closure. Exact-commit CI passed for the earlier implementation and backing-device navigation correction (run 906); the subsequent canonical-record capacity refresh and mount-only regression are awaiting their own exact-commit CI result.
 
 ## 9. Change control
 
