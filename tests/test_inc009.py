@@ -330,6 +330,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertIsNone(node.filesystem_used)
         self.assertIsNone(node.filesystem_available)
         self.assertIsNone(node.filesystem_use_percent)
+        self.assertIn("permission denied", node.capacity_issue)
 
     def test_canonical_filesystem_uses_lsblk_mountpoint_when_findmnt_is_absent(self):
         from disk_view.models import FilesystemInfo
