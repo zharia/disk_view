@@ -293,6 +293,36 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(filesystem.size, 409600)
         self.assertEqual(filesystem.used, 245760)
         self.assertEqual(filesystem.available, 122880)
+        self.assertEqual(filesystem.capacity_issue, "")
+
+    def test_failed_capacity_refresh_invalidates_stale_filesystem_and_member_values(self):
+        from disk_view.models import FilesystemInfo
+        node = self.node("node-a", "/dev/sda2", "stale-uuid")
+        node.mount_points = ["/mnt/data"]
+        node.filesystem_size = 1000
+        node.filesystem_used = 600
+        node.filesystem_available = 300
+        node.filesystem_use_percent = 60.0
+        filesystem = FilesystemInfo(
+            identity="uuid:stale-uuid", uuid="stale-uuid",
+            filesystem_type="ext4", member_node_ids=[node.id],
+            mount_targets=["/mnt/data"], size=1000, used=600, available=300,
+        )
+        self.manager._storage_nodes = {node.id: node}
+        self.manager._filesystems = [filesystem]
+        with patch(
+            "disk_view.disk_utils.os.statvfs",
+            side_effect=PermissionError("permission denied"),
+        ):
+            self.manager.refresh_filesystem_capacity()
+        self.assertIsNone(filesystem.size)
+        self.assertIsNone(filesystem.used)
+        self.assertIsNone(filesystem.available)
+        self.assertIn("Capacity unavailable", filesystem.capacity_issue)
+        self.assertIsNone(node.filesystem_size)
+        self.assertIsNone(node.filesystem_used)
+        self.assertIsNone(node.filesystem_available)
+        self.assertIsNone(node.filesystem_use_percent)
 
     def test_mount_only_filesystem_capacity_is_sampled_without_block_members(self):
         from disk_view.models import FilesystemInfo, MountInstance
