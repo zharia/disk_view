@@ -456,6 +456,17 @@ class DeviceManager:
         """Build filesystem records by canonical UUID, retaining all mount/member edges."""
         filesystems = {}
         node_filesystems = {}
+        mount_identity_by_source = {}
+        for mount in mounts:
+            mount_identity = mount.filesystem_identity or (
+                "uuid:" + mount.uuid.lower() if mount.uuid else ""
+            )
+            if not mount_identity:
+                continue
+            for source in mount.sources or ([mount.source] if mount.source else []):
+                clean = source.split("[", 1)[0]
+                if clean:
+                    mount_identity_by_source[clean] = mount_identity
         for node in nodes.values():
             fstype = (node.filesystem_type or "unknown").lower()
             if fstype in self.NON_FILESYSTEM_SIGNATURES:
@@ -463,7 +474,11 @@ class DeviceManager:
             uuid = (node.filesystem_uuid or "").strip()
             if fstype in ("", "unknown") and not uuid:
                 continue
-            identity = "uuid:" + uuid.lower() if uuid else "source:" + (node.path or node.id)
+            identity = (
+                "uuid:" + uuid.lower() if uuid
+                else mount_identity_by_source.get(node.path, "")
+                or "source:" + (node.path or node.id)
+            )
             node_filesystems[node.id] = identity
             current = filesystems.get(identity)
             if current is None:
