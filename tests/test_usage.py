@@ -79,6 +79,8 @@ class UsageScannerTests(unittest.TestCase):
             result = scan_directory(self.root, mount_points=set())
             self.assertEqual(result.root.apparent_bytes, 0)
             self.assertEqual(result.scanned_files, 0)
+            self.assertEqual(result.symlink_count, 1)
+            self.assertTrue(result.root.children[0].is_symlink)
         finally:
             import shutil
             shutil.rmtree(outside)
