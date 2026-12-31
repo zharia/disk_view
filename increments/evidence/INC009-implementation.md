@@ -70,7 +70,7 @@ New regression tests in tests/test_analytics.py:
 - test_canonical_member_is_retained_without_node_mountpoint_projection\n- test_visual_overview_deduplicates_by_fallback_canonical_identity
 
 Implementation commit: e403c2171231b04825b016e8c5462ad1c28c802b. Regression-test commit: a7e9237003f2aab8d9e591f76b001b9f2f0dae04. CI for these commits and the updated evidence packet is not yet verified.
-## 5. Automated verification
+CI correction: run 984 exposed the stale fixture in test_disk_visualisation_does_not_duplicate_multi_device_filesystem_cards. The fixture now supplies a canonical FilesystemInfo record with both member IDs; the original one-card expectation remains unchanged. The updated fixture is included in commit 04ab20bb8a2ada07fe199fc01477cfd0fa992dae.\n\n## 5. Automated verification
 
 | Check | Exact commit | Result |
 |---|---|---|
