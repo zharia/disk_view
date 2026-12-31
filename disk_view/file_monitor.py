@@ -69,17 +69,26 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
     if isinstance(max_files, bool) or max_files < 1:
         raise ValueError("max_files must be a positive integer")
     cancel_event = cancel_event or threading.Event()
-    root_path = Path(root).resolve(strict=True)
-    root_stat = root_path.stat()
-    if not root_path.is_dir():
-        raise NotADirectoryError(str(root_path))
+    root_path = Path(os.path.abspath(os.fspath(root)))
+    root_stat = os.lstat(root_path)
+    import stat
+    if stat.S_ISLNK(root_stat.st_mode):
+        raise ValueError("Monitoring a symlink target is not supported")
+    root_is_file = stat.S_ISREG(root_stat.st_mode)
+    if not root_is_file and not stat.S_ISDIR(root_stat.st_mode):
+        raise ValueError("Monitoring root must be a regular file or directory")
     root_dev = root_stat.st_dev
     samples: list[FileSample] = []
     sample_time = time.time()
     seen_identities: set[str] = set()
     issues: list[dict[str, str]] = []
     seen = 0
-    for current, dirs, files in os.walk(root_path, topdown=True, followlinks=False):
+    if root_is_file:
+        identity = FileIdentity(root_stat.st_dev, root_stat.st_ino)
+        samples.append(FileSample(identity, str(root_path), sample_time,
+            root_stat.st_size, root_stat.st_blocks * 512, root_stat.st_mtime_ns))
+        seen = 1
+    for current, dirs, files in (() if root_is_file else os.walk(root_path, topdown=True, followlinks=False)):
         if cancel_event.is_set():
             break
         kept_dirs = []
@@ -102,7 +111,6 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             except OSError as exc:
                 issues.append({"path": path, "error": str(exc)})
                 continue
-            import stat
             if not stat.S_ISREG(info.st_mode):
                 continue
             if info.st_dev != root_dev:
