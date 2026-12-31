@@ -212,7 +212,7 @@ Each increment is divided into sprints with deliverables and testable acceptance
 [Completed: INC-003 — TUI interaction and storage overview](increments/INC-003-interaction.md)  
 [Completed: INC-004 — Filesystem usage analysis](increments/INC-004-usage-analysis.md)  
 [Completed: INC-005 — Advanced and safe operations](increments/INC-005-advanced-operations.md)
-[Planned: INC-009 — Filesystem Identity and Subvolume Awareness](increments/INC-009-filesystem-identity-subvolume-awareness.md) — canonical filesystem identity, multi-device Btrfs reconciliation, explicit mount/subvolume relationships, subvolume-aware usage navigation, and correct capacity semantics.
+[Active: INC-009 — Filesystem Identity and Subvolume Awareness](increments/INC-009-filesystem-identity-subvolume-awareness.md) — canonical filesystem identity, multi-device Btrfs reconciliation, explicit mount/subvolume relationships, subvolume-aware usage navigation, and correct capacity semantics.
 
 ### Running the tests
 
