@@ -506,6 +506,17 @@ class DeviceManager:
                 clean = source.split("[", 1)[0]
                 if clean:
                     mount_identities_by_source.setdefault(clean, set()).add(mount_identity)
+        ambiguous_node_ids = set()
+        node_mount_identities = {}
+        for node in nodes.values():
+            aliases = {value for value in (node.path, node.name, node.kernel_name) if value}
+            identities = set().union(*(
+                mount_identities_by_source.get(alias, set()) for alias in aliases
+            )) if aliases else set()
+            node_mount_identities[node.id] = identities
+            if not node.filesystem_uuid and len(identities) > 1:
+                ambiguous_node_ids.add(node.id)
+
         for node in nodes.values():
             fstype = (node.filesystem_type or "unknown").lower()
             if fstype in self.NON_FILESYSTEM_SIGNATURES:
@@ -513,20 +524,17 @@ class DeviceManager:
             uuid = (node.filesystem_uuid or "").strip()
             if fstype in ("", "unknown") and not uuid:
                 continue
-            # When mount records for one source assert different filesystem
+            # When mount records for any alias of one source assert different
             # identities, an unlabelled block signature cannot disambiguate
-            # them. Keep those mount records separate rather than inventing a
-            # source-identity filesystem and attaching the block node to it.
-            if not uuid and len(mount_identities_by_source.get(node.path, set())) > 1:
+            # them. Keep the mounts separate rather than inventing a source
+            # identity and attaching the block node to it.
+            if node.id in ambiguous_node_ids:
                 continue
+            identities = node_mount_identities[node.id]
             identity = (
                 "uuid:" + uuid.lower() if uuid
-                else (
-                    next(iter(mount_identities_by_source[node.path]))
-                    if len(mount_identities_by_source.get(node.path, set())) == 1
-                    else ""
-                )
-                or "source:" + (node.path or node.id)
+                else next(iter(identities)) if identities
+                else "source:" + (node.path or node.id)
             )
             node_filesystems[node.id] = identity
             current = filesystems.get(identity)
@@ -623,7 +631,7 @@ class DeviceManager:
                 source_identities = mount_identities_by_source.get(clean, set())
                 source_is_ambiguous = len(source_identities) > 1
                 matched_nodes = [] if source_is_ambiguous else [
-                    node for node in nodes.values()
+                    node for node in nodes.values() if node.id not in ambiguous_node_ids
                     if clean in {node.path, node.name, node.kernel_name}
                     or (
                         clean.startswith("UUID=") and node.filesystem_uuid
