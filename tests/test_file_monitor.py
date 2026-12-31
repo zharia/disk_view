@@ -164,6 +164,29 @@ class FileGrowthMonitorTests(unittest.TestCase):
 
 
 
+    def test_rename_preserves_file_identity_and_replacement_changes_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original_path = root / "before.bin"
+            original_path.write_bytes(b"original")
+            first, first_status = sample_filesystem(root)
+            self.assertTrue(first_status["complete"])
+            original_identity = first[0].identity
+
+            renamed_path = root / "after.bin"
+            original_path.rename(renamed_path)
+            renamed, renamed_status = sample_filesystem(root)
+            self.assertTrue(renamed_status["complete"])
+            self.assertEqual(renamed[0].identity, original_identity)
+            self.assertEqual(renamed[0].path, str(renamed_path))
+
+            replacement_path = root / "replacement.tmp"
+            replacement_path.write_bytes(b"replacement")
+            os.replace(replacement_path, renamed_path)
+            replaced, replaced_status = sample_filesystem(root)
+            self.assertTrue(replaced_status["complete"])
+            self.assertNotEqual(replaced[0].identity, original_identity)
+
     def test_sampler_excludes_same_device_nested_mount_boundary(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
