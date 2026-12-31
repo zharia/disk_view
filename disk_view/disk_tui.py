@@ -744,6 +744,7 @@ class DiskTuiApp(App):
         query = self.search_query if search_query is None else search_query
         visible = self._visible_node_ids(query.casefold().strip())
         roots = [nodes[key] for key in device_manager.roots if key in nodes and key in visible]
+        seen_filesystem_cards = {}
         for disk in sorted(roots, key=lambda item: self._sort_key(item.id, sort_mode)):
             cards = []
             # A whole-device filesystem (for example, a directly formatted
@@ -753,7 +754,6 @@ class DiskTuiApp(App):
             else:
                 pending = list(self._children.get(disk.id, []))
             seen = set()
-            seen_filesystem_cards = {}
             while pending:
                 identity = pending.pop(0)
                 if identity in seen or identity not in nodes or identity not in visible:
