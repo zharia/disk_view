@@ -275,7 +275,7 @@ class FilesystemIdentityTests(unittest.TestCase):
             result = app._analytics_unique_mounted_filesystems()
         self.assertEqual(len(result), 3)
         by_uuid = {node.filesystem_uuid.casefold(): node for node in result}
-        self.assertEqual(by_uuid["abc-uuid"].id, "node-b")
+        self.assertEqual(by_uuid["abc-uuid"].id, "filesystem:uuid:abc-uuid")
         self.assertEqual(by_uuid["other-uuid"].id, "node-c")
         self.assertEqual(by_uuid["third-uuid"].id, "node-a")
 
