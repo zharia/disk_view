@@ -593,7 +593,7 @@ class DeviceManager:
             ), filesystem.mount_targets[0])
             try:
                 result = self._run_readonly(
-                    ["btrfs", "subvolume", "list", target], timeout=3,
+                    ["btrfs", "subvolume", "list", "-a", target], timeout=3,
                 )
             except (OSError, subprocess.SubprocessError):
                 continue
