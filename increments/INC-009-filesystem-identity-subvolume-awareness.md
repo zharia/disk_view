@@ -290,23 +290,23 @@ Implementation is underway. The following is a progress record, not a completion
 | Milestone | Status | Evidence / outstanding work |
 |---|---|---|
 | M1 — Canonical filesystem identity | Implemented; verification pending | UUID-prefixed filesystem identities, UUID provenance, member-node relationships, mount UUID reconciliation including missing block-signature UUIDs, and multi-device aggregation implemented. Needs full regression/CI verification and conflicting-identity fixtures. |
-| M2 — Mount and subvolume reconciliation | Implemented in mounted inventory; verification pending | Mount records now retain UUID, mount ID, major:minor, filesystem root, Btrfs subvolume ID/path and source aliases. Repeated mounts group under one filesystem/subvolume. Optional discovery of unmounted subvolumes remains outstanding. |
-| M3 — Filesystem hierarchy and topology integration | Initial UI delivered; verification pending | New `f` filesystem navigator separates filesystem/subvolume/mount hierarchy from block topology and exposes backing-node navigation. Cross-navigation and refresh/layout regression need verification. |
+| M2 — Mount and subvolume reconciliation | Implemented; verification pending | Mount records now retain UUID, mount ID, major:minor, filesystem root, Btrfs subvolume ID/path and source aliases. Repeated mounts group under one filesystem/subvolume. Optional read-only `btrfs subvolume list` discovery is implemented with a bounded timeout and graceful absence/failure handling. |
+| M3 — Filesystem hierarchy and topology integration | Initial UI delivered; verification pending | New `f` filesystem navigator separates filesystem/subvolume/mount hierarchy from block topology and exposes backing-node navigation. Cross-navigation from the selected block node to its filesystem and back to a backing block node is implemented; refresh/layout regression needs verification. |
 | M4 — Subvolume-aware usage explorer | Initial integration delivered; verification pending | Ambiguous roots no longer silently select the shallowest mount; filesystem navigator selects the intended mount/subvolume. Usage scanner requires matching canonical filesystem UUID plus distinct subvolume IDs before traversing nested Btrfs mounts. |
 | M5 — Capacity and analytics semantics | In progress | Filesystem records deduplicate by UUID and retain member nodes/mounts. Remaining work: audit all aggregate and detailed capacity/analytics surfaces and make filesystem-wide semantics explicit. |
 | M6 — Verification and acceptance | Not started | Add cross-view fixtures, run full Python matrix/Ruff/package checks, inspect exact-commit CI, and record live-host evidence/limitations. |
 
 ### Implementation record
 
-- Added typed filesystem identity provenance, member-node links, mount-instance metadata and filesystem-scoped Btrfs subvolume records in `disk_view/models.py`.
-- Updated `DeviceManager` to prefer filesystem UUID identity, merge multi-device members where UUID evidence agrees, preserve mount aliases, and reconcile mount UUIDs when block signature enrichment is incomplete.
+- Added typed filesystem identity provenance, member-node links, mount-instance metadata (including mount ID, filesystem root and filesystem-specific options) and filesystem-scoped Btrfs subvolume records in `disk_view/models.py`.
+- Updated `DeviceManager` to prefer filesystem UUID identity, merge multi-device members where UUID evidence agrees, preserve mount aliases, reconcile mount UUIDs when block signature enrichment is incomplete, and optionally list unmounted subvolumes through the read-only Btrfs CLI with a short timeout.
 - Added the filesystem-first navigator in `disk_view/filesystem_tui.py`, exposed by `f`, with subvolume/mount selection for usage scans and a route back to a known backing block node.
-- Updated usage-root selection to avoid silently choosing an arbitrary mount when several are available.
-- Passed filesystem UUID/subvolume metadata into the usage scanner. A shared `major:minor` value alone no longer proves that two Btrfs mounts belong to the same filesystem.
+- Updated usage-root selection to avoid silently choosing an arbitrary mount when several are available; exact mount IDs are passed to the scanner to disambiguate mount instances sharing a target.
+- Passed filesystem UUID/subvolume metadata into the usage scanner. A shared `major:minor` value alone no longer proves that two Btrfs mounts belong to the same filesystem; duplicate subvolume roots are tracked by subvolume ID.
 - Updated INC-004 and README semantics accordingly.
-- Added focused model/discovery fixtures in `tests/test_inc009.py` and stricter scanner boundary coverage in `tests/test_usage.py`.
+- Added focused model/discovery/capacity/navigator fixtures in `tests/test_inc009.py` and stricter scanner boundary coverage in `tests/test_usage.py`.
 
-Outstanding: optional unmounted-subvolume discovery; full aggregate-capacity/analytics audit; UI regression coverage; complete exact-commit CI and live-host acceptance.
+Outstanding: complete exact-commit CI and regression review, including any issues surfaced by the matrix; live-host acceptance on real single-device and multi-device Btrfs hosts; final criterion-level evidence and milestone closure.
 
 ## 9. Change control
 
