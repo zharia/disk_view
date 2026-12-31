@@ -1,6 +1,6 @@
 # INC-010 implementation evidence
 
-**Implementation status:** Active; volatile-only correction implemented and exact-commit CI passed; live-host acceptance remains outstanding.  
+**Implementation status:** Active; observer pipe/loss reporting and Btrfs subvolume-boundary hardening implemented; exact-commit CI run 1235 passed; real-host and independent acceptance remain outstanding.  
 **Date:** 2026-12-31
 
 ## Files delivered
@@ -15,21 +15,21 @@
 - Complete, non-truncated inventories are retained only in process memory; no monitoring data is written to disk.
 - Apparent size and allocated blocks are reported separately.
 - Device+inode is the current best-effort file identity; continuity across inode reuse is not guaranteed. Btrfs cross-subvolume inode collisions remain an event-attribution ambiguity pending live host validation.
-- Symlinks are not followed. Nested mountpoints are identified from `/proc/self/mountinfo` (including same-device Btrfs subvolume mounts) and different-device descendants are excluded.
+- Symlinks are not followed. Nested mountpoints are identified from `/proc/self/mountinfo` (including same-device Btrfs subvolume mounts) and different-device descendants are excluded. The selected root's filesystem type is resolved from mountinfo; for Btrfs, nested subvolume-root directories (inode 256) are pruned and counted so subvolume-local inode namespaces are not merged.
 - In-memory history is created only after the user opens monitoring. No database, cache, log or monitoring file is created. History is capped at 288 samples per file identity and 100,000 total file samples across at most 16 roots; capacity history is capped at 288 samples per root and discarded when the screen closes.
 - Capacity forecasting uses the filesystem's reported user-available-byte trend from `statvfs.f_bavail`, requires at least three samples over at least 15 minutes, suppresses capacity changes and non-growing trends, and labels confidence.
-- Optional bpftrace observation compile-checks its probes before attachment and attributes requested VFS read/write sizes to normalised device/inode and process ID/comm. It does not measure physical media traffic or guarantee completed bytes.
+- Optional bpftrace observation compile-checks its probes before attachment and attributes requested VFS read/write sizes to normalised device/inode and process ID/comm. stdout and diagnostics share one pipe to prevent stderr backpressure; bounded diagnostics expose warning/error text and reported lost-event counts, and observer termination clears the active state. It does not measure physical media traffic or guarantee completed bytes.
 
 ## Verification
 
-Exact-commit GitHub Actions run [1228](https://github.com/zharia/disk_view/actions/runs/53044706064) passed on commit `06be10fca0626a9b32aad3e4872b7306b25ef5da`: all 270 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; virtual-environment and pipx installation checks; and dependency audit. This run includes the volatile-only store, mount-boundary handling, device identity normalization, asynchronous observer lifecycle, adjustable controls, operation-rate presentation and parser regression tests.
+Exact-commit GitHub Actions run [1235](https://github.com/zharia/disk_view/actions/runs/53047705312) passed on commit `b9359f10da4370b94fa486049a4601296dab1fe0`: all 273 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; virtual-environment and pipx installation checks; and dependency audit. The added regressions cover merged observer diagnostics, lost-event parsing, mountinfo filesystem resolution and nested Btrfs subvolume pruning.
 
 ## Outstanding acceptance
 
 1. Live bpftrace attachment and file/process attribution on a supported host; verify kernel tracepoint/BTF and privilege requirements.
 2. Controlled buffered, direct-I/O and mmap comparisons, with event-loss and CPU/memory overhead measurements.
 3. Host validation of rename/replacement/inode reuse and Btrfs cross-subvolume attribution; device+inode generation remains a known identity limitation.
-4. Real Btrfs subvolume and nested-mount boundary validation on supported filesystems.
+4. Real Btrfs subvolume and nested-mount boundary validation on supported filesystems; automated fixtures now cover mountinfo type resolution and inode-256 subvolume pruning.
 5. Narrow/wide terminal visual review and live worker shutdown validation.
 6. Independent source review and host performance evidence. Persistent export is excluded by design.
 

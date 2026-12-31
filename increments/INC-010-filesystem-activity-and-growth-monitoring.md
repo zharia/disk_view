@@ -1,6 +1,6 @@
 # INC-010 — Filesystem Activity and Growth Monitoring
 
-**Status:** Active — implementation and exact-commit CI delivered; live-host validation and remaining operational acceptance are outstanding  
+**Status:** Active — implementation hardened and 273-test exact-commit CI passed; live-host performance, kernel tracing and independent acceptance remain outstanding  
 **Depends on:** INC-004 (filesystem usage analysis), INC-008 (read-only storage analytics), INC-009 (filesystem identity and subvolume awareness)  
 **Priority:** Observability, capacity intelligence and operational diagnosis  
 **Scope owner:** Filesystem monitoring and analytics
@@ -364,13 +364,16 @@ This order separates the broadly available, low-privilege growth capability from
 - Added `FileMonitorScreen` and the `g` shortcut in the filesystem usage tree. The screen supports manual sampling (`s`), cancellation (`c`), pause/resume (`p`), start/stop live VFS observation (`a`), clearing volatile history (`x`), adjusting sampling interval (`[`/`]`), adjusting the scan limit (`n`/`Shift+n`), and adjusting growth/activity alert thresholds (`-`/`=`, `h`/`l`), cycling the volatile sample-memory ceiling (`m`), and acknowledging alerts (`y`). Live activity is restricted to device/inode identities from the selected root's latest complete inventory, ranked separately for readers and writers, and aggregated by file and process within bounded memory. Events outside the selected root are excluded; newly created files become eligible after the next complete sample. Files created after that inventory become eligible after the next complete sample. It displays positive file growth, allocated-size deltas, acceleration, activity rates, process attribution and guarded capacity forecasts.
 - Added deterministic tests for safe traversal, symlink exclusion, individual-file sampling, file-count limits, growth and allocated-growth rates, zero-size percentage handling, capacity forecasts and VFS event parsing.
 
+- Hardened the optional VFS observer so stdout and diagnostics share one drained pipe; this prevents a full, unread stderr pipe from stalling collection. bpftrace warning/error messages are retained in a bounded diagnostic list, explicit lost-event reports are counted and surfaced, and unexpected observer exit is reported instead of leaving a stale active state.
+- Added Btrfs filesystem detection from mountinfo and pruned nested subvolume-root directories (inode 256) from the selected root's traversal. The excluded-subvolume count is visible in the sampler status; this prevents cross-subvolume device/inode collisions from being merged into one history. Deterministic tests cover mount selection and the inode-256 boundary; real mounted Btrfs acceptance remains outstanding.
+
 ### Acceptance still outstanding
 
-- [x] Exact-commit CI run 1228 passed all 270 tests on Python 3.10–3.13, plus compilation, Ruff static checks, distribution build/package smoke tests, virtual-environment and pipx installation checks, and dependency audit. Run: https://github.com/zharia/disk_view/actions/runs/53044706064 (commit `06be10fca0626a9b32aad3e4872b7306b25ef5da`).
+- [x] Exact-commit CI run 1235 passed all 273 tests on Python 3.10–3.13, plus compilation, Ruff static checks, distribution build/package smoke tests, virtual-environment and pipx installation checks, and dependency audit. Run: https://github.com/zharia/disk_view/actions/runs/53047705312 (commit `b9359f10da4370b94fa486049a4601296dab1fe0`).
 - [ ] Validate bpftrace script compilation and live attribution on a real supported Linux host, including actual permissions, kernel tracepoint availability and event loss.
 - [ ] Compare VFS requested-byte counters against controlled buffered, direct-I/O and mmap workloads; document known gaps.
 - [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
-- [ ] Verify Btrfs subvolume and nested mount boundaries on the user's host. The sampler excludes mountpoints using Linux mount detection and same-device checks, but does not yet consume INC-009's canonical mount identity metadata directly.
+- [ ] Verify Btrfs subvolume and nested mount boundaries on a real Btrfs host. The sampler now detects the root filesystem type from mountinfo and excludes nested subvolume-root directories (inode 256) as well as nested mountpoints; deterministic regression tests cover the detection and pruning logic, but mounted single-/multi-device Btrfs behaviour remains host acceptance.
 - [ ] Complete TUI visual review at narrow and wide terminal sizes; verify shutdown while scans and observer workers are active.
 - [x] Add session controls for sampling interval, in-session history clearing and adjustable growth/activity alert thresholds. The scan limit and volatile global sample ceiling can both be adjusted in-session within hard bounds.
 - [ ] Add host performance, event-loss, memory-bound and independent-review evidence.
