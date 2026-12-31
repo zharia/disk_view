@@ -73,10 +73,15 @@ class FileMonitorScreen(Screen):
 
     def _sample_and_record(self):
         samples, status = sample_filesystem(self.root, max_files=self.max_files)
-        if status["complete"] and not status["truncated"]:
-            self._store.record(self.root, samples)
-        growth = self._store.growth(self.root, window_seconds=7 * 86400, limit=20)
-        self.app.call_from_thread(self._show_sample, status, len(samples), growth)
+        store = GrowthStore(self._store_path)
+        try:
+            if status["complete"] and not status["truncated"]:
+                store.record(self.root, samples)
+            growth = store.growth(self.root, window_seconds=7 * 86400, limit=20)
+        finally:
+            store.close()
+        paths = {item.identity.key: item.path for item in samples}
+        self.app.call_from_thread(self._show_sample, status, len(samples), growth, paths)
 
     def _show_sample(self, status, count, growth):
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
