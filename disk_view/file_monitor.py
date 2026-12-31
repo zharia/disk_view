@@ -416,6 +416,21 @@ tracepoint:vfs:vfs_write
 }
 '''
 
+    KPROBE_SCRIPT = r'''
+kprobe:vfs_read
+{
+  $f = (struct file *)arg0;
+  printf("READ,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, arg2);
+}
+kprobe:vfs_write
+{
+  $f = (struct file *)arg0;
+  printf("WRITE,%llu,%d,%s,%llu,%llu,%llu\n", nsecs, pid, comm,
+         $f->f_inode->i_sb->s_dev, $f->f_inode->i_ino, arg2);
+}
+'''
+
     @staticmethod
     def availability() -> dict:
         executable = shutil.which("bpftrace")
@@ -440,23 +455,34 @@ tracepoint:vfs:vfs_write
     def start(self):
         if self.process is not None:
             raise RuntimeError("observer is already running")
-        try:
-            # --dry-run asks bpftrace to compile and attach the probes, then
-            # exit. This is a stronger capability check than parser-only debug
-            # output and uses a stable option across current supported releases.
-            check = subprocess.run(
-                [self.executable, "--dry-run", "-e", self.SCRIPT],
-                capture_output=True, text=True, timeout=10, check=False,
+        failures = []
+        # Prefer tracepoints where the kernel exposes them. Older/minimal
+        # kernels may omit vfs:vfs_read/write, so fall back to the VFS kprobes.
+        for backend, script in (
+            ("tracepoint", self.SCRIPT), ("kprobe", self.KPROBE_SCRIPT)
+        ):
+            try:
+                check = subprocess.run(
+                    [self.executable, "--dry-run", "-e", script],
+                    capture_output=True, text=True, timeout=10, check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                failures.append(str(exc))
+                continue
+            if check.returncode == 0:
+                self.backend = backend
+                self.script = script
+                break
+            detail = (check.stderr or check.stdout or "unknown preflight error").strip()
+            failures.append(detail[-500:])
+        else:
+            raise RuntimeError(
+                "bpftrace probe preflight failed: " + " | ".join(failures)
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise RuntimeError(f"bpftrace compile check failed: {exc}") from exc
-        if check.returncode != 0:
-            detail = (check.stderr or check.stdout or "unknown compiler error").strip()
-            raise RuntimeError(f"bpftrace probe preflight failed: {detail[-800:]}")
         # Merge diagnostics into the event stream. A separately piped stderr
         # that is not drained can fill and deadlock the observer under warnings.
         self.process = subprocess.Popen(
-            [self.executable, "-q", "-e", self.SCRIPT],
+            [self.executable, "-q", "-e", self.script],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         return self.process
 
