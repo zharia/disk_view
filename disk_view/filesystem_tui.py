@@ -26,6 +26,7 @@ class FilesystemScreen(Screen):
         Binding("q", "app.pop_screen", "Back"),
         Binding("u", "usage", "Scan selected mount"),
         Binding("b", "backing_device", "Backing device"),
+        Binding("r", "refresh_inventory", "Refresh inventory"),
     ]
 
     def __init__(self, filesystems, storage_nodes, selected_node_id=None):
@@ -154,6 +155,11 @@ class FilesystemScreen(Screen):
             if mount.mount_id is not None:
                 metadata[f"mount_id:{mount.mount_id}"] = record
         self.app.push_screen(UsageScreen(target, metadata))
+
+    def action_refresh_inventory(self):
+        """Return to the console and request its normal verified inventory refresh."""
+        self.app.pop_screen()
+        self.app.call_after_refresh(self.app.action_refresh)
 
     def action_backing_device(self):
         node = self.query_one("#filesystem-tree", Tree).cursor_node
