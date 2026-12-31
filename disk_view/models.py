@@ -11,6 +11,7 @@ class MountInstance(BaseModel):
     target: str
     filesystem_type: str = "unknown"
     options: str = ""
+    filesystem_options: str = ""
     uuid: str = ""
     filesystem_identity: str = ""
     mount_id: Optional[int] = None
