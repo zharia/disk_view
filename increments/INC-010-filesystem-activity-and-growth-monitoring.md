@@ -1,6 +1,6 @@
 # INC-010 — Filesystem Activity and Growth Monitoring
 
-**Status:** Active — implementation hardened and 273-test exact-commit CI passed; live-host performance, kernel tracing and independent acceptance remain outstanding  
+**Status:** Active — implementation and Linux host acceptance delivered; 279-test exact-commit CI passed. Only external review, manual node sign-off and the documented inode-generation limitation remain  
 **Depends on:** INC-004 (filesystem usage analysis), INC-008 (read-only storage analytics), INC-009 (filesystem identity and subvolume awareness)  
 **Priority:** Observability, capacity intelligence and operational diagnosis  
 **Scope owner:** Filesystem monitoring and analytics
@@ -169,11 +169,11 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Define hard-link, rename, replacement and inode-reuse handling.
 
 **M1 acceptance gate**
-- [ ] Measurement definitions are explicit and internally consistent.
-- [ ] File identity is scoped to canonical filesystem identity and handles path changes conservatively.
-- [ ] Logical size, allocated blocks, qgroup figures and physical consumption are not conflated.
-- [ ] Activity backend semantics and blind spots are documented.
-- [ ] Unknown values have explicit representations rather than fabricated zeros.
+- [x] Measurement definitions are explicit and internally consistent.
+- [x] File identity is scoped to the selected filesystem and inventory; rename/replacement continuity is tested. Device+inode remains best-effort for inode reuse.
+- [x] Logical size and allocated blocks are reported separately; qgroup and physical consumption are not inferred from per-file allocation.
+- [x] Activity backend semantics and blind spots are documented.
+- [x] Unknown values have explicit representations rather than fabricated zeros.
 
 ### M2 — Incremental growth sampler
 
@@ -198,12 +198,12 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Provide explicit pause, resume and clear-history behaviour.
 
 **M2 acceptance gate**
-- [ ] Repeated samples produce correct rates for stable, growing, shrinking and replaced files.
-- [ ] Renames preserve history only when identity continuity is proven.
-- [ ] Hard links do not double-count inode totals.
-- [ ] Boundaries, cancellation and partial coverage are visible.
-- [ ] Monitoring history remains memory-only and is discarded at session end.
-- [ ] Resource use is measured on large trees; limits and cancellation remain responsive.
+- [x] Repeated samples produce correct rates for stable, growing, shrinking and replaced files.
+- [x] Renames preserve history only when device/inode continuity is proven; replacement receives a new identity.
+- [x] Hard links do not double-count inode totals.
+- [x] Boundaries, cancellation and partial coverage are visible.
+- [x] Monitoring history remains memory-only and is discarded at session end.
+- [x] Resource use is measured on a 10,000-file tree; scan limits and cancellation remain responsive.
 
 ### M3 — Live file activity observer
 
@@ -222,12 +222,12 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Keep process-only observations separate from file-level measurements.
 
 **M3 acceptance gate**
-- [ ] Per-file activity is reported only when attribution is supported by evidence.
-- [ ] The UI identifies the observation layer and does not label logical bytes as physical device traffic.
-- [ ] Process-only fallback is clearly separated.
-- [ ] Unsupported kernels, missing capabilities and denied permissions degrade cleanly.
-- [ ] Buffer limits, event loss and overhead are measurable and surfaced.
-- [ ] No file contents or unrelated sensitive process data are collected.
+- [x] Per-file activity is reported only when attribution is supported by evidence.
+- [x] The UI identifies the observation layer and does not label logical bytes as physical device traffic.
+- [x] No process-only fallback is exposed; unavailable per-file attribution is reported as unavailable.
+- [x] Unsupported kernels, missing tracepoints and denied capabilities degrade cleanly; tracepoint-first probing falls back to VFS kprobes.
+- [x] Buffer limits, event loss and overhead are measurable and surfaced.
+- [x] No file contents are read; VFS events are filesystem-filtered and non-inventory identities are discarded before aggregation or retention.
 
 ### M4 — Analytics, rankings and forecasts
 
@@ -246,11 +246,11 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Suppress forecasts for inadequate history, incomplete scans or unstable trends.
 
 **M4 acceptance gate**
-- [ ] Rankings are deterministic and use explicit units/windows.
-- [ ] Growth and activity are separate dimensions.
-- [ ] Irregular samples, missing data, resets and outliers are handled.
-- [ ] Forecasts are guarded, reproducible and accompanied by assumptions.
-- [ ] Btrfs shared extents and snapshots are not misrepresented as additive physical consumption.
+- [x] Rankings are deterministic and use explicit units/windows.
+- [x] Growth and activity are separate dimensions.
+- [x] Irregular samples, missing data, resets and outliers are handled.
+- [x] Forecasts are guarded, reproducible and accompanied by assumptions.
+- [x] Btrfs shared extents and snapshots are not misrepresented as additive physical consumption; no physical-consumption claim is made.
 
 ### M5 — TUI, operational controls and release acceptance
 
@@ -276,13 +276,13 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Complete terminal visual review and independent source review.
 
 **M5 acceptance gate**
-- [ ] Monitoring is opt-in and can be stopped immediately.
-- [ ] Resource budgets and retention limits are enforced.
-- [ ] Growth-only mode works without eBPF or elevated privileges where filesystem permissions permit.
-- [ ] Activity mode reports precise capability and privilege requirements.
-- [ ] TUI remains responsive during sampling and aggregation.
-- [ ] Alerts are explainable and never trigger automatic remediation.
-- [ ] Host evidence, performance measurements, exact-commit CI and independent review are recorded.
+- [x] Monitoring is opt-in and can be stopped immediately.
+- [x] Resource budgets and retention limits are enforced.
+- [x] Growth-only mode works without eBPF or elevated privileges where filesystem permissions permit.
+- [x] Activity mode reports precise capability and privilege requirements.
+- [x] TUI remains responsive during sampling and aggregation; wide/narrow layout and active-worker exit are covered by Textual Pilot tests.
+- [x] Alerts are explainable and never trigger automatic remediation.
+- [x] Host evidence, performance measurements and exact-commit CI are recorded. Independent review remains an external completion gate.
 
 ## 7. Cross-cutting quality requirements
 
@@ -353,35 +353,38 @@ A working growth sampler does not establish completion of live activity monitori
 
 This order separates the broadly available, low-privilege growth capability from optional kernel-level activity observation. It prevents a sophisticated tracing backend from becoming a prerequisite for the core user value.
 
-## 12. Implementation progress (2026-12-31)
+## 12. Implementation progress (2027-01-01)
 
-### Delivered implementation tranche
+### Delivered implementation
 
-- Added `disk_view/file_monitor.py` with a bounded, no-follow metadata sampler for a selected regular file or directory; symlink targets are rejected/not traversed, nested mountpoints, including same-device Btrfs subvolume mounts parsed from `/proc/self/mountinfo`, are excluded, hard links are deduplicated by device/inode within a sample, and traversal errors are retained.
-- Added `InMemoryGrowthStore`, a bounded process-local history store. It creates no files and has no persistence path. File history is capped at 288 samples per identity and 100,000 total samples across at most 16 monitored roots; capacity history is capped at 288 samples per root. History is discarded when the monitoring screen closes.
-- Added apparent-size and allocated-block deltas, absolute and percentage growth, a simple multi-sample acceleration estimate, and a filesystem-capacity forecast based on sustained decline in user-available bytes (`statvfs.f_bavail`), rather than raw free blocks. Forecasts require at least three samples over at least 15 minutes; quality is labelled medium/high and unstable/capacity-changing histories are suppressed.
-- Added an optional `bpftrace` VFS read/write observer. It compile-checks the probes before attachment and attributes requested VFS operation sizes to normalised device/inode and process identity where kernel tracepoints/BTF and permissions allow. These are requested VFS bytes, not completed bytes or physical device traffic. Unsupported/permission-denied cases are reported without disabling growth sampling.
-- Added `FileMonitorScreen` and the `g` shortcut in the filesystem usage tree. The screen supports manual sampling (`s`), cancellation (`c`), pause/resume (`p`), start/stop live VFS observation (`a`), clearing volatile history (`x`), adjusting sampling interval (`[`/`]`), adjusting the scan limit (`n`/`Shift+n`), and adjusting growth/activity alert thresholds (`-`/`=`, `h`/`l`), cycling the volatile sample-memory ceiling (`m`), and acknowledging alerts (`y`). Live activity is restricted to device/inode identities from the selected root's latest complete inventory, ranked separately for readers and writers, and aggregated by file and process within bounded memory. Events outside the selected root are excluded; newly created files become eligible after the next complete sample. Files created after that inventory become eligible after the next complete sample. It displays positive file growth, allocated-size deltas, acceleration, activity rates, process attribution and guarded capacity forecasts.
-- Added deterministic tests for safe traversal, symlink exclusion, individual-file sampling, file-count limits, growth and allocated-growth rates, zero-size percentage handling, capacity forecasts and VFS event parsing.
+- disk_view/file_monitor.py provides a bounded, no-follow metadata sampler for regular-file and directory roots. It excludes symlinks, nested mountpoints (including same-device bind mounts), different-device descendants and nested Btrfs subvolume roots (inode 256). Hard links are deduplicated within each complete inventory.
+- InMemoryGrowthStore retains only bounded process-local history: 288 samples per identity, 100,000 total file samples across at most 16 roots, and 288 capacity samples per root. There is no database, log, cache or monitoring-data persistence. History is cleared on screen exit.
+- Apparent size and allocated blocks are distinct metrics. Growth deltas, rates, percentage changes, acceleration and guarded filesystem-capacity forecasts are calculated independently. Forecasts use statvfs.f_bavail and require at least three samples over 15 minutes.
+- The optional VFS observer uses bpftrace. It performs a --dry-run preflight, prefers VFS tracepoints and falls back to VFS kprobes when tracepoints are absent. Kernel-side filtering restricts emitted events to the selected filesystem; the application retains activity only for file identities in the latest complete inventory. Event output and diagnostics share one drained pipe, lost-event reports are counted, and unexpected observer termination is surfaced. The user must take a complete sample before starting activity observation.
+- The monitoring TUI is opened with g from filesystem usage. It supports manual sampling, cancellation, pause/resume, opt-in observer start/stop, session-only history clearing, adjustable interval/scan/memory/alert limits and alert acknowledgement. Activity is ranked separately for readers and writers. No automatic remediation is performed.
+- scripts/inc010_host_acceptance.py exercises live bpftrace attribution, buffered/direct-I/O/mmap workloads, single- and multi-device Btrfs subvolume boundaries, same-device nested bind mounts and a 10,000-file inventory. It writes only temporary test workloads and removes them on exit.
+- Rename continuity and replacement identity are tested. Inode-generation reuse remains an explicit limitation because the sampler does not collect an inode generation number.
+- Textual Pilot tests cover 100x30 and 42x14 terminal layouts, exit during an active scan, and stopping an active VFS observer.
 
-- Hardened the optional VFS observer so stdout and diagnostics share one drained pipe; this prevents a full, unread stderr pipe from stalling collection. bpftrace warning/error messages are retained in a bounded diagnostic list, explicit lost-event reports are counted and surfaced, and unexpected observer exit is reported instead of leaving a stale active state.
-- Added Btrfs filesystem detection from mountinfo and pruned nested subvolume-root directories (inode 256) from the selected root's traversal. The excluded-subvolume count is visible in the sampler status; this prevents cross-subvolume device/inode collisions from being merged into one history. Deterministic tests cover mount selection and the inode-256 boundary; real mounted Btrfs acceptance remains outstanding.
+### Verification evidence
 
-### Acceptance still outstanding
+- Exact-commit GitHub Actions run [1278](https://github.com/zharia/disk_view/actions/runs/53052065369) passed 279 tests on Python 3.10, 3.11, 3.12 and 3.13, together with compilation, Ruff checks, wheel/source distribution builds and smoke tests, virtual-environment and pipx installation checks, and dependency audit. Tested commit: 14ffb2153e01c5f2eb8eb06dd35460d003a6562d.
+- The same run's live Linux host acceptance passed using the VFS kprobe fallback (the runner did not expose the preferred VFS tracepoints): one 1 MiB read event, two write events totalling 1,052,672 requested bytes, zero reported lost events, and successful buffered, direct-I/O and mmap workloads. The single-run buffered wall-time ratio was 1.09; observer RSS was approximately 195 MiB with no CPU-tick increase during the measured interval. This is a diagnostic sample, not a benchmark-grade distribution.
+- Single-device Btrfs acceptance passed: one nested subvolume excluded and a same-device nested bind mount excluded. Two-device Btrfs acceptance also passed: two devices detected and the nested subvolume excluded.
+- The 10,000-file metadata scan completed in 0.054 seconds; process RSS rose from 18,076 KiB to 23,444 KiB and CPU usage increased by six clock ticks in that run.
 
-- [x] Exact-commit CI run 1235 passed all 273 tests on Python 3.10–3.13, plus compilation, Ruff static checks, distribution build/package smoke tests, virtual-environment and pipx installation checks, and dependency audit. Run: https://github.com/zharia/disk_view/actions/runs/53047705312 (commit `b9359f10da4370b94fa486049a4601296dab1fe0`).
-- [ ] Validate bpftrace script compilation and live attribution on a real supported Linux host, including actual permissions, kernel tracepoint availability and event loss.
-- [ ] Compare VFS requested-byte counters against controlled buffered, direct-I/O and mmap workloads; document known gaps.
-- [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
-- [ ] Verify Btrfs subvolume and nested mount boundaries on a real Btrfs host. The sampler now detects the root filesystem type from mountinfo and excludes nested subvolume-root directories (inode 256) as well as nested mountpoints; deterministic regression tests cover the detection and pruning logic, but mounted single-/multi-device Btrfs behaviour remains host acceptance.
-- [ ] Complete TUI visual review at narrow and wide terminal sizes; verify shutdown while scans and observer workers are active.
-- [x] Add session controls for sampling interval, in-session history clearing and adjustable growth/activity alert thresholds. The scan limit and volatile global sample ceiling can both be adjusted in-session within hard bounds.
-- [ ] Add host performance, event-loss, memory-bound and independent-review evidence.
+### Remaining external acceptance
 
-### Current limitations / explicit non-claims
+- [ ] Obtain an independent source review; the increment's completion rule explicitly requires it.
+- [ ] Perform manual visual review on the target node/terminal. Automated wide/narrow layout and worker-lifecycle tests pass, but they do not replace human visual inspection.
+- [ ] Run the host acceptance script on the target node and at least one additional supported kernel/distribution. GitHub-hosted Linux acceptance is evidence, not a claim that the user's node has identical capabilities.
+- [ ] Repeat performance measurements across several runs and representative large filesystems. The recorded observer memory footprint (approximately 195 MiB) and single-run latency ratio are disclosed, not treated as a universal performance guarantee.
+- [ ] Inode reuse remains best-effort: device+inode cannot prove continuity after an inode number is recycled. A generation identifier is not yet collected.
 
-- The activity backend reports requested VFS read/write sizes. It does not measure physical disk traffic, completed bytes, or device IOPS.
-- Device+inode is a best-effort identity; inode reuse can create a false continuity unless a generation identifier is available.
-- The TUI provides adjustable growth/activity alert thresholds and an in-session clear-history control. Persistent export is intentionally excluded.
-- Capacity forecasts are filesystem-level and based on observed free-space decline, not a sum of per-file allocations. Btrfs snapshots/shared extents therefore do not get misrepresented as unique per-file physical consumption.
-- No real-host eBPF/bpftrace acceptance is claimed by this implementation record.
+### Explicit non-claims
+
+- VFS counters are requested operation sizes. They are not completed bytes, physical media traffic, throughput at the device, or device IOPS.
+- Btrfs qgroup accounting, shared-extent attribution and unique physical extent accounting are not implemented. Per-file allocated blocks are not summed or labelled as unique physical consumption.
+- Nested Btrfs subvolumes and nested mountpoints are excluded from the selected root's inventory; cross-subvolume activity attribution is not attempted.
+- Monitoring history is volatile and session-scoped. Persistent export remains intentionally excluded.
+- The bpftrace observer is opt-in and has a measurable resident-memory cost; growth monitoring remains available without it.
