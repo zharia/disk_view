@@ -367,14 +367,14 @@ class FileMonitorScreen(Screen):
                 key=lambda item: item[7], reverse=True,
             )[:6])
         if snapshot or self._observer is not None or dropped:
-            self._show_activity(snapshot)
+            self._show_activity(snapshot, dropped)
 
-    def _show_activity(self, snapshot):
+    def _show_activity(self, snapshot, dropped):
         lines = ["LIVE VFS ACTIVITY  ·  requested VFS bytes, not physical device traffic"]
         if not snapshot:
             lines.append("Waiting for file operations…")
-        if self._activity_dropped:
-            lines.append(f"Aggregation key cap reached; {self._activity_dropped:,} events not retained.")
+        if dropped:
+            lines.append(f"Aggregation key cap reached; {dropped:,} events not retained.")
         alerts = [item for item in snapshot if item[7] >= self._activity_alert_bytes_per_second]
         if alerts and not self._activity_alert_acknowledged:
             lines.append("ACTIVITY ALERTS — rate threshold exceeded:")
