@@ -325,6 +325,38 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
             app.screen.action_move_down()
             app.screen.action_move_up()
 
+    async def test_backing_device_navigation_returns_to_the_linked_block_node(self):
+        node = StorageNode(
+            id="node-a", name="sda2", path="/dev/sda2", node_type="part",
+            filesystem_type="btrfs", filesystem_uuid="fs-uuid",
+        )
+        filesystem = FilesystemInfo(
+            identity="uuid:fs-uuid", uuid="fs-uuid", filesystem_type="btrfs",
+            member_node_ids=["node-a"],
+        )
+
+        class Harness(App):
+            selected_node_id = None
+            rebuilt_node_id = None
+
+            def compose(self) -> ComposeResult:
+                yield Static("Harness")
+
+            def _rebuild_topology(self, preferred_id=None):
+                self.rebuilt_node_id = preferred_id
+
+        app = Harness()
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.push_screen(FilesystemScreen([filesystem], {"node-a": node}))
+            await pilot.pause()
+            tree = app.screen.query_one("#filesystem-tree", Tree)
+            tree.move_cursor(tree.root.children[0])
+            app.screen.action_backing_device()
+            await pilot.pause()
+            self.assertEqual(app.selected_node_id, "node-a")
+            self.assertEqual(app.rebuilt_node_id, "node-a")
+            self.assertNotIsInstance(app.screen, FilesystemScreen)
+
 
 if __name__ == "__main__":
     unittest.main()
