@@ -270,9 +270,26 @@ class FileGrowthMonitorTests(unittest.TestCase):
             with patch("disk_view.file_monitor.subprocess.Popen", return_value=object()) as popen:
                 observer.start()
                 self.assertEqual(observer.backend, "kprobe")
-                self.assertIs(observer.script, observer.KPROBE_SCRIPT)
+                self.assertIn("kprobe:vfs_read", observer.script)
+                self.assertIn("if (1)", observer.script)
                 self.assertEqual(run.call_count, 2)
-                self.assertEqual(popen.call_args.args[0][-1], observer.KPROBE_SCRIPT)
+                self.assertEqual(popen.call_args.args[0][-1], observer.script)
+
+    def test_bpftrace_script_filters_to_selected_filesystem_device(self):
+        observer = BpftraceObserver.__new__(BpftraceObserver)
+        observer.executable = "/usr/bin/bpftrace"
+        observer.process = None
+        device = os.makedev(8, 12345)
+        expected = (os.major(device) << 20) | os.minor(device)
+        compiled = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="attached", stderr=""
+        )
+        with patch("disk_view.file_monitor.subprocess.run", return_value=compiled):
+            with patch("disk_view.file_monitor.subprocess.Popen", return_value=object()) as popen:
+                observer.start(device=device)
+                self.assertIn(f"s_dev == {expected}", observer.script)
+                self.assertNotIn("__DEVICE_PREDICATE__", observer.script)
+                self.assertEqual(popen.call_args.args[0][-1], observer.script)
 
     def test_bpftrace_probe_compile_success_starts_observer(self):
         observer = BpftraceObserver.__new__(BpftraceObserver)
