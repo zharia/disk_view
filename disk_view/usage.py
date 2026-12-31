@@ -91,6 +91,9 @@ def _btrfs_subvolume_id(mount) -> Optional[str]:
     """Return the subvolume ID from mountinfo super options, if present."""
     if not mount or mount.get("filesystem_type") != "btrfs":
         return None
+    supplied = mount.get("subvolume_id")
+    if supplied not in (None, ""):
+        return str(supplied)
     for option in mount.get("super_options", "").split(","):
         if option.startswith("subvolid="):
             return option.partition("=")[2]
@@ -103,8 +106,8 @@ def _is_distinct_btrfs_subvolume(first, second) -> bool:
     Requiring distinct, positively identified subvolume IDs deliberately
     excludes same-subvolume bind mounts and ambiguous mount records.
     """
-    first_id = str(first.get("subvolume_id") or _btrfs_subvolume_id(first) or "")
-    second_id = str(second.get("subvolume_id") or _btrfs_subvolume_id(second) or "")
+    first_id = _btrfs_subvolume_id(first) or ""
+    second_id = _btrfs_subvolume_id(second) or ""
     first_uuid = str(first.get("filesystem_uuid") or "").lower()
     second_uuid = str(second.get("filesystem_uuid") or "").lower()
     return bool(
