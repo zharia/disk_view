@@ -1286,6 +1286,7 @@ class DiskTuiApp(App):
                     filesystem_uuid_source=filesystem.identity_source,
                 )
             view = representative.model_copy(deep=True)
+            view.capacity_issue = filesystem.capacity_issue
             view.filesystem_uuid = filesystem.uuid
             view.filesystem_uuid_source = filesystem.identity_source
             view.filesystem_size = (
@@ -1643,9 +1644,17 @@ class DiskTuiApp(App):
         total_available = sum(row[3] for row in valid_filesystems)
         reserved = total_capacity - total_used - total_available
         capacity = metric_table()
+        valid_identity_ids = {node.id for node, *_ in valid_filesystems}
+        unavailable_filesystems = [
+            node for node in filesystems if node.id not in valid_identity_ids
+        ]
         capacity.add_row(
             Text("Unique mounted filesystems", style="#a9bfd1"),
             Text(f"{len(filesystems)} identities  ·  {len(valid_filesystems)} with valid capacity", style="#e6f1ff"),
+        )
+        capacity.add_row(
+            Text("Unavailable observations", style="#a9bfd1"),
+            Text(str(len(unavailable_filesystems)), style="#d8cfad" if unavailable_filesystems else "#9cd6ad"),
         )
         capacity.add_row(Text("Combined filesystem capacity", style="#a9bfd1"), Text(format_bytes(total_capacity) if valid_filesystems else "—", style="#e6f1ff"))
         capacity.add_row(Text("Used", style="#86b9ff"), Text(format_bytes(total_used) if valid_filesystems else "—", style="#86b9ff"))
@@ -1681,6 +1690,21 @@ class DiskTuiApp(App):
             filesystem_table.add_row(
                 Text("Capacity data", style="#a9bfd1"),
                 Text("No mounted filesystem has complete, coherent capacity figures.", style="#d8cfad"),
+            )
+        for node in unavailable_filesystems[:4]:
+            target = (
+                min(node.mount_points, key=lambda path: (path.count("/"), path))
+                if node.mount_points else node.name
+            )
+            reason = node.capacity_issue or "No complete, coherent capacity observation."
+            filesystem_table.add_row(
+                Text(target[:34], style="#a9bfd1"),
+                Text(f"Unavailable · {reason[:88]}", style="#d8cfad"),
+            )
+        if len(unavailable_filesystems) > 4:
+            filesystem_table.add_row(
+                Text("Additional unavailable", style="#a9bfd1"),
+                Text(f"{len(unavailable_filesystems) - 4} more identities", style="#d8cfad"),
             )
 
         reference_note = Text(
