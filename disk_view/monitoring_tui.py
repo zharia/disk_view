@@ -210,11 +210,12 @@ class FileMonitorScreen(Screen):
                     self._activity_dropped += 1
                     continue
                 values = self._activity.setdefault(
-                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp]
+                    key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp, 0, event.timestamp]
                 )
                 values[0] += event.requested_bytes
                 values[1] += 1
-                values[2:] = [event.pid, event.comm, values[4], event.timestamp]
+                values[2:6] = [event.pid, event.comm, values[4], event.timestamp]
+                values[6] += event.requested_bytes
         error = process.stderr.read().strip() if process.stderr else ""
         if error:
             try:
@@ -226,12 +227,16 @@ class FileMonitorScreen(Screen):
                 pass
 
     def _refresh_activity(self):
+        now = time.monotonic()
         with self._activity_lock:
-            all_activity = [
-                (dev, ino, op, value[0], value[1], value[2], value[3],
-                 value[0] / max(0.001, value[5] - value[4]))
-                for (dev, ino, op), value in self._activity.items()
-            ]
+            all_activity = []
+            for (dev, ino, op), value in self._activity.items():
+                rate = value[6] / max(0.001, now - value[7])
+                value[6] = 0
+                value[7] = now
+                all_activity.append(
+                    (dev, ino, op, value[0], value[1], value[2], value[3], rate)
+                )
             dropped = self._activity_dropped
         snapshot = []
         for operation in ("read", "write"):
