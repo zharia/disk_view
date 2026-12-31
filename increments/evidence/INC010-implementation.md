@@ -5,8 +5,8 @@
 
 ## Files delivered
 
-- `disk_view/file_monitor.py` — bounded filesystem metadata sampler, device/inode identity, volatile in-memory history, growth calculations, capacity trend forecast and optional bpftrace VFS observer.
-- `disk_view/monitoring_tui.py` — opt-in monitor screen, periodic/manual sampling, cancellation, pause/resume, session-only clear-history, adjustable sampling interval and growth/activity alert thresholds, separately ranked live reader/writer activity controls, growth and capacity presentation.
+- `disk_view/file_monitor.py` — bounded filesystem metadata sampler, device/inode identity (including kernel `dev_t` normalization for observer attribution), volatile in-memory history, growth calculations, capacity trend forecast and optional bpftrace VFS observer.
+- `disk_view/monitoring_tui.py` — opt-in monitor screen, periodic/manual sampling, cancellation, pause/resume, session-only clear-history, adjustable sampling interval, volatile memory ceiling, and growth/activity alert thresholds, separately ranked live reader/writer activity controls, growth and capacity presentation.
 - `disk_view/usage_tui.py` — `g` action to monitor the selected file/directory.
 - `tests/test_file_monitor.py` — scanner safety, single-file sampling, entry limit, growth and allocated-growth rates, zero-baseline percentage, capacity forecast and event parser tests.
 
@@ -15,7 +15,7 @@
 - Complete, non-truncated inventories are retained only in process memory; no monitoring data is written to disk.
 - Apparent size and allocated blocks are reported separately.
 - Device+inode is the current best-effort file identity; continuity across inode reuse is not guaranteed.
-- Symlinks are not followed. Nested mountpoints and different-device descendants are excluded.
+- Symlinks are not followed. Nested mountpoints are identified from `/proc/self/mountinfo` (including same-device Btrfs subvolume mounts) and different-device descendants are excluded.
 - In-memory history is created only after the user opens monitoring. No database, cache, log or monitoring file is created. History is capped at 288 samples per file identity and 100,000 total file samples across at most 16 roots; capacity history is capped at 288 samples per root and discarded when the screen closes.
 - Capacity forecasting uses the filesystem's reported user-available-byte trend from `statvfs.f_bavail`, requires at least three samples over at least 15 minutes, suppresses capacity changes and non-growing trends, and labels confidence.
 - Optional bpftrace observation attributes requested VFS read/write sizes to device/inode and process ID/comm. It does not measure physical media traffic or guarantee completed bytes.
