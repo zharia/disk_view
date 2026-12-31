@@ -68,6 +68,63 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual({item.identity for item in filesystems},
                          {"uuid:same-label-a", "uuid:same-label-b"})
 
+    def test_mount_uuid_enriches_block_node_when_blkid_uuid_is_missing(self):
+        node = self.node("node-a", "/dev/sda2", "")
+        mount = MountInstance(
+            source="/dev/sda2", sources=["/dev/sda2"], target="/",
+            filesystem_type="btrfs", uuid="canonical-uuid",
+        )
+        self.manager._reconcile_mounts({node.id: node}, [mount])
+        self.assertEqual(node.filesystem_uuid, "canonical-uuid")
+        self.assertIn("/", node.mount_points)
+        filesystem = self.manager._build_filesystems({node.id: node}, [mount])[0]
+        self.assertEqual(filesystem.identity, "uuid:canonical-uuid")
+        self.assertEqual(filesystem.member_node_ids, ["node-a"])
+
+    def test_conflicting_mount_and_block_uuids_are_not_reconciled(self):
+        node = self.node("node-a", "/dev/sda2", "block-uuid")
+        mount = MountInstance(
+            source="/dev/sda2", sources=["/dev/sda2"], target="/mnt/data",
+            filesystem_type="btrfs", uuid="mount-uuid",
+        )
+        self.manager._reconcile_mounts({node.id: node}, [mount])
+        self.assertEqual(node.filesystem_uuid, "block-uuid")
+        self.assertNotIn("/mnt/data", node.mount_points)
+        self.assertTrue(any("UUID conflict" in warning for warning in self.manager.warnings))
+
+    def test_optional_btrfs_list_adds_unmounted_subvolumes(self):
+        from disk_view.models import FilesystemInfo
+        filesystem = FilesystemInfo(
+            identity="uuid:fs", uuid="fs", filesystem_type="btrfs",
+            mount_targets=["/"],
+            mounts=[MountInstance(source="/dev/sda2", target="/",
+                                  filesystem_type="btrfs", uuid="fs", subvolume_id=5)],
+        )
+        self.manager._run_readonly = lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout="ID 256 gen 42 top level 5 path @home\\nID 257 gen 43 top level 5 path @snapshots\\n",
+            stderr="",
+        )
+        self.manager._discover_btrfs_subvolumes([filesystem])
+        by_id = {item.subvolume_id: item for item in filesystem.subvolumes}
+        self.assertEqual(set(by_id), {5, 256, 257})
+        self.assertEqual(by_id[256].path, "@home")
+        self.assertFalse(by_id[256].mounted)
+        self.assertTrue(self.manager.capabilities["btrfs_subvolume_list"])
+
+    def test_optional_btrfs_list_failure_does_not_break_inventory(self):
+        from disk_view.models import FilesystemInfo
+        filesystem = FilesystemInfo(
+            identity="uuid:fs", uuid="fs", filesystem_type="btrfs",
+            mount_targets=["/"],
+        )
+        self.manager._run_readonly = lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stdout="", stderr="btrfs command unavailable",
+        )
+        self.manager._discover_btrfs_subvolumes([filesystem])
+        self.assertEqual(filesystem.subvolumes, [])
+        self.assertFalse(self.manager.capabilities["btrfs_subvolume_list"])
+
     def test_findmnt_metadata_populates_mount_and_subvolume_identity(self):
         payload = {
             "filesystems": [{
