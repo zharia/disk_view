@@ -326,7 +326,7 @@ class FilesystemIdentityTests(unittest.TestCase):
                 filesystem_type="ext4", uuid="first-fs",
             ),
             MountInstance(
-                source="/dev/sda2", target="/mnt/second",
+                source="sda2", target="/mnt/second",
                 filesystem_type="xfs", uuid="second-fs",
             ),
         ]
