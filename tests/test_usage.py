@@ -83,6 +83,20 @@ class UsageScannerTests(unittest.TestCase):
             import shutil
             shutil.rmtree(outside)
 
+    def test_scan_refuses_selected_root_when_mount_target_is_stacked(self):
+        mount_table = {
+            10: {"major_minor": "0:42", "root": "/@", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=256"},
+            11: {"major_minor": "0:42", "root": "/@snapshots/test", "target": str(self.root),
+                 "filesystem_type": "btrfs", "source": "/dev/sda1",
+                 "super_options": "rw,subvolid=257"},
+        }
+        with patch("disk_view.usage._mount_table", return_value=mount_table), \
+             patch("disk_view.usage._fd_mount_id", return_value=11):
+            with self.assertRaisesRegex(ValueError, "Selected root is a stacked mount target"):
+                scan_directory(self.root, mount_points=set())
+
     def test_nested_mount_boundary_is_skipped_even_on_same_device(self):
         nested = self.root / "nested-mount"
         nested.mkdir()
