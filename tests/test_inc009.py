@@ -51,6 +51,24 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(node.filesystem_uuid, "fs-uuid")
         self.assertEqual(node.filesystem_uuid_source, "lsblk")
 
+    def test_one_block_node_can_link_to_multiple_mount_confirmed_filesystems(self):
+        node = self.node("node-a", "/dev/sda2", "block-uuid")
+        mounts = [
+            MountInstance(
+                source="/dev/sda2", target="/mnt/first",
+                filesystem_type="ext4", uuid="first-fs",
+            ),
+            MountInstance(
+                source="/dev/sda2", target="/mnt/second",
+                filesystem_type="xfs", uuid="second-fs",
+            ),
+        ]
+        filesystems = self.manager._build_filesystems({node.id: node}, mounts)
+        by_uuid = {filesystem.uuid: filesystem for filesystem in filesystems}
+        self.assertEqual(set(by_uuid), {"block-uuid", "first-fs", "second-fs"})
+        self.assertEqual(by_uuid["first-fs"].member_node_ids, ["node-a"])
+        self.assertEqual(by_uuid["second-fs"].member_node_ids, ["node-a"])
+
     def test_missing_uuid_uses_explicit_source_fallback_identity(self):
         node = self.node("node-a", "/dev/sda2", "")
         mount = MountInstance(
