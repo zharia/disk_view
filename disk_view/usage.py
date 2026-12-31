@@ -350,6 +350,8 @@ def scan_directory(
                         allocated = max(0, int(getattr(info, "st_blocks", 0)) * 512)
                         scanned_apparent_bytes += apparent
                         scanned_allocated_bytes += allocated
+                        scanned_apparent_bytes += apparent
+                        scanned_allocated_bytes += allocated
                         directory.children.append(UsageEntry(
                             name=child_name, path=child_path, is_directory=False,
                             apparent_bytes=apparent, allocated_bytes=allocated,
