@@ -58,7 +58,19 @@ New regression coverage includes:
 
 Relevant implementation commits include `f96590f`, `c57900c`, `f66af58`, `b447b4c`, `28f6ada`, `9ca0cd4`, `efc81f5`, `2b69aaa`, `ef37963`, `085b46f` and `b68e91d`. The latest implementation commit is `746236e132a3619187693d979106928b9ccdcdc2`. [Workflow run 976](https://github.com/zharia/disk_view/actions/runs/52954651939) was queued against that exact code commit when last checked. No passing claim is made until all four Python jobs, lint and packaging steps complete successfully.
 
-## 4. Automated verification
+## 4. Cross-view reconciliation delta — exact-commit CI pending
+
+A further cross-view audit found two gaps after the capacity and identity fixes:
+
+1. **Topology detail association:** the block-node detail panel previously located its filesystem relationship only by filesystem UUID. That omitted fallback-identity filesystems even when the canonical FilesystemInfo.member_node_ids explicitly contained the selected block node. It now resolves by canonical membership first, using UUID only as a unique compatibility fallback; ambiguous duplicate UUID records are not arbitrarily selected.
+2. **Mount-only analytics:** aggregate capacity previously skipped a mounted canonical filesystem when it had no resolved block members. This incorrectly excluded valid remote, virtual or mount-only filesystem records from host capacity totals. Analytics now emits one synthetic filesystem view for such records, preserving the canonical identity and filesystem-wide capacity; records with block members use those members even when their legacy node-level mount_points projection is absent.
+
+New regression tests in tests/test_analytics.py:
+- test_mount_only_filesystem_is_included_in_aggregate_capacity
+- test_canonical_member_is_retained_without_node_mountpoint_projection
+
+Implementation commit: e403c2171231b04825b016e8c5462ad1c28c802b. Regression-test commit: a7e9237003f2aab8d9e591f76b001b9f2f0dae04. CI for these commits and the updated evidence packet is not yet verified.
+## 5. Automated verification
 
 | Check | Exact commit | Result |
 |---|---|---|
@@ -71,9 +83,9 @@ Relevant implementation commits include `f96590f`, `c57900c`, `f66af58`, `b447b4
 | Wheel and source-distribution build/import smoke tests | same | Passed |
 | Installation/upgrade/removal smoke tests where enabled | same | Passed |
 
-The authoritative exact-commit execution is [Tests — run 894](https://github.com/zharia/disk_view/actions/runs/52951834297). All four matrix jobs completed successfully; each ran 225 tests. This establishes automated regression and packaging evidence, not live-host acceptance.
+The authoritative earlier baseline execution is [Tests — run 894](https://github.com/zharia/disk_view/actions/runs/52951834297). All four matrix jobs completed successfully; each ran 225 tests. This establishes automated regression and packaging evidence for that earlier commit only, not for subsequent reconciliation, capacity, analytics or documentation changes.
 
-## 4. Visual and host acceptance
+## 5. Visual and host acceptance
 
 **Not accepted.** Automated Textual tests do not prove terminal presentation or live Btrfs behaviour.
 
