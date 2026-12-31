@@ -116,8 +116,7 @@ class FileMonitorScreen(Screen):
         except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
             try:
                 self.app.call_from_thread(
-                    self.query_one("#file-monitor-status", Static).update,
-                    f"Monitoring failed: {exc}",
+                    self._set_monitor_error, f"Monitoring failed: {exc}"
                 )
             except RuntimeError:
                 pass
@@ -163,6 +162,12 @@ class FileMonitorScreen(Screen):
         if status["cancelled"]:
             lines.append("Sampling cancelled — inventory is incomplete.")
         self.query_one("#file-monitor-growth", Static).update("\n".join(lines))
+
+    def _set_monitor_error(self, message):
+        self.query_one("#file-monitor-status", Static).update(message)
+
+    def _set_activity_error(self, message):
+        self.query_one("#file-monitor-activity", Static).update(message)
 
     def action_cancel_sample(self):
         self._sample_cancel.set()
@@ -220,8 +225,7 @@ class FileMonitorScreen(Screen):
         if error:
             try:
                 self.app.call_from_thread(
-                    self.query_one("#file-monitor-activity", Static).update,
-                    f"VFS observer stopped: {error}",
+                    self._set_activity_error, f"VFS observer stopped: {error}"
                 )
             except RuntimeError:
                 pass
