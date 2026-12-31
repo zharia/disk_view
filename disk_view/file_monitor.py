@@ -134,7 +134,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             samples.append(FileSample(identity, path, sample_time,
                 info.st_size, info.st_blocks * 512, info.st_mtime_ns))
     return samples, {
-        "complete": not cancel_event.is_set(), "cancelled": cancel_event.is_set(),
+        "complete": not cancel_event.is_set() and not issues, "cancelled": cancel_event.is_set(),
         "truncated": False, "files_seen": seen, "issues": issues,
     }
 
