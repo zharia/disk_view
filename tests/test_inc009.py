@@ -52,7 +52,9 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(node.filesystem_uuid_source, "lsblk")
 
     def test_one_block_node_can_link_to_multiple_mount_confirmed_filesystems(self):
-        node = self.node("node-a", "/dev/sda2", "block-uuid")
+        # With no block-level UUID evidence, independent mount UUIDs may
+        # establish distinct filesystem relationships to the same source.
+        node = self.node("node-a", "/dev/sda2", "")
         mounts = [
             MountInstance(
                 source="/dev/sda2", target="/mnt/first",
@@ -65,7 +67,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         ]
         filesystems = self.manager._build_filesystems({node.id: node}, mounts)
         by_uuid = {filesystem.uuid: filesystem for filesystem in filesystems}
-        self.assertEqual(set(by_uuid), {"block-uuid", "first-fs", "second-fs"})
+        self.assertEqual(set(by_uuid), {"first-fs", "second-fs"})
         self.assertEqual(by_uuid["first-fs"].member_node_ids, ["node-a"])
         self.assertEqual(by_uuid["second-fs"].member_node_ids, ["node-a"])
 
