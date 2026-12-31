@@ -260,7 +260,7 @@ class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
         manager = disk_tui.device_manager
         original = (
             manager._storage_nodes, manager._roots, manager._partitions,
-            manager._mounts, manager._health_cache,
+            manager._mounts, manager._health_cache, manager._filesystems,
         )
         node = StorageNode(
             id="fs:fixture", name="fixturefs", path="/dev/fixturefs",
@@ -274,6 +274,7 @@ class AnalyticsSamplingIntegrationTests(unittest.IsolatedAsyncioTestCase):
         manager._partitions = {}
         manager._mounts = []
         manager._health_cache = {}
+        manager._filesystems = []
         app = disk_tui.DiskTuiApp()
         try:
             with patch.object(manager, "read_io_metrics", return_value={}), patch.object(
@@ -385,7 +386,7 @@ class SystemAnalyticsOverviewTests(unittest.IsolatedAsyncioTestCase):
         from rich.console import Console
         import time
         from disk_view import disk_tui
-        from disk_view.models import StorageNode
+        from disk_view.models import FilesystemInfo, StorageNode
 
         manager = disk_tui.device_manager
         original = (
