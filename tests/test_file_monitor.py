@@ -5,12 +5,14 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+
+from disk_view import file_monitor
 from unittest.mock import patch
 
 from disk_view.file_monitor import (
     BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore,
     _kernel_dev_to_st_dev, _parse_mountinfo_mountpoints,
-    _filesystem_type_for_path, sample_filesystem,
+    sample_filesystem,
 )
 from disk_view.monitoring_tui import _bytes_per_second
 
@@ -182,7 +184,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
         ]
         with patch("builtins.open", return_value=__import__("io").StringIO("\n".join(lines))):
             self.assertEqual(
-                _filesystem_type_for_path(Path("/mnt/data sets/subdir")), "btrfs"
+                file_monitor._filesystem_type_for_path(Path("/mnt/data sets/subdir")), "btrfs"
             )
 
     def test_sampler_excludes_nested_btrfs_subvolume_inode_256(self):
