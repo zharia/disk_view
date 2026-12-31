@@ -452,6 +452,7 @@ class DeviceManager:
         # lend its UUID to an unlabelled source that another mount identifies
         # as a different filesystem.
         identities_by_source = {}
+        node_mount_identities = {}
         for mount in mounts:
             identity = mount.filesystem_identity or (
                 "uuid:" + mount.uuid.casefold() if mount.uuid else ""
@@ -460,8 +461,12 @@ class DeviceManager:
                 continue
             for source in mount.sources or ([mount.source] if mount.source else []):
                 clean = source.split("[", 1)[0]
-                if clean:
-                    identities_by_source.setdefault(clean, set()).add(identity)
+                if not clean:
+                    continue
+                identities_by_source.setdefault(clean, set()).add(identity)
+                matched = by_path.get(clean) or by_name.get(clean)
+                if matched is not None:
+                    node_mount_identities.setdefault(matched.id, set()).add(identity)
 
         for mount in mounts:
             candidates = mount.sources or ([mount.source] if mount.source else [])
@@ -474,7 +479,7 @@ class DeviceManager:
                 source_identities = identities_by_source.get(clean, set())
                 matched = by_path.get(clean) or by_name.get(clean)
                 if matched is not None:
-                    if len(source_identities) > 1 and not matched.filesystem_uuid:
+                    if len(node_mount_identities.get(matched.id, set())) > 1 and not matched.filesystem_uuid:
                         ambiguous_sources.add(clean)
                     else:
                         matched_nodes[matched.id] = matched
