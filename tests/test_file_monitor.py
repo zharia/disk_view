@@ -158,6 +158,20 @@ class FileGrowthMonitorTests(unittest.TestCase):
 
 
 
+
+    def test_sampler_excludes_same_device_nested_mount_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ordinary").write_text("inside")
+            mounted = root / "mounted"
+            mounted.mkdir()
+            (mounted / "foreign").write_text("mounted filesystem")
+            with patch("disk_view.file_monitor._nested_mountpoints",
+                       return_value={str(mounted)}):
+                samples, status = sample_filesystem(root)
+            self.assertTrue(status["complete"])
+            self.assertEqual([Path(item.path).name for item in samples], ["ordinary"])
+
     def test_mountinfo_parser_decodes_mountpoint_escapes(self):
         lines = [
             "36 25 8:1 / /mnt/data\\040sets rw,relatime - ext4 /dev/sda1 rw",
