@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import sqlite3
 import subprocess
 import threading
@@ -174,17 +175,28 @@ class GrowthStore:
                 ON file_samples(root, identity, sampled_at);
             CREATE INDEX IF NOT EXISTS idx_file_samples_root_time
                 ON file_samples(root, sampled_at);
-            PRAGMA user_version=1;
+            CREATE TABLE IF NOT EXISTS capacity_samples (
+                id INTEGER PRIMARY KEY,
+                root TEXT NOT NULL,
+                sampled_at REAL NOT NULL,
+                total_bytes INTEGER NOT NULL,
+                used_bytes INTEGER NOT NULL,
+                free_bytes INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_capacity_root_time
+                ON capacity_samples(root, sampled_at);
+            PRAGMA user_version=2;
         """)
         self._connection.commit()
 
     def close(self):
         self._connection.close()
 
-    def record(self, root: str, samples: Iterable[FileSample], *, retention_days: int = 30):
+    def record(self, root: str, samples: Iterable[FileSample], *, retention_days: int = 30,\n               capacity: tuple[int, int, int] | None = None, sampled_at: float | None = None):
         if retention_days < 1:
             raise ValueError("retention_days must be positive")
         now = time.time()
+        sampled_at = now if sampled_at is None else sampled_at
         rows = [(root, item.identity.key, item.path, item.sampled_at,
                  item.apparent_bytes, item.allocated_bytes, item.mtime_ns)
                 for item in samples]
@@ -196,6 +208,24 @@ class GrowthStore:
             self._connection.execute(
                 "DELETE FROM file_samples WHERE root=? AND sampled_at < ?",
                 (root, now - retention_days * 86400))
+            self._connection.execute(
+                "DELETE FROM capacity_samples WHERE root=? AND sampled_at < ?",
+                (root, now - retention_days * 86400),
+            )
+            if capacity is not None:
+                total, used, free = capacity
+                self._connection.execute(
+                    """INSERT INTO capacity_samples
+                    (root,sampled_at,total_bytes,used_bytes,free_bytes)
+                    VALUES (?,?,?,?,?)""",
+                    (root, sampled_at, total, used, free),
+                )
+                self._connection.execute(
+                    """DELETE FROM capacity_samples WHERE id IN (
+                        SELECT id FROM capacity_samples WHERE root=?
+                        ORDER BY sampled_at DESC LIMIT -1 OFFSET 288
+                    )""", (root,),
+                )
             self._connection.execute("""
                 DELETE FROM file_samples WHERE id IN (
                     SELECT id FROM (
@@ -274,6 +304,44 @@ class GrowthStore:
             """, (root, identity)).fetchall()
         return [dict(path=r[0], timestamp=r[1], apparent_bytes=r[2],
                      allocated_bytes=r[3], mtime_ns=r[4]) for r in rows]
+
+    def capacity_forecast(self, root: str, *, window_seconds: float = 86400) -> dict:
+        """Forecast filesystem exhaustion from sustained free-space decline."""
+        if window_seconds <= 0:
+            raise ValueError("window_seconds must be positive")
+        with self._lock:
+            rows = self._connection.execute(
+                """SELECT sampled_at,total_bytes,used_bytes,free_bytes
+                   FROM capacity_samples WHERE root=? ORDER BY sampled_at""",
+                (root,),
+            ).fetchall()
+        if len(rows) < 3:
+            return {"available": False, "reason": "at least three capacity samples are required"}
+        latest = rows[-1]
+        eligible = [row for row in rows if latest[0] - row[0] <= window_seconds]
+        if len(eligible) < 3:
+            return {"available": False, "reason": "insufficient samples in the selected window"}
+        if any(row[1] != latest[1] for row in eligible):
+            return {"available": False, "reason": "filesystem capacity changed during observation"}
+        rates = [
+            (first[3] - last[3]) / (last[0] - first[0])
+            for first, last in zip(eligible, eligible[1:])
+            if last[0] > first[0]
+        ]
+        rate = median(rates) if rates else 0
+        duration = latest[0] - eligible[0][0]
+        if rate <= 0:
+            return {"available": False, "reason": "no sustained decline in available space"}
+        if duration < 900:
+            return {"available": False, "reason": "at least 15 minutes of sustained observations are required"}
+        quality = "high" if duration >= 3600 and len(eligible) >= 6 else "medium"
+        return {
+            "available": True, "free_bytes": latest[3],
+            "consumption_bytes_per_second": rate,
+            "time_to_full_seconds": latest[3] / rate,
+            "quality": quality, "sample_count": len(eligible),
+            "window_seconds": duration,
+        }
 
     def prune(self, *, retention_days: int = 30):
         if retention_days < 1:
