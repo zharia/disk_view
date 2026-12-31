@@ -25,6 +25,10 @@ class FileMonitorScreen(Screen):
         Binding("x", "clear_history", "Clear history"),
         Binding("[", "decrease_interval", "Slower sampling"),
         Binding("]", "increase_interval", "Faster sampling"),
+        Binding("-", "decrease_growth_threshold", "Lower growth alert"),
+        Binding("=", "increase_growth_threshold", "Raise growth alert"),
+        Binding(",", "decrease_activity_threshold", "Lower activity alert"),
+        Binding(".", "increase_activity_threshold", "Raise activity alert"),
     ]
 
     def __init__(self, root: str, *, interval_seconds: int = 300,
@@ -59,7 +63,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  q back",
+            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  , . activity alert  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
@@ -182,6 +186,42 @@ class FileMonitorScreen(Screen):
 
     def _set_activity_error(self, message):
         self.query_one("#file-monitor-activity", Static).update(message)
+
+    def action_decrease_growth_threshold(self):
+        self._growth_alert_bytes_per_second = max(
+            1024, self._growth_alert_bytes_per_second - 10 * 1024 * 1024 / 3600
+        )
+        self.query_one("#file-monitor-status", Static).update(
+            f"Growth alert threshold: "
+            f"{_format_bytes(round(self._growth_alert_bytes_per_second * 3600))}/hour"
+        )
+
+    def action_increase_growth_threshold(self):
+        self._growth_alert_bytes_per_second = min(
+            10 * 1024**4, self._growth_alert_bytes_per_second + 10 * 1024 * 1024 / 3600
+        )
+        self.query_one("#file-monitor-status", Static).update(
+            f"Growth alert threshold: "
+            f"{_format_bytes(round(self._growth_alert_bytes_per_second * 3600))}/hour"
+        )
+
+    def action_decrease_activity_threshold(self):
+        self._activity_alert_bytes_per_second = max(
+            1024, self._activity_alert_bytes_per_second - 5 * 1024 * 1024
+        )
+        self.query_one("#file-monitor-activity", Static).update(
+            f"Activity alert threshold: "
+            f"{_format_bytes(round(self._activity_alert_bytes_per_second))}/s"
+        )
+
+    def action_increase_activity_threshold(self):
+        self._activity_alert_bytes_per_second = min(
+            10 * 1024**4, self._activity_alert_bytes_per_second + 5 * 1024 * 1024
+        )
+        self.query_one("#file-monitor-activity", Static).update(
+            f"Activity alert threshold: "
+            f"{_format_bytes(round(self._activity_alert_bytes_per_second))}/s"
+        )
 
     def action_clear_history(self):
         with self._lifecycle_lock:
