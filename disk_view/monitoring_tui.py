@@ -25,6 +25,8 @@ class FileMonitorScreen(Screen):
         Binding("x", "clear_history", "Clear history"),
         Binding("[", "decrease_interval", "Slower sampling"),
         Binding("]", "increase_interval", "Faster sampling"),
+        Binding("n", "decrease_scan_limit", "Lower scan limit"),
+        Binding("shift+n", "increase_scan_limit", "Raise scan limit"),
         Binding("-", "decrease_growth_threshold", "Lower growth alert"),
         Binding("=", "increase_growth_threshold", "Raise growth alert"),
         Binding("h", "decrease_activity_threshold", "Lower activity alert"),
@@ -76,7 +78,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  - = growth alert  ·  h/l activity alert  ·  m memory ceiling  ·  y acknowledge alerts  ·  q back",
+            "s sample  ·  c cancel  ·  p pause  ·  a VFS  ·  x clear history  ·  [ ] interval  ·  n/N scan limit  ·  - = growth alert  ·  h/l activity alert  ·  m memory ceiling  ·  y acknowledge alerts  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
@@ -296,6 +298,18 @@ class FileMonitorScreen(Screen):
             self._timer = self.set_interval(self.interval_seconds, self.action_sample_now)
         self.query_one("#file-monitor-status", Static).update(
             f"Sampling interval: {self.interval_seconds}s"
+        )
+
+    def action_decrease_scan_limit(self):
+        self.max_files = max(1_000, self.max_files - 10_000)
+        self.query_one("#file-monitor-status", Static).update(
+            f"Maximum scanned files: {self.max_files:,}; applies to the next sample."
+        )
+
+    def action_increase_scan_limit(self):
+        self.max_files = min(1_000_000, self.max_files + 10_000)
+        self.query_one("#file-monitor-status", Static).update(
+            f"Maximum scanned files: {self.max_files:,}; applies to the next sample."
         )
 
     def action_cancel_sample(self):
