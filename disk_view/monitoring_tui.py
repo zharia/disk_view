@@ -197,12 +197,17 @@ class FileMonitorScreen(Screen):
                 values[0] += event.requested_bytes
                 values[1] += 1
                 values[2:] = [event.pid, event.comm, values[4], event.timestamp]
-                snapshot = sorted(
-                    ((dev, ino, op, value[0], value[1], value[2], value[3],
-                      value[0] / max(0.001, value[5] - value[4]))
-                     for (dev, ino, op), value in self._activity.items()),
-                    key=lambda item: item[3], reverse=True,
-                )[:12]
+                all_activity = [
+                    (dev, ino, op, value[0], value[1], value[2], value[3],
+                     value[0] / max(0.001, value[5] - value[4]))
+                    for (dev, ino, op), value in self._activity.items()
+                ]
+                snapshot = []
+                for operation in ("read", "write"):
+                    snapshot.extend(sorted(
+                        (item for item in all_activity if item[2] == operation),
+                        key=lambda item: item[7], reverse=True,
+                    )[:6])
             try:
                 self.app.call_from_thread(self._show_activity, snapshot)
             except RuntimeError:
@@ -223,15 +228,19 @@ class FileMonitorScreen(Screen):
             lines.append("Waiting for file operations…")
         if self._activity_dropped:
             lines.append(f"Aggregation key cap reached; {self._activity_dropped:,} events not retained.")
-        for device, inode, operation, byte_count, count, pid, comm, rate in snapshot:
-            path = self._known_paths.get(
-                f"{device}:{inode}", f"dev={device} inode={inode}"
-            )
-            lines.append(
-                f"{operation.upper():5}  {_format_bytes(round(rate))}/s  "
-                f"{_format_bytes(byte_count):>10} total  {count:,} events  "
-                f"pid={pid} {comm}  {path}"
-            )
+        for operation in ("read", "write"):
+            lines.append(f"TOP {operation.upper()} FILES")
+            selected = [item for item in snapshot if item[2] == operation]
+            if not selected:
+                lines.append("  No activity observed.")
+            for device, inode, _, byte_count, count, pid, comm, rate in selected:
+                path = self._known_paths.get(
+                    f"{device}:{inode}", f"dev={device} inode={inode}"
+                )
+                lines.append(
+                    f"  {_format_bytes(round(rate))}/s  {_format_bytes(byte_count):>10} total  "
+                    f"{count:,} events  pid={pid} {comm}  {path}"
+                )
         self.query_one("#file-monitor-activity", Static).update("\n".join(lines))
 
     def _stop_observer(self):
