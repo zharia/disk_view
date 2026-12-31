@@ -180,7 +180,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
             "36 25 8:1 / / rw,relatime - ext4 /dev/sda1 rw",
             "37 25 0:42 / /mnt/data\\040sets rw,relatime - btrfs /dev/loop0 rw",
         ]
-        with patch("builtins.open", return_value=__import__("io").StringIO("\\n".join(lines))):
+        with patch("builtins.open", return_value=__import__("io").StringIO("\n".join(lines))):
             self.assertEqual(
                 _filesystem_type_for_path(Path("/mnt/data sets/subdir")), "btrfs"
             )
