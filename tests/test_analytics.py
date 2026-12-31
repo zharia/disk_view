@@ -704,3 +704,21 @@ class CanonicalFilesystemAnalyticsTests(unittest.TestCase):
         self.assertTrue(
             self.disk_tui.DiskTuiApp._analytics_filesystem_capacity_valid(node)
         )
+
+
+    def test_system_analytics_displays_capacity_observation_failure_reason(self):
+        from rich.console import Console
+        from disk_view.models import FilesystemInfo
+        self.manager._storage_nodes = {}
+        self.manager._filesystems = [FilesystemInfo(
+            identity="source:server:/export", identity_source="source",
+            source="server:/export", filesystem_type="nfs",
+            mount_targets=["/mnt/remote"],
+            capacity_issue="Capacity unavailable; permission denied.",
+        )]
+        app = self.disk_tui.DiskTuiApp()
+        console = Console(width=140, record=True, color_system=None)
+        console.print(app._render_system_analytics())
+        rendered = console.export_text()
+        self.assertIn("Unavailable observations", rendered)
+        self.assertIn("Capacity unavailable; permission denied.", rendered)
