@@ -46,20 +46,51 @@ class UsageScanResult:
     truncated: bool = False
 
 
-def _mount_points():
-    """Read mount targets from mountinfo; decode Linux octal path escapes."""
-    points = set()
+def _decode_mount_field(value: str) -> str:
+    """Decode the octal escapes used by /proc/self/mountinfo."""
+    import re
+    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
+
+
+def _mount_table():
+    """Return mount metadata indexed by mount ID."""
+    mounts = {}
     try:
         with open("/proc/self/mountinfo", encoding="utf-8") as stream:
             for line in stream:
-                fields = line.split()
-                if len(fields) > 4:
-                    points.add(fields[4].replace("\\040", " ").replace(
-                        "\\011", "\t").replace("\\012", "\n").replace(
-                        "\\134", "\\"))
+                fields = line.rstrip("\n").split()
+                try:
+                    separator = fields.index("-")
+                    if separator < 6 or len(fields) < separator + 3:
+                        continue
+                    mount_id = int(fields[0])
+                    mounts[mount_id] = {
+                        "major_minor": fields[2],
+                        "root": _decode_mount_field(fields[3]),
+                        "target": _decode_mount_field(fields[4]),
+                        "filesystem_type": fields[separator + 1],
+                        "source": _decode_mount_field(fields[separator + 2]),
+                    }
+                except (ValueError, IndexError):
+                    continue
     except OSError:
         pass
-    return points
+    return mounts
+
+
+def _mount_points():
+    """Read mount targets from mountinfo; decode Linux octal path escapes."""
+    return {mount["target"] for mount in _mount_table().values()}
+
+
+def _same_btrfs_filesystem(first, second) -> bool:
+    """Whether two mount records refer to the same Btrfs superblock."""
+    return bool(
+        first and second
+        and first["filesystem_type"] == "btrfs"
+        and second["filesystem_type"] == "btrfs"
+        and first["major_minor"] == second["major_minor"]
+    )
 
 
 def _fd_mount_id(fd: int) -> Optional[int]:
@@ -106,15 +137,22 @@ def scan_directory(
 
     root_dev = root_stat.st_dev
     root_mount_id = _fd_mount_id(root_fd)
+    mount_table = _mount_table()
+    root_mount = mount_table.get(root_mount_id)
     all_mounts = {
         os.path.abspath(os.path.normpath(os.fspath(point)))
         for point in (mount_points if mount_points is not None else _mount_points())
     }
     boundaries = set()
+    mount_by_target = {}
+    for record in mount_table.values():
+        mount_by_target.setdefault(record["target"], []).append(record)
     for point in all_mounts:
         try:
             if point != root_real and os.path.commonpath((root_real, point)) == root_real:
-                boundaries.add(point)
+                candidates = mount_by_target.get(point, [])
+                if not any(_same_btrfs_filesystem(root_mount, item) for item in candidates):
+                    boundaries.add(point)
         except ValueError:
             continue
 
@@ -128,8 +166,21 @@ def scan_directory(
     cancelled = False
     stat_module = stat
 
+    visited_btrfs_subvolumes = set()
+    if root_mount and root_mount["filesystem_type"] == "btrfs":
+        visited_btrfs_subvolumes.add(root_mount["root"])
+
     def is_mount_boundary(path: str, child_stat, child_mount_id: Optional[int]) -> bool:
-        if path in boundaries or child_stat.st_dev != root_dev:
+        if path in boundaries:
+            return True
+        child_mount = mount_table.get(child_mount_id)
+        if root_mount and _same_btrfs_filesystem(root_mount, child_mount):
+            subvolume_root = child_mount["root"]
+            if subvolume_root in visited_btrfs_subvolumes:
+                return True
+            visited_btrfs_subvolumes.add(subvolume_root)
+            return False
+        if child_stat.st_dev != root_dev:
             return True
         return (
             root_mount_id is not None
