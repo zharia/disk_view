@@ -349,7 +349,7 @@ class FileMonitorScreen(Screen):
     def _observer_started(self, observer, process):
         if self._closed or self._observer_start_cancelled:
             self._observer_starting = False
-            self.run_worker(observer.stop, thread=True, exclusive=False)
+            threading.Thread(target=observer.stop, daemon=True).start()
             if not self._closed:
                 self.query_one("#file-monitor-activity", Static).update(
                     "VFS observer startup cancelled."
@@ -451,7 +451,7 @@ class FileMonitorScreen(Screen):
     def _stop_observer(self):
         observer, self._observer = self._observer, None
         if observer is not None:
-            observer.stop()
+            threading.Thread(target=observer.stop, daemon=True).start()
 
 
 def _bytes_per_second(byte_count: int, elapsed_seconds: float) -> float:
