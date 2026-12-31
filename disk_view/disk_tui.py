@@ -20,6 +20,7 @@ import time
 from datetime import datetime
 
 from .disk_utils import DeviceManager
+from .models import StorageNode
 from .analytics import AnalyticsEngine
 from .usage_tui import UsageScreen
 from .filesystem_tui import FilesystemScreen
@@ -981,8 +982,15 @@ class DiskTuiApp(App):
         ]
         filesystem = next((
             item for item in device_manager.filesystems
-            if node.filesystem_uuid and item.uuid.casefold() == node.filesystem_uuid.casefold()
+            if node.id in item.member_node_ids
         ), None)
+        if filesystem is None and node.filesystem_uuid:
+            uuid_matches = [
+                item for item in device_manager.filesystems
+                if item.uuid and item.uuid.casefold() == node.filesystem_uuid.casefold()
+            ]
+            if len(uuid_matches) == 1:
+                filesystem = uuid_matches[0]
         if filesystem is not None:
             lines.extend([
                 "",
@@ -1229,14 +1237,27 @@ class DiskTuiApp(App):
                 continue
             members = [
                 nodes[identity] for identity in filesystem.member_node_ids
-                if identity in nodes and nodes[identity].mount_points
+                if identity in nodes
             ]
-            if not members:
-                continue
             representative = next((
                 node for node in members
                 if node.filesystem_size is not None and node.filesystem_size > 0
-            ), members[0])
+            ), members[0] if members else None)
+            if representative is None:
+                # Remote, virtual and mount-only filesystems may have no block
+                # member. Their canonical FilesystemInfo is still a mounted
+                # filesystem and must participate once in capacity totals.
+                representative = StorageNode(
+                    id=f"filesystem:{filesystem.identity}",
+                    name=filesystem.label or filesystem.uuid or filesystem.identity,
+                    path=filesystem.source,
+                    node_type="filesystem",
+                    filesystem_type=filesystem.filesystem_type,
+                    filesystem_version=filesystem.version,
+                    filesystem_label=filesystem.label,
+                    filesystem_uuid=filesystem.uuid,
+                    filesystem_uuid_source=filesystem.identity_source,
+                )
             view = representative.model_copy(deep=True)
             view.filesystem_uuid = filesystem.uuid
             view.filesystem_uuid_source = filesystem.identity_source
