@@ -189,7 +189,10 @@ class FilesystemScreen(Screen):
                 title="Filesystem usage", severity="warning",
             )
             return
-        same_target = [mount for mount in filesystem.mounts if mount.target == target]
+        same_target = [
+            mount for item in self.filesystems for mount in item.mounts
+            if mount.target == target
+        ]
         if len(same_target) > 1:
             self.app.notify(
                 "Multiple stacked mount instances share this target. A path-based scan cannot select a hidden lower mount; no scan was started.",
