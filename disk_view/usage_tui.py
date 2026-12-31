@@ -105,7 +105,7 @@ def render_treemap(entries, width, height, selected_path=None):
                 bold=chosen,
             )
             paint(tx, ty, tw, th, style)
-            write_label(item.name, tx, ty, tw, th, style)
+            write_label(f"{item.name} ↗" if item.is_symlink else item.name, tx, ty, tw, th, style)
             if th >= 2 and tw >= 12:
                 size_style = Style(color=_MUTED, bgcolor=background, bold=chosen)
                 write_label(_fmt(item.allocated_bytes), tx, ty + 1, tw, th, size_style)
@@ -295,7 +295,8 @@ class UsageScreen(Screen):
         completion = "COMPLETE" if not result.cancelled and not result.truncated and not result.issues and not result.skipped_mounts else "PARTIAL / REQUIRES REVIEW"
         self.query_one("#usage-summary", Static).update(
             f"{completion}  ·  {result.entries_seen:,} entries examined  ·  "
-            f"{result.scanned_files:,} files  ·  {result.scanned_directories:,} directories  ·  {elapsed}"
+            f"{result.scanned_files:,} files  ·  {result.scanned_directories:,} directories  ·  "
+            f"{result.symlink_count:,} symlinks  ·  {elapsed}"
         )
         self.query_one("#usage-details", Static).update(
             f"SCANNED ROOT  {root.path}\n"
@@ -317,6 +318,8 @@ class UsageScreen(Screen):
             issue_lines.insert(0, "CANCELLED — displayed totals are incomplete.")
         if result.truncated:
             issue_lines.insert(0, "ENTRY LIMIT REACHED — displayed totals are incomplete.")
+        if result.symlink_count:
+            issue_lines.append(f"SYMLINKS  {result.symlink_count:,} shown but not followed (safe traversal policy).")
         self.query_one("#usage-issues", Static).update(
             "\n".join(issue_lines) if issue_lines else "No unreadable paths or excluded nested mounts were reported."
         )
@@ -332,7 +335,10 @@ class UsageScreen(Screen):
 
     def _add_entries(self, parent, entries):
         for entry in entries:
-            label = f"{entry.name}  ·  {_fmt(entry.allocated_bytes)}"
+            label = (
+                f"↗ {entry.name}  ·  symlink (not followed)" if entry.is_symlink
+                else f"{entry.name}  ·  {_fmt(entry.allocated_bytes)}"
+            )
             if entry.is_directory:
                 node = parent.add(label, data=entry.path, expand=False)
                 self._add_entries(node, entry.children)
