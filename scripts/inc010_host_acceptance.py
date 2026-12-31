@@ -413,7 +413,7 @@ def _run_large_tree_probe() -> dict:
 
         before = _proc_metrics(os.getpid())
         started = time.monotonic()
-        samples, status = sample_filesystem(root, max_files=10_000)
+        samples, status = sample_filesystem(root, max_files=10_001)
         elapsed = time.monotonic() - started
         after = _proc_metrics(os.getpid())
         if (not status["complete"] or status["truncated"] or
