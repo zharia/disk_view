@@ -2,7 +2,7 @@
 
 **Evidence status:** Capacity propagation, canonical analytics identity and unavailable-capacity presentation passed on commit `80c0651a3282b02e646a647f58402b5592bc843c` (run 1020; 240 tests on each Python version). Mountinfo/fallback-root hardening and topology/partition capacity-status propagation passed run 1037 (244 tests on each Python version). The additional unknown-mounted-filesystem fallback passed run 1048 (245 tests on each Python version). Live-host and terminal acceptance remain outstanding.  
 **Last fully verified implementation/test commit:** `63a97011ccb3c453b3e0284e96fbede6eda41f7d`  
-**CI run:** [Tests — run 1055](https://github.com/zharia/disk_view/actions/runs/52961425773) — all four Python jobs passed, 245 tests per job; Ruff, compile and package checks passed  
+**CI run:** [Tests — run 1055](https://github.com/zharia/disk_view/actions/runs/52961425773) — all four Python jobs passed, 245 tests per job; Ruff, compile and package checks passed  \n**Documentation verification:** evidence packet run 1059, increment plan run 1060, and index run 1061 all passed across Python 3.10–3.13.
 **Scope:** INC-009 only. No subvolume mutation, qgroup management, filesystem maintenance or unique physical-extent accounting was introduced.
 
 This packet distinguishes implemented code from verified behaviour. A green result is evidence only for the exact commit named in its CI record. Later changes are tracked separately below.
