@@ -257,7 +257,9 @@ def _run_btrfs_probe() -> dict:
 
             samples, status = sample_filesystem(mountpoint)
             names = {Path(item.path).name for item in samples}
-            if not status["complete"] or status["excluded_subvolumes"] != 1:
+            expected_excluded = 2 if child_mounted else 1
+            if (not status["complete"] or
+                    status["excluded_subvolumes"] != expected_excluded):
                 raise RuntimeError(
                     f"Btrfs sample incomplete or subvolume boundary not counted: {status}"
                 )
