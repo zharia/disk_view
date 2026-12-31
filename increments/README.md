@@ -35,7 +35,7 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual review outstanding** |
 | INC-007 | Terminal-native product polish | **In progress — implementation across all five milestones; 171 tests pass on Python 3.10–3.13; independent review and live-host acceptance outstanding** |
 | INC-008 | Read-only storage analytics | **Active — implementation and 195-test Python 3.10–3.13 CI matrix verified; sustained resource profiling and live-host acceptance pending** |
-| INC-009 | Filesystem identity and subvolume awareness | **Active — canonical cross-view identity and analytics verified; single-sample capacity and stacked-mount scanner hardening passed run 997; current capacity-status propagation and canonical analytics identity work is in progress and awaits CI; live-host, terminal review and independent review outstanding** |
+| INC-009 | Filesystem identity and subvolume awareness | **Active — canonical cross-view identity, single-sample capacity, stacked-mount refusal, capacity-status propagation and analytics reporting verified on run 1020 (240 tests per Python version); live-host, terminal review and independent review outstanding** |
 
 See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory.
 
@@ -64,4 +64,4 @@ All increments, milestones and sprints must follow the [Quality and completeness
 - **Complete:** acceptance criteria satisfied and evidence recorded.
 - **Deferred:** intentionally moved out of the current sequence.
 
-The latest INC-009 continuation propagates capacity failure reasons to block-node and partition views, gives every analytics filesystem projection its own canonical identity, and surfaces unavailable-capacity counts/reasons in the aggregate analytics panel. Exact-commit CI is pending.
+The latest INC-009 continuation propagates capacity failure reasons to block-node and partition views, gives every analytics filesystem projection its own canonical identity, and surfaces unavailable-capacity counts/reasons in the aggregate analytics panel. These changes passed [run 1020](https://github.com/zharia/disk_view/actions/runs/52958875815), with 240 tests on each of Python 3.10–3.13 and Ruff/compile/package checks passing. Live-host and terminal acceptance remain outstanding.
