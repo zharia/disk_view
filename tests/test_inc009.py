@@ -264,9 +264,10 @@ class FilesystemIdentityTests(unittest.TestCase):
         )]
         stats = SimpleNamespace(f_frsize=4096, f_bsize=4096, f_blocks=100,
                                 f_bfree=40, f_bavail=30)
-        with patch("disk_view.disk_utils.os.statvfs", return_value=stats):
+        with patch("disk_view.disk_utils.os.statvfs", return_value=stats) as statvfs:
             updated = self.manager.refresh_filesystem_capacity()
         self.assertEqual(updated, 2)
+        self.assertEqual(statvfs.call_count, 1)
         filesystem = self.manager.filesystems[0]
         self.assertEqual(filesystem.size, 409600)
         self.assertEqual(filesystem.used, 245760)
