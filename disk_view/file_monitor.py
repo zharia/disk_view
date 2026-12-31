@@ -75,6 +75,8 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
         raise NotADirectoryError(str(root_path))
     root_dev = root_stat.st_dev
     samples: list[FileSample] = []
+    sample_time = time.time()
+    seen_identities: set[str] = set()
     issues: list[dict[str, str]] = []
     seen = 0
     for current, dirs, files in os.walk(root_path, topdown=True, followlinks=False):
@@ -85,7 +87,7 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             path = os.path.join(current, name)
             try:
                 info = os.lstat(path)
-                if os.path.islink(path) or info.st_dev != root_dev:
+                if os.path.islink(path) or info.st_dev != root_dev or os.path.ismount(path):
                     continue
                 kept_dirs.append(name)
             except OSError as exc:
@@ -112,10 +114,12 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
                 return samples, {"complete": False, "cancelled": False,
                                  "truncated": True, "files_seen": seen,
                                  "issues": issues}
-            samples.append(FileSample(
-                FileIdentity(info.st_dev, info.st_ino), path, time.time(),
-                info.st_size, info.st_blocks * 512, info.st_mtime_ns,
-            ))
+            identity = FileIdentity(info.st_dev, info.st_ino)
+            if identity.key in seen_identities:
+                continue
+            seen_identities.add(identity.key)
+            samples.append(FileSample(identity, path, sample_time,
+                info.st_size, info.st_blocks * 512, info.st_mtime_ns))
     return samples, {
         "complete": not cancel_event.is_set(), "cancelled": cancel_event.is_set(),
         "truncated": False, "files_seen": seen, "issues": issues,
@@ -130,8 +134,9 @@ class GrowthStore:
             raise ValueError("max_samples_per_file must be at least 2")
         self.path = os.fspath(path)
         self.max_samples_per_file = int(max_samples_per_file)
+        self._lock = threading.RLock()
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
-        self._connection = sqlite3.connect(self.path, timeout=10)
+        self._connection = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         try:
             os.chmod(self.path, 0o600)
         except OSError:
@@ -167,7 +172,7 @@ class GrowthStore:
         rows = [(root, item.identity.key, item.path, item.sampled_at,
                  item.apparent_bytes, item.allocated_bytes, item.mtime_ns)
                 for item in samples]
-        with self._connection:
+        with self._lock, self._connection:
             self._connection.executemany(
                 """INSERT INTO file_samples
                 (root,identity,path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns)
@@ -189,10 +194,12 @@ class GrowthStore:
                limit: int = 50) -> list[GrowthRecord]:
         if window_seconds <= 0 or limit < 1:
             raise ValueError("window_seconds and limit must be positive")
-        rows = self._connection.execute("""
-            SELECT identity, path, sampled_at, apparent_bytes
-            FROM file_samples WHERE root=? ORDER BY identity, sampled_at
-        """, (root,)).fetchall()
+        with self._lock:
+            rows = self._connection.execute(
+                """SELECT identity, path, sampled_at, apparent_bytes
+                   FROM file_samples WHERE root=? ORDER BY identity, sampled_at""",
+                (root,),
+            ).fetchall()
         grouped: dict[str, list[tuple[str, float, int]]] = {}
         for identity, path, timestamp, size in rows:
             grouped.setdefault(identity, []).append((path, timestamp, size))
@@ -200,22 +207,23 @@ class GrowthStore:
         for identity, points in grouped.items():
             latest_path, latest_time, latest_size = points[-1]
             eligible = [p for p in points if latest_time - p[1] <= window_seconds]
+            eligible = list({point[1]: point for point in eligible}.values())
+            eligible.sort(key=lambda point: point[1])
             if len(eligible) < 2:
                 continue
-            first_path, first_time, first_size = eligible[0]
+            first_size, first_time = eligible[0][2], eligible[0][1]
             elapsed = latest_time - first_time
             if elapsed <= 0:
                 continue
             delta = latest_size - first_size
             rate = delta / elapsed
-            percentage = (delta * 100 / first_size) if first_size > 0 else (None if delta == 0 else None)
+            percentage = delta * 100 / first_size if first_size > 0 else None
             acceleration = None
             if len(eligible) >= 3:
                 midpoint = len(eligible) // 2
-                a, b = eligible[0], eligible[midpoint]
-                c, d = eligible[midpoint], eligible[-1]
+                a, b, d = eligible[0], eligible[midpoint], eligible[-1]
                 first_rate = (b[2] - a[2]) / (b[1] - a[1]) if b[1] > a[1] else None
-                second_rate = (d[2] - c[2]) / (d[1] - c[1]) if d[1] > c[1] else None
+                second_rate = (d[2] - b[2]) / (d[1] - b[1]) if d[1] > b[1] else None
                 if first_rate is not None and second_rate is not None:
                     acceleration = (second_rate - first_rate) / max(1.0, (d[1] - a[1]) / 2)
             output.append(GrowthRecord(identity, latest_path, first_size,
@@ -223,17 +231,18 @@ class GrowthStore:
         return sorted(output, key=lambda item: item.bytes_per_second, reverse=True)[:limit]
 
     def history(self, root: str, identity: str) -> list[dict]:
-        rows = self._connection.execute("""
-            SELECT path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns
-            FROM file_samples WHERE root=? AND identity=? ORDER BY sampled_at
-        """, (root, identity)).fetchall()
+        with self._lock:
+            rows = self._connection.execute("""
+                SELECT path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns
+                FROM file_samples WHERE root=? AND identity=? ORDER BY sampled_at
+            """, (root, identity)).fetchall()
         return [dict(path=r[0], timestamp=r[1], apparent_bytes=r[2],
                      allocated_bytes=r[3], mtime_ns=r[4]) for r in rows]
 
     def prune(self, *, retention_days: int = 30):
         if retention_days < 1:
             raise ValueError("retention_days must be positive")
-        with self._connection:
+        with self._lock, self._connection:
             self._connection.execute("DELETE FROM file_samples WHERE sampled_at < ?",
                                      (time.time() - retention_days * 86400,))
 
