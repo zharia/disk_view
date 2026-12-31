@@ -202,7 +202,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 result = real_lstat(path)
                 if os.fspath(path) == str(nested):
                     return SimpleNamespace(
-                        st_mode=result.st_mode, st_dev=result.st_dev, st_ino=256,
+                        st_mode=result.st_mode, st_dev=result.st_dev + 1, st_ino=256,
                         st_size=result.st_size, st_blocks=result.st_blocks,
                         st_mtime_ns=result.st_mtime_ns,
                     )
