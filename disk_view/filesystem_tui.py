@@ -1,0 +1,135 @@
+"""Filesystem-first navigation, separate from the block-device topology."""
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.screen import Screen
+from textual.widgets import Footer, Header, Static, Tree
+
+from .usage_tui import UsageScreen
+
+
+class FilesystemScreen(Screen):
+    """Browse filesystem identities, Btrfs subvolumes and their mount instances."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Back"),
+        Binding("q", "app.pop_screen", "Back"),
+        Binding("u", "usage", "Scan selected mount"),
+        Binding("b", "backing_device", "Backing device"),
+    ]
+
+    def __init__(self, filesystems, storage_nodes):
+        super().__init__()
+        self.filesystems = list(filesystems)
+        self.storage_nodes = storage_nodes
+        self._selection = {}
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        yield Static("FILESYSTEMS  ·  identity, subvolumes and mount instances", id="filesystem-heading")
+        yield Static("Filesystem capacity is filesystem-wide. Subvolume directory scans are not unique physical allocation.", id="filesystem-legend")
+        yield Tree("Filesystem inventory", id="filesystem-tree")
+        yield Static("Select a filesystem, subvolume or mount to inspect its relationships.", id="filesystem-details")
+        yield Footer()
+
+    def on_mount(self):
+        tree = self.query_one("#filesystem-tree", Tree)
+        tree.root.expand()
+        for filesystem in sorted(self.filesystems, key=lambda item: (item.filesystem_type, item.identity)):
+            uuid = filesystem.uuid or "UUID unavailable"
+            label = f"{filesystem.filesystem_type.upper()}  ·  {uuid}  ·  {len(filesystem.mount_targets)} mount(s)"
+            fs_node = tree.root.add(label, data={"kind": "filesystem", "filesystem": filesystem})
+            fs_node.expand()
+            for subvolume in filesystem.subvolumes:
+                sub_label = f"Subvolume {subvolume.subvolume_id if subvolume.subvolume_id is not None else '?'}  ·  {subvolume.path or '/'}"
+                sub_node = fs_node.add(sub_label, data={
+                    "kind": "subvolume", "filesystem": filesystem, "subvolume": subvolume,
+                })
+                sub_node.expand()
+                for target in subvolume.mount_targets:
+                    mount_node = sub_node.add(f"Mounted at {target}", data={
+                        "kind": "mount", "filesystem": filesystem, "target": target,
+                        "subvolume": subvolume,
+                    })
+                    self._selection[id(mount_node)] = mount_node.data
+            for mount in filesystem.mounts:
+                if any(mount.target in item.mount_targets for item in filesystem.subvolumes):
+                    continue
+                mount_node = fs_node.add(f"Mounted at {mount.target}", data={
+                    "kind": "mount", "filesystem": filesystem, "target": mount.target,
+                })
+                self._selection[id(mount_node)] = mount_node.data
+            if filesystem.member_node_ids:
+                members = [
+                    self.storage_nodes[identity].path or self.storage_nodes[identity].name
+                    for identity in filesystem.member_node_ids if identity in self.storage_nodes
+                ]
+                fs_node.add_leaf("Backing block nodes: " + (", ".join(members) if members else "unresolved"))
+            else:
+                fs_node.add_leaf("Backing block nodes: unresolved")
+        tree.focus()
+        if not self.filesystems:
+            self.query_one("#filesystem-details", Static).update(
+                "No filesystem records could be established from the current inventory."
+            )
+
+    def on_tree_node_highlighted(self, event: Tree.NodeHighlighted):
+        data = event.node.data or {}
+        filesystem = data.get("filesystem")
+        if filesystem is None:
+            return
+        lines = [
+            f"FILESYSTEM  {filesystem.filesystem_type.upper()}",
+            f"Identity: {filesystem.identity}",
+            f"Identity evidence: {filesystem.identity_source}",
+            f"UUID: {filesystem.uuid or 'unavailable'}",
+            f"Backing block nodes: {', '.join(filesystem.member_node_ids) or 'unresolved'}",
+            f"Mount targets: {', '.join(filesystem.mount_targets) or 'none'}",
+            "Capacity: filesystem-wide; mount instances are not additive.",
+        ]
+        if data.get("subvolume"):
+            subvolume = data["subvolume"]
+            lines.extend([
+                f"Subvolume ID: {subvolume.subvolume_id if subvolume.subvolume_id is not None else 'unavailable'}",
+                f"Subvolume path: {subvolume.path or 'unavailable'}",
+                f"Mounted targets: {', '.join(subvolume.mount_targets) or 'none'}",
+                "Directory allocated bytes are not unique physical extent consumption.",
+            ])
+        if data.get("target"):
+            lines.append(f"Selected mount target: {data['target']}")
+        self.query_one("#filesystem-details", Static).update("\n".join(lines))
+
+    def action_usage(self):
+        node = self.query_one("#filesystem-tree", Tree).cursor_node
+        data = node.data or {}
+        target = data.get("target")
+        if not target:
+            subvolume = data.get("subvolume")
+            if subvolume and subvolume.mount_targets:
+                target = subvolume.mount_targets[0]
+            else:
+                filesystem = data.get("filesystem")
+                targets = filesystem.mount_targets if filesystem else []
+                target = targets[0] if len(targets) == 1 else None
+        if not target:
+            self.app.notify(
+                "Select a mounted subvolume or mount instance before scanning usage.",
+                title="Filesystem usage", severity="warning",
+            )
+            return
+        self.app.push_screen(UsageScreen(target))
+
+    def action_backing_device(self):
+        node = self.query_one("#filesystem-tree", Tree).cursor_node
+        filesystem = (node.data or {}).get("filesystem")
+        if filesystem is None or not filesystem.member_node_ids:
+            self.app.notify("No backing block-device relationship is known for this filesystem.",
+                            title="Filesystem inventory", severity="warning")
+            return
+        identity = next((item for item in filesystem.member_node_ids if item in self.storage_nodes), None)
+        if identity is None:
+            self.app.notify("The backing block node is no longer present in the inventory.",
+                            title="Filesystem inventory", severity="warning")
+            return
+        self.app.selected_node_id = identity
+        self.app.pop_screen()
+        self.app.call_after_refresh(self.app._rebuild_topology, identity)
