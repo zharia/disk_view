@@ -48,6 +48,20 @@ def _run_bpftrace_probe() -> dict:
         path = Path(directory) / "activity.bin"
         path.write_bytes(b"\0" * 4096)
         identity = path.stat()
+        workload = (
+            "import os, pathlib, sys; p=pathlib.Path(sys.argv[1]); "
+            "p.write_bytes(b'B'*1048576); "
+            "f=p.open('rb'); f.read(); f.close()"
+        )
+        baseline_started = time.monotonic()
+        baseline_child = subprocess.run(
+            [sys.executable, "-c", workload, str(path)],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        baseline_seconds = time.monotonic() - baseline_started
+        if baseline_child.returncode:
+            raise RuntimeError(f"baseline buffered workload failed: {baseline_child.stderr[-500:]}")
+
         observer = BpftraceObserver()
         try:
             process = observer.start()
@@ -79,12 +93,7 @@ def _run_bpftrace_probe() -> dict:
         reader.start()
         metrics_before = _proc_metrics(process.pid)
         started = time.monotonic()
-
-        workload = (
-            "import os, pathlib, sys; p=pathlib.Path(sys.argv[1]); "
-            "p.write_bytes(b'B'*1048576); "
-            "f=p.open('rb'); f.read(); f.close()"
-        )
+        traced_buffered_started = time.monotonic()
         child = subprocess.run(
             [sys.executable, "-c", workload, str(path)],
             capture_output=True, text=True, timeout=10, check=False,
@@ -93,6 +102,7 @@ def _run_bpftrace_probe() -> dict:
             observer.stop()
             reader.join(timeout=2)
             raise RuntimeError(f"buffered workload failed: {child.stderr[-500:]}")
+        traced_buffered_seconds = time.monotonic() - traced_buffered_started
 
         direct_io = "unsupported"
         if hasattr(os, "O_DIRECT"):
@@ -156,6 +166,12 @@ def _run_bpftrace_probe() -> dict:
             "read_requested_bytes": sum(item.requested_bytes for item in reads),
             "write_requested_bytes": sum(item.requested_bytes for item in writes),
             "reported_lost_events": lost,
+            "buffered_baseline_seconds": round(baseline_seconds, 4),
+            "buffered_traced_seconds": round(traced_buffered_seconds, 4),
+            "buffered_wall_time_ratio": round(
+                traced_buffered_seconds / baseline_seconds, 3
+            ) if baseline_seconds else None,
+            "overhead_note": "single-run diagnostic ratio; not a benchmark-grade estimate",
             "direct_io": direct_io,
             "mmap_write": mmap_result,
             "elapsed_seconds": round(elapsed, 3),
