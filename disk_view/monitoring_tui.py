@@ -42,6 +42,7 @@ class FileMonitorScreen(Screen):
         self._observer_worker = None
         self._activity_lock = threading.Lock()
         self._activity = {}
+        self._activity_dropped = 0
 
     def compose(self):
         yield Header()
@@ -187,6 +188,9 @@ class FileMonitorScreen(Screen):
                 continue
             key = (event.device, event.inode, event.operation)
             with self._activity_lock:
+                if key not in self._activity and len(self._activity) >= 2048:
+                    self._activity_dropped += 1
+                    continue
                 values = self._activity.setdefault(
                     key, [0, 0, event.pid, event.comm, event.timestamp, event.timestamp]
                 )
@@ -217,6 +221,8 @@ class FileMonitorScreen(Screen):
         lines = ["LIVE VFS ACTIVITY  ·  requested VFS bytes, not physical device traffic"]
         if not snapshot:
             lines.append("Waiting for file operations…")
+        if self._activity_dropped:
+            lines.append(f"Aggregation key cap reached; {self._activity_dropped:,} events not retained.")
         for device, inode, operation, byte_count, count, pid, comm, rate in snapshot:
             path = self._known_paths.get(
                 f"{device}:{inode}", f"dev={device} inode={inode}"
