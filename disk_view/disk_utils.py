@@ -858,6 +858,18 @@ class DeviceManager:
         with self._refresh_lock:
             sampled = set()
             covered_node_ids = set()
+            mounted_memberships = {
+                member_id: [
+                    filesystem for filesystem in self._filesystems
+                    if member_id in filesystem.member_node_ids
+                    and (filesystem.mount_targets or filesystem.mounts)
+                ]
+                for member_id in self._storage_nodes
+            }
+            ambiguous_member_ids = {
+                member_id for member_id, memberships in mounted_memberships.items()
+                if len(memberships) > 1
+            }
             # Filesystem records are authoritative for mount identity. In
             # particular, a mounted filesystem need not have a currently
             # resolved block-node member (remote, device-mapper or incomplete
@@ -896,7 +908,7 @@ class DeviceManager:
                 for member_id in filesystem.member_node_ids:
                     covered_node_ids.add(member_id)
                     member = self._storage_nodes.get(member_id)
-                    if member is None:
+                    if member is None or member_id in ambiguous_member_ids:
                         continue
                     member.filesystem_size = total
                     member.filesystem_used = used
@@ -911,6 +923,31 @@ class DeviceManager:
                                 partition.available_size = available
                                 partition.capacity_issue = ""
                                 partition.free_size_str = self._human_bytes(free)
+
+            # A block node with multiple mount-confirmed filesystem identities
+            # cannot expose one truthful filesystem-capacity value. Keep the
+            # per-filesystem observations above, but invalidate the legacy
+            # single-value block/partition projections rather than allowing
+            # whichever filesystem was visited last to win.
+            for member_id in ambiguous_member_ids:
+                member = self._storage_nodes.get(member_id)
+                if member is None:
+                    continue
+                member.filesystem_size = None
+                member.filesystem_used = None
+                member.filesystem_available = None
+                member.filesystem_use_percent = None
+                for partitions in self._partitions.values():
+                    for partition in partitions:
+                        if partition.path == member.path:
+                            partition.filesystem_size = None
+                            partition.free_size = None
+                            partition.available_size = None
+                            partition.free_size_str = "N/A"
+                            partition.capacity_issue = (
+                                "This block node is associated with multiple filesystem identities; "
+                                "inspect the filesystem navigator for per-filesystem capacity."
+                            )
 
             # Compatibility fallback for mounted block nodes not represented
             # by a filesystem record. This is deliberately keyed by UUID or
