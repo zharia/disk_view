@@ -652,6 +652,38 @@ class CanonicalFilesystemAnalyticsTests(unittest.TestCase):
         result = app._analytics_unique_mounted_filesystems()
 
         self.assertEqual(len(result), 1)
-        self.assertEqual(result[0].id, member.id)
+        self.assertEqual(result[0].id, "filesystem:source:/dev/sda1")
         self.assertEqual(result[0].filesystem_size, 2_000_000)
         self.assertEqual(result[0].mount_points, ["/data"])
+
+
+    def test_ambiguous_member_produces_distinct_canonical_analytics_records(self):
+        from disk_view.models import FilesystemInfo, StorageNode
+        member = StorageNode(
+            id="dev:8:1", name="sda1", path="/dev/sda1", node_type="part",
+            filesystem_size=None, filesystem_used=None, filesystem_available=None,
+        )
+        self.manager._storage_nodes = {member.id: member}
+        self.manager._filesystems = [
+            FilesystemInfo(
+                identity="uuid:first", uuid="first", filesystem_type="ext4",
+                member_node_ids=[member.id], mount_targets=["/first"],
+                capacity_issue="Capacity unavailable: permission denied.",
+            ),
+            FilesystemInfo(
+                identity="uuid:second", uuid="second", filesystem_type="xfs",
+                member_node_ids=[member.id], mount_targets=["/second"],
+                size=2_000_000, used=1_000_000, available=900_000,
+            ),
+        ]
+        app = self.disk_tui.DiskTuiApp()
+
+        result = app._analytics_unique_mounted_filesystems()
+
+        self.assertEqual({item.id for item in result}, {
+            "filesystem:uuid:first", "filesystem:uuid:second",
+        })
+        by_id = {item.id: item for item in result}
+        self.assertIn("permission denied", by_id["filesystem:uuid:first"].capacity_issue)
+        self.assertEqual(by_id["filesystem:uuid:first"].filesystem_size, None)
+        self.assertEqual(by_id["filesystem:uuid:second"].filesystem_size, 2_000_000)
