@@ -96,7 +96,17 @@ Two additional correctness issues were found in the next cross-view pass:
 
 Implementation commits: `a51fe1fd287cd1656efc15b1fd573168bc6b04b9` and `0890239b57ab64e51cee52564c149a5b5940437b`. Regression-test commits: `834b5f8e576f03853220abd1e267cb63d99d4c84` and `13e12b0ffdf442d4c156af2510a32e96172159de` and `e7b7411e4cb9155d795145dc0f7770ef8a1fd5df`. These implementation and test changes passed [Tests — run 997](https://github.com/zharia/disk_view/actions/runs/52957018729): all four Python jobs, 237 tests each, with Ruff and package build/install checks successful.
 
-## 6. Visual and host acceptance
+
+## 6. Capacity-status propagation and analytics identity — exact-commit CI pending
+
+The next audit found that a failed canonical `statvfs` observation was recorded on `FilesystemInfo` and the filesystem navigator, but not consistently propagated to block-node and partition detail projections. Capacity refresh now copies the precise observation issue to member `StorageNode.capacity_issue` and matching `PartitionInfo.capacity_issue`; successful refresh clears it. `_partition_from_node` carries an existing node issue into the partition projection.
+
+System analytics now preserves each canonical filesystem identity as its own analytics projection, even when a single block node is linked to more than one filesystem record. This avoids collisions in the unavailable-capacity set and prevents one ambiguous member's record from masking another. The aggregate capacity panel now counts unavailable observations and shows a bounded set of reasons rather than merely omitting incomplete capacity.
+
+New regression coverage: `test_ambiguous_member_produces_distinct_canonical_analytics_records`; the failed-capacity test now also asserts the precise reason reaches the block-node projection.
+
+Implementation commits: `c99aeeebb0a466025438e87462ac0bde8d429e01`, `98925546343ad37584b25ff24ea1f462bca2938f`, `9eadf5259594a88fa83b4df317c9480a633feeb4`, `1b76ea0e16b2e3916d9b623b85d24273f6ee7d81`. Test commits: `e2dd43d343eea59f67ab392b7c118085a23bb9cd`, `2d1a9e378c7b0088a7a533c64e71b369d73ea25e`. Exact-commit CI is pending.
+## 7. Visual and host acceptance
 
 **Not accepted.** Automated Textual tests do not prove terminal presentation or live Btrfs behaviour.
 
@@ -110,7 +120,7 @@ Outstanding real-host scenarios:
 
 No real Btrfs host or terminal capture was available to this implementation session. These scenarios remain **Host acceptance outstanding**, not passed.
 
-## 7. Review and limitations
+## 8. Review and limitations
 
 - A second-pass source review was performed against the INC-009 criteria and the relevant discovery, model, navigator, usage and analytics paths.
 - An independent reviewer was not available; independent review remains outstanding.
@@ -120,6 +130,6 @@ No real Btrfs host or terminal capture was available to this implementation sess
 - Optional unmounted-subvolume discovery is best-effort and depends on read-only `btrfs subvolume list -a` support and permissions.
 - A stacked mount target cannot address a hidden lower mount through a normal path; Disk View displays the instances but refuses the ambiguous path-based scan.
 
-## 8. Closure rule
+## 9. Closure rule
 
 INC-009 must not be marked Complete until the exact-commit CI matrix passes, the remaining cross-view/UI assertions are resolved, the live-host scenarios are recorded on an actual Btrfs host, and the final criterion ledger is reviewed. Any unavailable host scenario must remain an explicit blocker or approved deferral; it must not be silently treated as passed.
