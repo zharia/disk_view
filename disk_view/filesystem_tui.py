@@ -24,6 +24,8 @@ class FilesystemScreen(Screen):
     BINDINGS = [
         Binding("escape", "app.pop_screen", "Back"),
         Binding("q", "app.pop_screen", "Back"),
+        Binding("j", "move_down", "Down"),
+        Binding("k", "move_up", "Up"),
         Binding("u", "usage", "Scan selected mount"),
         Binding("b", "backing_device", "Backing device"),
         Binding("r", "refresh_inventory", "Refresh inventory"),
@@ -128,6 +130,12 @@ class FilesystemScreen(Screen):
         if data.get("target"):
             lines.append(f"Selected mount target: {data['target']}")
         self.query_one("#filesystem-details", Static).update("\n".join(lines))
+
+    def action_move_down(self):
+        self.query_one("#filesystem-tree", Tree).action_cursor_down()
+
+    def action_move_up(self):
+        self.query_one("#filesystem-tree", Tree).action_cursor_up()
 
     def action_usage(self):
         node = self.query_one("#filesystem-tree", Tree).cursor_node
