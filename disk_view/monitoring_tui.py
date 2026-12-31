@@ -327,7 +327,7 @@ class FileMonitorScreen(Screen):
             event = BpftraceObserver.parse_line(line)
             if event is None:
                 continue
-            key = (event.device, event.inode, event.operation)
+            key = (event.device, event.inode, event.operation, event.pid, event.comm)
             with self._activity_lock:
                 if key not in self._activity and len(self._activity) >= 2048:
                     self._activity_dropped += 1
@@ -352,12 +352,12 @@ class FileMonitorScreen(Screen):
         now = time.monotonic()
         with self._activity_lock:
             all_activity = []
-            for (dev, ino, op), value in self._activity.items():
+            for (dev, ino, op, pid, comm), value in self._activity.items():
                 rate = _bytes_per_second(value[6], now - value[7])
                 value[6] = 0
                 value[7] = now
                 all_activity.append(
-                    (dev, ino, op, value[0], value[1], value[2], value[3], rate)
+                    (dev, ino, op, value[0], value[1], pid, comm, rate)
                 )
             dropped = self._activity_dropped
         snapshot = []
