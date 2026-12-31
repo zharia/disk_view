@@ -1286,6 +1286,10 @@ class DiskTuiApp(App):
                     filesystem_uuid_source=filesystem.identity_source,
                 )
             view = representative.model_copy(deep=True)
+            # This is an analytics projection of a filesystem, not a block
+            # member. Give it a unique canonical ID even when one block node
+            # participates in multiple unresolved filesystem relationships.
+            view.id = f"filesystem:{filesystem.identity}"
             view.capacity_issue = filesystem.capacity_issue
             view.filesystem_uuid = filesystem.uuid
             view.filesystem_uuid_source = filesystem.identity_source
