@@ -130,10 +130,16 @@ class FilesystemIdentityTests(unittest.TestCase):
             mount_targets=["/"],
             mounts=[MountInstance(source="/dev/sda2", target="/",
                                   filesystem_type="btrfs", uuid="fs", subvolume_id=5)],
-            subvolumes=[BtrfsSubvolumeInfo(
-                identity="uuid:fs:subvol:5", subvolume_id=5, path="/",
-                mount_targets=["/"], mounted=True,
-            )],
+            subvolumes=[
+                BtrfsSubvolumeInfo(
+                    identity="uuid:fs:subvol:5", subvolume_id=5, path="/",
+                    mount_targets=["/"], mounted=True,
+                ),
+                BtrfsSubvolumeInfo(
+                    identity="uuid:fs:root:/@home", subvolume_id=None, path="/@home",
+                    mount_targets=["/home"], mounted=True,
+                ),
+            ],
         )
         self.manager._run_readonly = lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
@@ -143,8 +149,9 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.manager._discover_btrfs_subvolumes([filesystem])
         by_id = {item.subvolume_id: item for item in filesystem.subvolumes}
         self.assertEqual(set(by_id), {5, 256, 257})
-        self.assertEqual(by_id[256].path, "@home")
-        self.assertFalse(by_id[256].mounted)
+        self.assertEqual(by_id[256].path, "/@home")
+        self.assertTrue(by_id[256].mounted)
+        self.assertEqual(by_id[256].mount_targets, ["/home"])
         self.assertTrue(self.manager.capabilities["btrfs_subvolume_list"])
 
     def test_optional_btrfs_list_failure_does_not_break_inventory(self):
