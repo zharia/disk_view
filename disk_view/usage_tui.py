@@ -143,9 +143,10 @@ class UsageScreen(Screen):
         Binding("home", "select_root", "Root"),
     ]
 
-    def __init__(self, mount_path):
+    def __init__(self, mount_path, mount_metadata=None):
         super().__init__()
         self.mount_path = mount_path
+        self.mount_metadata = mount_metadata or {}
         self._cancel_event = threading.Event()
         self._scan_worker = None
         self._root_entry = None
