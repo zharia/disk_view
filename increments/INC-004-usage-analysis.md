@@ -37,7 +37,7 @@ Help users understand what consumes space on mounted filesystems. Provide an on-
 ### Sprint 3 — TUI integration — Complete
 - Added u to open a usage screen for the selected mounted filesystem node.
 - Runs scanning in a Textual worker thread; the inventory and topology view remain intact beneath the pushed screen.
-- Presents directory hierarchy with both size measures and supports largest-first navigation.
+- Presents a Baobab-inspired nested treemap as the primary view. Rectangle area is proportional to allocated bytes; directories contain their child rectangles, with deterministic colour assignment and a keyboard-navigable hierarchy alongside the map. The selected directory's contents are reflected in the map, and apparent/allocated measurements remain distinct.
 - c requests cancellation, r rescans, and Esc/q returns to the storage console.
 - No automatic scan occurs at startup. A mount target that has disappeared is rejected with an explicit notification.
 
@@ -64,6 +64,7 @@ Help users understand what consumes space on mounted filesystems. Provide an on-
 - [x] Nested mount points are skipped even when they share the root device number.
 - [x] Cancellation returns partial results and a cancellation state.
 - [x] Apparent and allocated sizes remain distinct throughout aggregation and display.
+- [x] A nested proportional treemap makes large space consumers visually prominent and remains paired with keyboard-accessible directory navigation.
 - [x] Hard links are not double-counted.
 - [x] Permission and race errors are represented without aborting sibling traversal.
 - [x] Scanning is on-demand and runs off the TUI thread.
