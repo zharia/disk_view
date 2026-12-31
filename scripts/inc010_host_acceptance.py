@@ -312,9 +312,98 @@ def _run_btrfs_probe() -> dict:
                 subprocess.run(["umount", str(mountpoint)], check=False, timeout=15)
 
 
+def _run_multidevice_btrfs_probe() -> dict:
+    if not sys.platform.startswith("linux"):
+        return {"status": "SKIP", "reason": "Linux is required"}
+    if os.geteuid() != 0:
+        return {"status": "SKIP", "reason": "root loop-device privilege is required"}
+    if not all(shutil.which(command) for command in ("mkfs.btrfs", "btrfs", "losetup")):
+        return {"status": "SKIP", "reason": "btrfs-progs or losetup is not installed"}
+
+    with tempfile.TemporaryDirectory(prefix="disk-view-inc010-btrfs-multi-") as directory:
+        base = Path(directory)
+        images = [base / "device-a.img", base / "device-b.img"]
+        mountpoint = base / "mount"
+        mountpoint.mkdir()
+        loop_devices = []
+        mounted = False
+        try:
+            for image in images:
+                with image.open("wb") as stream:
+                    stream.truncate(512 * 1024 * 1024)
+                attached = subprocess.run(
+                    ["losetup", "--find", "--show", str(image)],
+                    capture_output=True, text=True, timeout=10, check=False,
+                )
+                if attached.returncode:
+                    return {"status": "SKIP", "reason": f"loop setup unavailable: {attached.stderr[-250:]}"}
+                loop_devices.append(attached.stdout.strip())
+
+            mkfs = subprocess.run(
+                ["mkfs.btrfs", "-f", "-q", "-d", "single", "-m", "raid1", *loop_devices],
+                capture_output=True, text=True, timeout=45, check=False,
+            )
+            if mkfs.returncode:
+                return {"status": "SKIP", "reason": f"two-device mkfs unavailable: {mkfs.stderr[-300:]}"}
+
+            scan = subprocess.run(
+                ["btrfs", "device", "scan", *loop_devices],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if scan.returncode:
+                return {"status": "SKIP", "reason": f"multi-device scan unavailable: {scan.stderr[-250:]}"}
+
+            mount = subprocess.run(
+                ["mount", loop_devices[0], str(mountpoint)],
+                capture_output=True, text=True, timeout=20, check=False,
+            )
+            if mount.returncode:
+                return {"status": "SKIP", "reason": f"two-device mount unavailable: {mount.stderr[-300:]}"}
+            mounted = True
+
+            selected_root = mountpoint / "selected-root"
+            selected_root.mkdir()
+            (selected_root / "local.bin").write_bytes(b"local")
+            nested = selected_root / "nested-subvolume"
+            child = subprocess.run(
+                ["btrfs", "subvolume", "create", str(nested)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if child.returncode:
+                raise RuntimeError(f"multi-device nested subvolume creation failed: {child.stderr[-300:]}")
+            (nested / "must-not-appear.bin").write_bytes(b"nested")
+
+            show = subprocess.run(
+                ["btrfs", "filesystem", "show", "--raw", str(mountpoint)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if show.returncode:
+                raise RuntimeError(f"btrfs filesystem show failed: {show.stderr[-300:]}")
+            device_count = len(re.findall(r"^\s*devid\s+\d+", show.stdout, re.MULTILINE))
+            samples, status = sample_filesystem(selected_root)
+            names = {Path(item.path).name for item in samples}
+            if device_count != 2:
+                raise RuntimeError(f"expected two Btrfs devices, found {device_count}: {show.stdout[-500:]}")
+            if not status["complete"] or status["excluded_subvolumes"] != 1:
+                raise RuntimeError(f"multi-device Btrfs subvolume boundary failed: {status}")
+            if "local.bin" not in names or "must-not-appear.bin" in names:
+                raise RuntimeError(f"multi-device selected-root sample was incorrect: {names}")
+            return {
+                "status": "PASS",
+                "devices": device_count,
+                "excluded_subvolumes": status["excluded_subvolumes"],
+                "selected_root_files": len(samples),
+            }
+        finally:
+            if mounted:
+                subprocess.run(["umount", str(mountpoint)], check=False, timeout=15)
+            for device in reversed(loop_devices):
+                subprocess.run(["losetup", "-d", device], check=False, timeout=10)
+
+
 def main() -> int:
     results = {}
-    for name, probe in (("bpftrace", _run_bpftrace_probe), ("btrfs", _run_btrfs_probe)):
+    for name, probe in (("bpftrace", _run_bpftrace_probe), ("btrfs", _run_btrfs_probe), ("btrfs_multi_device", _run_multidevice_btrfs_probe)):
         try:
             results[name] = probe()
         except Exception as exc:  # host evidence must preserve the actual failure
