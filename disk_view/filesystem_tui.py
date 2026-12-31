@@ -176,7 +176,7 @@ class FilesystemScreen(Screen):
                     )
                 ]
                 selected_mount = candidates[0] if len(candidates) == 1 else None
-            elif filesystem is not None and len(filesystem.mounts) == 1:
+            elif data.get("kind") == "filesystem" and filesystem is not None and len(filesystem.mounts) == 1:
                 selected_mount = filesystem.mounts[0]
         target = selected_mount.target if selected_mount is not None else data.get("target")
         if not target:
