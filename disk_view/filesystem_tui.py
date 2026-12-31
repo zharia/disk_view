@@ -60,7 +60,15 @@ class FilesystemScreen(Screen):
             if self.selected_node_id in filesystem.member_node_ids:
                 selected_filesystem_node = fs_node
             for subvolume in filesystem.subvolumes:
-                state = "mounted" if subvolume.mounted else "not mounted"
+                subvolume_mounts = [
+                    mount for mount in filesystem.mounts
+                    if (
+                        mount.subvolume_id == subvolume.subvolume_id
+                        if subvolume.subvolume_id is not None
+                        else mount.subvolume_path == subvolume.path
+                    )
+                ]
+                state = "mounted" if subvolume_mounts or subvolume.mounted else "not mounted"
                 sub_label = (
                     f"Subvolume {subvolume.subvolume_id if subvolume.subvolume_id is not None else '?'}"
                     f"  ·  {subvolume.path or '/'}  ·  {state}"
@@ -69,16 +77,27 @@ class FilesystemScreen(Screen):
                     "kind": "subvolume", "filesystem": filesystem, "subvolume": subvolume,
                 })
                 sub_node.expand()
-                for target in subvolume.mount_targets:
-                    sub_node.add(f"Mounted at {target}", data={
-                        "kind": "mount", "filesystem": filesystem, "target": target,
-                        "subvolume": subvolume,
+                for index, mount in enumerate(subvolume_mounts, start=1):
+                    mount_label = f"Mounted at {mount.target}"
+                    if mount.mount_id is not None:
+                        mount_label += f"  ·  mount {mount.mount_id}"
+                    elif len(subvolume_mounts) > 1:
+                        mount_label += f"  ·  instance {index}"
+                    sub_node.add(mount_label, data={
+                        "kind": "mount", "filesystem": filesystem, "target": mount.target,
+                        "subvolume": subvolume, "mount_id": mount.mount_id, "mount": mount,
                     })
-            for mount in filesystem.mounts:
-                if any(mount.target in item.mount_targets for item in filesystem.subvolumes):
+            for index, mount in enumerate(filesystem.mounts, start=1):
+                if mount.subvolume_id is not None or mount.subvolume_path:
                     continue
-                fs_node.add(f"Mounted at {mount.target}", data={
+                mount_label = f"Mounted at {mount.target}"
+                if mount.mount_id is not None:
+                    mount_label += f"  ·  mount {mount.mount_id}"
+                elif len(filesystem.mounts) > 1:
+                    mount_label += f"  ·  instance {index}"
+                fs_node.add(mount_label, data={
                     "kind": "mount", "filesystem": filesystem, "target": mount.target,
+                    "mount_id": mount.mount_id, "mount": mount,
                 })
             if filesystem.member_node_ids:
                 members = [
@@ -140,32 +159,45 @@ class FilesystemScreen(Screen):
     def action_usage(self):
         node = self.query_one("#filesystem-tree", Tree).cursor_node
         data = node.data or {}
-        target = data.get("target")
-        if not target:
+        filesystem = data.get("filesystem")
+        selected_mount = data.get("mount")
+        if selected_mount is None:
             subvolume = data.get("subvolume")
-            if subvolume and len(subvolume.mount_targets) == 1:
-                target = subvolume.mount_targets[0]
-            else:
-                filesystem = data.get("filesystem")
-                targets = filesystem.mount_targets if filesystem else []
-                target = targets[0] if len(targets) == 1 else None
+            if subvolume is not None:
+                candidates = [
+                    mount for mount in filesystem.mounts
+                    if (
+                        mount.subvolume_id == subvolume.subvolume_id
+                        if subvolume.subvolume_id is not None
+                        else mount.subvolume_path == subvolume.path
+                    )
+                ]
+                selected_mount = candidates[0] if len(candidates) == 1 else None
+            elif filesystem is not None and len(filesystem.mounts) == 1:
+                selected_mount = filesystem.mounts[0]
+        target = selected_mount.target if selected_mount is not None else data.get("target")
         if not target:
             self.app.notify(
-                "Select a mounted subvolume or mount instance before scanning usage.",
+                "Select a specific mounted root. This filesystem has multiple mount instances.",
                 title="Filesystem usage", severity="warning",
             )
             return
         metadata = {}
-        for mount in data["filesystem"].mounts:
+        by_target = {}
+        for mount in filesystem.mounts:
             record = {
-                "uuid": mount.uuid or data["filesystem"].uuid,
-                "filesystem_identity": mount.filesystem_identity or data["filesystem"].identity,
+                "uuid": mount.uuid or filesystem.uuid,
+                "filesystem_identity": mount.filesystem_identity or filesystem.identity,
                 "subvolume_id": mount.subvolume_id,
             }
-            metadata[mount.target] = record
+            by_target.setdefault(mount.target, []).append(record)
             if mount.mount_id is not None:
                 metadata[f"mount_id:{mount.mount_id}"] = record
-        self.app.push_screen(UsageScreen(target, metadata))
+        for mount_target, records in by_target.items():
+            if len(records) == 1:
+                metadata[mount_target] = records[0]
+        mount_id = selected_mount.mount_id if selected_mount is not None else data.get("mount_id")
+        self.app.push_screen(UsageScreen(target, metadata, mount_id))
 
     def action_refresh_inventory(self):
         """Return to the console and request its normal verified inventory refresh."""
