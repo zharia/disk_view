@@ -23,7 +23,7 @@ This packet distinguishes implemented code from verified behaviour. A green resu
 | INC009-M4-AC01 | Require explicit mount/subvolume selection when a filesystem has multiple roots — `DiskTuiApp.action_usage_analysis`; `FilesystemScreen.action_usage` | Navigator exposes each mount instance separately; repeated same-target mounts are refused for path-based scanning | Implemented; automated UI tests passed (run 894); live terminal review outstanding |
 | INC009-M4-AC02 | Traverse nested Btrfs subvolumes only with matching canonical UUID and distinct subvolume IDs — `disk_view/usage.py:_is_distinct_btrfs_subvolume` | `test_btrfs_subvolume_mount_is_scanned_with_parent_filesystem`; `test_btrfs_bind_mount_of_same_subvolume_remains_a_boundary`; `test_btrfs_mounts_with_only_matching_major_minor_are_not_assumed_same_filesystem`; `test_btrfs_mount_metadata_from_filesystem_inventory_enables_safe_subvolume_traversal` | Implemented; exact-commit CI passed (run 894) |
 | INC009-M4-AC03 | Scope hard-link de-duplication to Btrfs subvolume identity — `scan_directory.walk` | `test_btrfs_inode_numbers_are_scoped_to_subvolume_for_hardlink_deduplication` | Implemented; exact-commit CI passed (run 894) |
-| INC009-M5-AC01 | Refresh filesystem capacity once as a shared filesystem-wide value — `DeviceManager.refresh_filesystem_capacity` | `test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value` | Implemented; exact-commit CI passed (run 894) |
+| INC009-M5-AC01 | Refresh filesystem capacity once as a shared filesystem-wide value — `DeviceManager.refresh_filesystem_capacity` samples canonical `FilesystemInfo` records first, then updates member nodes and partition views; `test_filesystem_capacity_is_refreshed_once_as_a_shared_filesystem_value`; `test_mount_only_filesystem_capacity_is_sampled_without_block_members`; `test_mount_only_filesystem_capacity_is_sampled_without_block_members` | Implemented; new mount-only case awaits exact-commit CI |
 | INC009-M5-AC02 | Deduplicate aggregate capacity by canonical UUID; retain physical-device I/O and health semantics — `DiskTuiApp._analytics_unique_mounted_filesystems` now builds one aggregate view per `FilesystemInfo.identity`; visualisation shared-member reference cards | Cross-view aggregation assertions passed in the exact-commit regression matrix; live-host review remains outstanding | Implemented; automated regression verified; live-host/visual acceptance outstanding |
 | INC009-M5-AC03 | Exclude kernel pseudo-filesystems from the storage navigator while retaining remote filesystems — `DeviceManager.NON_STORAGE_MOUNT_TYPES` | `test_filesystem_inventory_excludes_kernel_pseudo_mounts_but_keeps_network_filesystems` | Implemented; exact-commit CI passed (run 894) |
 
@@ -40,7 +40,7 @@ Existing symlink, descriptor-relative traversal, cancellation, entry-bound, perm
 
 Additional UI/identity tests include explicit fallback identity, blkid provenance, backing-member selection for multi-device filesystems, and refusal of stacked mount targets spanning different filesystem identities.
 
-## 3. Automated verification
+## 3. Latest implementation delta (pending CI)\n\nCapacity refresh now uses canonical filesystem records as its primary source, rather than reconstructing filesystem identity from block-node UUIDs. This covers mounted records without a resolved block-device member (including remote filesystems) and preserves one `statvfs` sample per filesystem record. Member nodes and legacy partition views are updated from the shared sample. A regression test verifies capacity reporting for a mount-only filesystem.\n\nImplementation commits: `c0b88e6`, `240f31d`, `5393dea`. The latest exact-commit CI result is not yet available; do not treat the new capacity change as verified until the Python matrix passes.\n\n## 4. Automated verification
 
 | Check | Exact commit | Result |
 |---|---|---|
@@ -69,7 +69,7 @@ Outstanding real-host scenarios:
 
 No real Btrfs host or terminal capture was available to this implementation session. These scenarios remain **Host acceptance outstanding**, not passed.
 
-## 5. Review and limitations
+## 6. Review and limitations
 
 - A second-pass source review was performed against the INC-009 criteria and the relevant discovery, model, navigator, usage and analytics paths.
 - An independent reviewer was not available; independent review remains outstanding.
@@ -79,6 +79,6 @@ No real Btrfs host or terminal capture was available to this implementation sess
 - Optional unmounted-subvolume discovery is best-effort and depends on read-only `btrfs subvolume list -a` support and permissions.
 - A stacked mount target cannot address a hidden lower mount through a normal path; Disk View displays the instances but refuses the ambiguous path-based scan.
 
-## 6. Closure rule
+## 7. Closure rule
 
 INC-009 must not be marked Complete until the exact-commit CI matrix passes, the remaining cross-view/UI assertions are resolved, the live-host scenarios are recorded on an actual Btrfs host, and the final criterion ledger is reviewed. Any unavailable host scenario must remain an explicit blocker or approved deferral; it must not be silently treated as passed.
