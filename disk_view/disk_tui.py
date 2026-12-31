@@ -477,6 +477,13 @@ def format_rate(value):
     return f"{amount:,.1f} GiB/s"
 
 
+def storage_identity_from_tree_data(data, storage_nodes):
+    """Return a known storage ID, ignoring Textual's structural-node payloads."""
+    if not isinstance(data, str):
+        return None
+    return data if data in storage_nodes else None
+
+
 class DiskTuiApp(App):
     """A storage overview and topology explorer."""
 
@@ -664,8 +671,11 @@ class DiskTuiApp(App):
         expanded_ids = set()
         def capture_expanded(parent):
             for child in parent.children:
-                if child.data is not None and child.is_expanded:
-                    expanded_ids.add(child.data)
+                identity = storage_identity_from_tree_data(
+                    child.data, device_manager.storage_nodes
+                )
+                if identity is not None and child.is_expanded:
+                    expanded_ids.add(identity)
                 capture_expanded(child)
         capture_expanded(tree.root)
         tree.auto_expand = False
@@ -903,8 +913,11 @@ class DiskTuiApp(App):
         result = {}
         def visit(parent):
             for child in parent.children:
-                if child.data is not None:
-                    result[child.data] = child.id
+                identity = storage_identity_from_tree_data(
+                    child.data, device_manager.storage_nodes
+                )
+                if identity is not None:
+                    result[identity] = child.id
                 visit(child)
         visit(tree.root)
         return result
@@ -1063,8 +1076,10 @@ class DiskTuiApp(App):
         panel.update("\n".join(lines))
 
     def on_tree_node_highlighted(self, event: Tree.NodeHighlighted):
-        if event.node.data in device_manager.storage_nodes:
-            identity = event.node.data
+        identity = storage_identity_from_tree_data(
+            event.node.data, device_manager.storage_nodes
+        )
+        if identity is not None:
             previous = self.selected_node_id
             if previous and previous != identity and previous in device_manager.storage_nodes:
                 if not self._selection_history or self._selection_history[-1] != previous:
