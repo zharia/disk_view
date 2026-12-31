@@ -70,7 +70,7 @@ Apparent size, allocated blocks, qgroup referenced/exclusive values and unique p
 - Live/windowed per-file read/write activity through an optional Linux eBPF/BCC/bpftrace-compatible observer or another validated backend.
 - Process attribution where the backend exposes reliable process identity.
 - Backend-neutral event and measurement models.
-- Historical storage with bounded retention, explicit opt-in and resource limits.
+- Volatile in-memory history with explicit user activation and strict resource limits.
 - TUI views for busiest readers, busiest writers, fastest-growing files, trends and file detail history.
 - Selection from the existing usage tree to inspect file history and activity.
 - Thresholds and alerts for configured growth/activity conditions.
@@ -92,7 +92,7 @@ Apparent size, allocated blocks, qgroup referenced/exclusive values and unique p
 
 ## 5. Architecture
 
-Collection, persistence, analysis and presentation must remain separate.
+Collection, volatile retention, analysis and presentation must remain separate; no monitoring component may persist collected data.
 
 ### 5.1 Inventory sampler
 
@@ -117,11 +117,11 @@ Requirements:
 
 A process-level fallback may be shown as a separate process view, never inserted into per-file rankings.
 
-### 5.3 Recorder and retention
+### 5.3 Volatile recorder and retention
 
-Persist only when monitoring is explicitly enabled. Use a small, versioned local store with transactional writes and bounded retention. Aggregate promptly; prefer interval aggregates and sampled metadata over indefinite raw event streams.
+Monitoring is strictly non-persistent. Samples, capacity observations and activity aggregates exist only in bounded process memory and are discarded when the monitoring screen/session ends. The implementation must not create databases, cache files, logs, exports, or other monitoring artefacts. Do not add a persistence option to this increment.
 
-Define store location and permissions; schema/version migration; retention by age and/or size; maximum monitored roots, files, event rates and storage budget; full-store and write-failure behaviour; clean shutdown and crash recovery; export and deletion controls; and live-only operation without persistence.
+Bound memory by monitored roots, files, samples per identity, capacity samples and activity aggregation keys. On reaching a limit, evict the oldest in-memory observations and expose truncation/coverage status. There is no storage location, schema migration, disk retention, crash recovery or export path.
 
 Do not place monitoring state on the monitored filesystem by default if doing so materially distorts its own measurements. Prevent feedback loops in which monitoring writes are interpreted as workload activity.
 
@@ -191,8 +191,8 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Compute apparent/allocated deltas and rates using actual elapsed time.
 - Add sustained-growth and acceleration calculations.
 
-**Sprint 2.3 — Growth persistence**
-- Add opt-in versioned local storage, retention and size limits.
+**Sprint 2.3 — Volatile growth history**
+- Add bounded process-local sample retention and explicit memory ceilings; prohibit persistent storage.
 - Support live-only mode and bounded history.
 - Ensure monitoring writes do not contaminate observed results.
 - Provide explicit pause, resume, clear-history and export behaviour.
@@ -202,7 +202,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - [ ] Renames preserve history only when identity continuity is proven.
 - [ ] Hard links do not double-count inode totals.
 - [ ] Boundaries, cancellation and partial coverage are visible.
-- [ ] Persistence is opt-in, bounded, permission-restricted and recoverable.
+- [ ] Monitoring history remains memory-only and is discarded at session end.
 - [ ] Resource use is measured on large trees; limits and cancellation remain responsive.
 
 ### M3 — Live file activity observer
@@ -265,11 +265,11 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 **Sprint 5.2 — Controls and alerts**
 - Add explicit enable/disable, pause/resume, root selection and sampling configuration.
 - Add configurable growth/activity thresholds and alert acknowledgement.
-- Add retention, storage budget, export and clear-history controls.
+- Add memory limits and an in-session clear-history control.
 - Offer no destructive file or process action.
 
 **Sprint 5.3 — Performance and host acceptance**
-- Profile scan duration, CPU, memory, event loss and persistent-store growth.
+- Profile scan duration, CPU, memory, event loss and memory use and in-memory eviction.
 - Test large directories, deep trees, high churn, many short-lived files and long-running workloads.
 - Validate on real Linux hosts with supported and unsupported eBPF capabilities.
 - Validate Btrfs single-/multi-device and subvolume cases, plus ext4/XFS where available.
@@ -294,7 +294,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 - Compare observer output against controlled workloads; document unavoidable differences.
 
 ### Performance
-- Bound traversal concurrency, event queues, aggregation memory and database size.
+- Bound traversal concurrency, event queues, aggregation memory and in-memory sample and aggregation bounds.
 - Make scans cancellable and report progress.
 - Do not rescan the entire tree for every UI refresh.
 - Do not run expensive tracing or sampling merely because the TUI is open.
@@ -311,7 +311,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 ### Reliability
 - Treat incomplete scans and event loss as first-class quality states.
 - Recover cleanly after crashes and observer restarts.
-- Version persistent schemas and test migrations.
+- Do not introduce persistent monitoring schemas or migrations.
 - Avoid duplicate sampling workers and unbounded background tasks.
 - Ensure monitoring does not materially observe or amplify its own storage writes.
 
@@ -358,7 +358,7 @@ This order separates the broadly available, low-privilege growth capability from
 ### Delivered implementation tranche
 
 - Added `disk_view/file_monitor.py` with a bounded, no-follow metadata sampler for a selected regular file or directory; symlink targets are rejected/not traversed, nested mountpoints are excluded, hard links are deduplicated by device/inode within a sample, and traversal errors are retained.
-- Added `GrowthStore`, a versioned SQLite history store under the user's XDG state directory. The database is created only when the user opens the monitor from the usage explorer. File history is age-limited (30 days by default), capped at 288 samples per file and one million total file samples. The database file is restricted to owner read/write permissions.
+- Added `InMemoryGrowthStore`, a bounded process-local history store. It creates no files and has no persistence path. File history is capped at 288 samples per identity and 100,000 total samples across at most 16 monitored roots; capacity history is capped at 288 samples per root. History is discarded when the monitoring screen closes.
 - Added apparent-size and allocated-block deltas, absolute and percentage growth, a simple multi-sample acceleration estimate, and a filesystem-capacity forecast based on sustained decline in user-available bytes (`statvfs.f_bavail`), rather than raw free blocks. Forecasts require at least three samples over at least 15 minutes; quality is labelled medium/high and unstable/capacity-changing histories are suppressed.
 - Added an optional `bpftrace` VFS read/write observer. It attributes requested VFS operation sizes to device/inode and process identity where kernel tracepoints/BTF and permissions allow. These are requested VFS bytes, not completed bytes or physical device traffic. Unsupported/permission-denied cases are reported without disabling growth sampling.
 - Added `FileMonitorScreen` and the `g` shortcut in the filesystem usage tree. The screen supports manual sampling (`s`), cancellation (`c`), pause/resume (`p`), and start/stop live VFS observation (`a`). Live activity is ranked separately for readers and writers, with bounded in-memory aggregation. It displays positive file growth, allocated-size deltas, acceleration, activity rates, process attribution and guarded capacity forecasts.
@@ -372,8 +372,8 @@ This order separates the broadly available, low-privilege growth capability from
 - [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
 - [ ] Verify Btrfs subvolume and nested mount boundaries on the user's host. The sampler excludes mountpoints using Linux mount detection and same-device checks, but does not yet consume INC-009's canonical mount identity metadata directly.
 - [ ] Complete TUI visual review at narrow and wide terminal sizes; verify shutdown while scans and observer workers are active.
-- [ ] Add user-facing configuration for sampling interval, scan limit, retention, history export/clear and alert thresholds.
-- [ ] Add host performance, event-loss, database-growth and independent-review evidence.
+- [ ] Add user-facing configuration for sampling interval, scan limit, memory ceilings, in-session history clearing and alert thresholds.
+- [ ] Add host performance, event-loss, memory-bound and independent-review evidence.
 
 ### Current limitations / explicit non-claims
 
