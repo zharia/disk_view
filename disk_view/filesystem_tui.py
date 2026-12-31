@@ -144,6 +144,7 @@ class FilesystemScreen(Screen):
             f"Capacity total: {_format_bytes(filesystem.size)}",
             f"Used: {_format_bytes(filesystem.used)}",
             f"Available to users: {_format_bytes(filesystem.available)}",
+            f"Capacity status: {filesystem.capacity_issue or 'Current observation'}",
             "Capacity is filesystem-wide; mount instances and member devices are not additive.",
         ]
         if data.get("subvolume"):
