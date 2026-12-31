@@ -192,7 +192,8 @@ class GrowthStore:
     def close(self):
         self._connection.close()
 
-    def record(self, root: str, samples: Iterable[FileSample], *, retention_days: int = 30,\n               capacity: tuple[int, int, int] | None = None, sampled_at: float | None = None):
+    def record(self, root: str, samples: Iterable[FileSample], *, retention_days: int = 30,
+               capacity: tuple[int, int, int] | None = None, sampled_at: float | None = None):
         if retention_days < 1:
             raise ValueError("retention_days must be positive")
         now = time.time()
