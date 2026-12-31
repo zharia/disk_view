@@ -1,10 +1,13 @@
 """INC-009 filesystem identity and subvolume reconciliation tests."""
 import json
 import unittest
+from textual.app import App, ComposeResult
+from textual.widgets import Static, Tree
 from types import SimpleNamespace
 
 from disk_view.disk_utils import DeviceManager
-from disk_view.models import MountInstance, StorageNode
+from disk_view.models import BtrfsSubvolumeInfo, FilesystemInfo, MountInstance, StorageNode
+from disk_view.filesystem_tui import FilesystemScreen
 
 
 class FilesystemIdentityTests(unittest.TestCase):
@@ -148,6 +151,48 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(mount.subvolume_id, 256)
         self.assertEqual(mount.subvolume_path, "/@home")
         self.assertEqual(mount.sources, ["/dev/sda2", "/dev/sdb2"])
+
+
+class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_filesystem_navigator_separates_filesystem_subvolume_and_mount_nodes(self):
+        node = StorageNode(
+            id="node-a", name="sda2", path="/dev/sda2", node_type="part",
+            filesystem_type="btrfs", filesystem_uuid="fs-uuid",
+        )
+        mounted = MountInstance(
+            source="/dev/sda2", target="/home", filesystem_type="btrfs",
+            uuid="fs-uuid", subvolume_id=256, subvolume_path="/@home",
+        )
+        filesystem = FilesystemInfo(
+            identity="uuid:fs-uuid", identity_source="uuid", uuid="fs-uuid",
+            filesystem_type="btrfs", member_node_ids=["node-a"],
+            mount_targets=["/home"], mounts=[mounted],
+            subvolumes=[BtrfsSubvolumeInfo(
+                identity="uuid:fs-uuid:subvol:256", subvolume_id=256,
+                path="/@home", mount_targets=["/home"], mounted=True,
+            )],
+        )
+
+        class Harness(App):
+            def compose(self) -> ComposeResult:
+                yield Static("Harness")
+
+        app = Harness()
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.push_screen(FilesystemScreen([filesystem], {"node-a": node}))
+            await pilot.pause()
+            tree = app.screen.query_one("#filesystem-tree", Tree)
+            self.assertEqual(len(tree.root.children), 1)
+            fs_node = tree.root.children[0]
+            self.assertIn("BTRFS", str(fs_node.label))
+            self.assertEqual(len(fs_node.children), 2)  # subvolume and backing-node relationship
+            subvolume = fs_node.children[0]
+            self.assertIn("Subvolume 256", str(subvolume.label))
+            self.assertEqual(subvolume.children[0].data["target"], "/home")
+            self.assertEqual(
+                app.screen.query_one("#filesystem-heading", Static).renderable,
+                "FILESYSTEMS  ·  identity, subvolumes and mount instances",
+            )
 
 
 if __name__ == "__main__":
