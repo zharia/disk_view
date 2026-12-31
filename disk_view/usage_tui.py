@@ -202,13 +202,14 @@ class UsageScreen(Screen):
         self._cancel_event = scan_event
         self.query_one("#usage-status", Static).update("Scanning…  Press C to cancel.")
         self._scan_worker = self.run_worker(
-            lambda: self._scan(self.mount_path, scan_event),
+            lambda: self._scan(self.mount_path, scan_event, self.mount_metadata),
             thread=True, exclusive=True,
         )
 
-    def _scan(self, mount_path, scan_event):
+    def _scan(self, mount_path, scan_event, mount_metadata=None):
         return scan_directory(
             mount_path, cancel_event=scan_event, max_entries=50000,
+            mount_metadata=mount_metadata,
             progress_callback=lambda files, directories: self._report_progress(
                 scan_event, files, directories
             ),
