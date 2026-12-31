@@ -367,6 +367,8 @@ class FileMonitorScreen(Screen):
 
     def _observer_start_failed(self, message):
         self._observer_starting = False
+        if self._closed:
+            return
         self.query_one("#file-monitor-activity", Static).update(
             f"VFS activity unavailable: {message}. Growth monitoring remains available."
         )
