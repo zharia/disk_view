@@ -308,6 +308,13 @@ class InMemoryGrowthStore:
             self._capacity.clear()
 
 
+def _kernel_dev_to_st_dev(device: int) -> int:
+    """Convert Linux kernel new_encode_dev() values to Python st_dev values."""
+    major = ((device & 0x000FFF00) >> 8) | ((device >> 32) & 0xFFFFF000)
+    minor = (device & 0x000000FF) | ((device >> 12) & 0xFFFFFF00)
+    return os.makedev(major, minor)
+
+
 class BpftraceObserver:
     """Optional VFS-level observer; reports requested bytes, not device traffic."""
 
@@ -374,7 +381,7 @@ tracepoint:vfs:vfs_write
             return None
         try:
             return ActivityRecord(int(fields[1]) / 1_000_000_000,
-                fields[0].lower(), int(fields[4]), int(fields[5]),
+                fields[0].lower(), _kernel_dev_to_st_dev(int(fields[4])), int(fields[5]),
                 int(fields[2]), fields[3], int(fields[6]))
         except ValueError:
             return None
