@@ -169,6 +169,7 @@ Milestones are sequential quality gates. Sprint labels indicate order, not calen
 - [ ] Mount instances and subvolumes are navigable under the correct filesystem.
 - [ ] Existing topology navigation and keybindings remain intact.
 - [ ] Unresolved relationships are visible as unresolved, not guessed.
+- [ ] A filesystem with multiple backing devices requires explicit member selection for cross-navigation; no arbitrary first member is chosen.
 
 ### M4 — Subvolume-aware usage explorer
 
