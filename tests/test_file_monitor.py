@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 
-from disk_view.file_monitor import BpftraceObserver, GrowthStore, sample_filesystem
+from disk_view.file_monitor import BpftraceObserver, InMemoryGrowthStore, sample_filesystem
 
 
 class FileGrowthMonitorTests(unittest.TestCase):
@@ -37,9 +37,9 @@ class FileGrowthMonitorTests(unittest.TestCase):
             self.assertTrue(status["truncated"])
             self.assertEqual(len(samples), 2)
 
-    def test_growth_store_reports_positive_and_negative_growth(self):
+    def test_in_memory_growth_reports_positive_and_negative_growth(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = GrowthStore(Path(tmp) / "history.sqlite3")
+            store = InMemoryGrowthStore()
             try:
                 from disk_view.file_monitor import FileIdentity, FileSample
                 ident = FileIdentity(1, 42)
@@ -59,7 +59,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 self.assertEqual(result[0].allocated_bytes_per_second, 16)
                 self.assertEqual(len(store.history(tmp, ident.key)), 2)
             finally:
-                store.close()
+                store.clear()
 
     def test_zero_baseline_does_not_invent_percentage(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -74,7 +74,7 @@ class FileGrowthMonitorTests(unittest.TestCase):
             finally:
                 store.close()
 
-    def test_capacity_forecast_requires_sustained_free_space_decline(self):
+    def test_capacity_forecast_requires_sustained_in_session_free_space_decline(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = GrowthStore(Path(tmp) / "history.sqlite3")
             try:
@@ -89,6 +89,35 @@ class FileGrowthMonitorTests(unittest.TestCase):
                 self.assertAlmostEqual(result["time_to_full_seconds"], 7000 / (1000 / 600))
             finally:
                 store.close()
+
+    def test_history_is_bounded_and_volatile(self):
+        from disk_view.file_monitor import FileIdentity, FileSample
+        store = InMemoryGrowthStore(max_samples_per_file=2, max_total_samples=3)
+        base = time.time()
+        first = FileIdentity(1, 7)
+        second = FileIdentity(1, 8)
+        for offset in range(4):
+            store.record("/root", [
+                FileSample(first, "/root/a", base + offset, offset, offset, offset),
+                FileSample(second, "/root/b", base + offset, offset, offset, offset),
+            ])
+        self.assertLessEqual(
+            sum(len(store.history("/root", key)) for key in (first.key, second.key)), 3
+        )
+        self.assertFalse(hasattr(store, "path"))
+        self.assertFalse(hasattr(store, "_connection"))
+        store.clear()
+        self.assertEqual(store.history("/root", first.key), [])
+
+    def test_monitoring_modules_have_no_sqlite_or_state_directory_path(self):
+        import inspect
+        import disk_view.file_monitor as file_monitor
+        import disk_view.monitoring_tui as monitoring_tui
+        for module in (file_monitor, monitoring_tui):
+            source = inspect.getsource(module)
+            self.assertNotIn("sqlite", source.lower())
+            self.assertNotIn("file-growth.sqlite3", source)
+            self.assertNotIn("XDG_STATE_HOME", source)
 
     def test_bpftrace_parser_preserves_requested_io_semantics(self):
         event = BpftraceObserver.parse_line("WRITE,1000000000,123,python,2049,77,4096")
