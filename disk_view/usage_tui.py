@@ -164,16 +164,17 @@ class UsageScreen(Screen):
         yield Footer()
 
     def on_mount(self):
+        self._configure_layout(self.size.width)
         self._start_scan()
 
     def on_resize(self, event):
-        try:
-            workspace = self.query_one("#usage-workspace", Horizontal)
-            canvas = self.query_one("#usage-map", Static)
-            tree = self.query_one("#usage-tree", Tree)
-        except Exception:
-            return
-        if event.size.width < 80:
+        self._configure_layout(event.size.width)
+
+    def _configure_layout(self, width):
+        workspace = self.query_one("#usage-workspace", Horizontal)
+        canvas = self.query_one("#usage-map", Static)
+        tree = self.query_one("#usage-tree", Tree)
+        if width < 80:
             workspace.styles.layout = "vertical"
             canvas.styles.width = "100%"
             canvas.styles.height = 5
@@ -184,7 +185,7 @@ class UsageScreen(Screen):
             workspace.styles.layout = "horizontal"
             canvas.styles.width = "1fr"
             canvas.styles.height = "1fr"
-            canvas.styles.margin_right = 1
+            canvas.styles.margin = 1
             tree.styles.width = 36
             tree.styles.height = "1fr"
         self.call_after_refresh(self.refresh_treemap)
