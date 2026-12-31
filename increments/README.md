@@ -35,7 +35,7 @@ The authoritative production-readiness programme is [Disk View 1.0 — Golden Pa
 | INC-006 | Restore and extend the visual disk layout | **Active — dedicated visualisation screen restored with free-space graphs; live visual review outstanding** |
 | INC-007 | Terminal-native product polish | **In progress — implementation across all five milestones; 171 tests pass on Python 3.10–3.13; independent review and live-host acceptance outstanding** |
 | INC-008 | Read-only storage analytics | **Active — implementation and 195-test Python 3.10–3.13 CI matrix verified; sustained resource profiling and live-host acceptance pending** |
-| INC-009 | Filesystem identity and subvolume awareness | **Active — canonical cross-view identity and analytics verified; single-sample capacity and stacked-mount scanner hardening passed run 997 (237 tests on Python 3.10–3.13); live-host, terminal review and independent review outstanding** |
+| INC-009 | Filesystem identity and subvolume awareness | **Active — canonical cross-view identity and analytics verified; single-sample capacity and stacked-mount scanner hardening passed run 997; current capacity-status propagation and canonical analytics identity work is in progress and awaits CI; live-host, terminal review and independent review outstanding** |
 
 See the [roadmap](ROADMAP.md), [engineering audit](AUDIT-INC-001-005.md), and individual increment plans in this directory.
 
@@ -63,3 +63,5 @@ All increments, milestones and sprints must follow the [Quality and completeness
 - **Blocked:** waiting on a named dependency.
 - **Complete:** acceptance criteria satisfied and evidence recorded.
 - **Deferred:** intentionally moved out of the current sequence.
+
+The latest INC-009 continuation propagates capacity failure reasons to block-node and partition views, gives every analytics filesystem projection its own canonical identity, and surfaces unavailable-capacity counts/reasons in the aggregate analytics panel. Exact-commit CI is pending.
