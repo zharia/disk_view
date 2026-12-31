@@ -244,14 +244,6 @@ class GrowthStore:
                     "(SELECT id FROM file_samples ORDER BY sampled_at ASC LIMIT ?)",
                     (excess,),
                 )
-            count = self._connection.execute("SELECT COUNT(*) FROM file_samples").fetchone()[0]
-            excess = count - self.max_total_samples
-            if excess > 0:
-                self._connection.execute(
-                    "DELETE FROM file_samples WHERE id IN "
-                    "(SELECT id FROM file_samples ORDER BY sampled_at ASC LIMIT ?)",
-                    (excess,),
-                )
 
 
     def growth(self, root: str, *, window_seconds: float = 3600,
