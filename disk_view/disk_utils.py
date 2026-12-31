@@ -451,7 +451,6 @@ class DeviceManager:
         # mutating any StorageNode. Otherwise the first mount encountered can
         # lend its UUID to an unlabelled source that another mount identifies
         # as a different filesystem.
-        identities_by_source = {}
         node_mount_identities = {}
         for mount in mounts:
             identity = mount.filesystem_identity or (
@@ -463,7 +462,6 @@ class DeviceManager:
                 clean = source.split("[", 1)[0]
                 if not clean:
                     continue
-                identities_by_source.setdefault(clean, set()).add(identity)
                 matched = by_path.get(clean) or by_name.get(clean)
                 if matched is not None:
                     node_mount_identities.setdefault(matched.id, set()).add(identity)
