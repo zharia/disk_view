@@ -146,6 +146,10 @@ class FileMonitorScreen(Screen):
         if status["complete"] and not status["truncated"] and not status["issues"]:
             with self._activity_lock:
                 self._monitored_identities = set(paths)
+                self._activity = {
+                    key: value for key, value in self._activity.items()
+                    if f"{key[0]}:{key[1]}" in self._monitored_identities
+                }
         while len(self._known_paths) > 100_000:
             self._known_paths.pop(next(iter(self._known_paths)))
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
