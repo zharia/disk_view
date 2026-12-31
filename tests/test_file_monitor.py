@@ -111,6 +111,10 @@ class FileGrowthMonitorTests(unittest.TestCase):
         )
         self.assertFalse(hasattr(store, "path"))
         self.assertFalse(hasattr(store, "_connection"))
+        store.set_max_total_samples(2)
+        self.assertLessEqual(
+            sum(len(store.history("/root", key)) for key in (first.key, second.key)), 2
+        )
         store.clear()
         self.assertEqual(store.history("/root", first.key), [])
 
