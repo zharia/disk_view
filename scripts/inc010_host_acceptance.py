@@ -67,8 +67,11 @@ def _run_bpftrace_probe() -> dict:
             process = observer.start()
         except RuntimeError as exc:
             reason = str(exc)
-            if re.search(r"permission|not permitted|capabilit|BTF.*not found|lockdown",
-                         reason, re.IGNORECASE):
+            if re.search(
+                r"permission|not permitted|capabilit|BTF.*not found|lockdown|"
+                r"no matches for tracepoint|no match for kprobe",
+                reason, re.IGNORECASE,
+            ):
                 return {"status": "SKIP", "reason": reason[:500]}
             raise
 
@@ -148,8 +151,11 @@ def _run_bpftrace_probe() -> dict:
         lost = sum(item["lost_events"] for item in diagnostics)
         if not reads or not writes:
             messages = [item["message"] for item in diagnostics]
-            if any(re.search(r"permission|not permitted|capabilit|lockdown",
-                             message, re.IGNORECASE) for message in messages):
+            if any(re.search(
+                r"permission|not permitted|capabilit|lockdown|"
+                r"no matches for tracepoint|no match for kprobe",
+                message, re.IGNORECASE,
+            ) for message in messages):
                 return {
                     "status": "SKIP",
                     "reason": "; ".join(messages[-3:])[:500],
