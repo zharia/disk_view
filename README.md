@@ -295,3 +295,7 @@ You can also launch it as a Python module with `python -m disk_view`. After inst
 - [Security policy](SECURITY.md) explains private vulnerability reporting and the scope of automated dependency auditing.
 - [Contributor guide](docs/CONTRIBUTING.md) describes the development environment, test commands and storage-safety requirements.
 - [1.0 Golden Path](docs/RELEASE-1.0-PLAN.md) is the authoritative statement of release gates and current acceptance status.
+
+## Licence status
+
+No licence is currently declared. This repository is a fork of [Pratham-Chauhan/disk_view](https://github.com/Pratham-Chauhan/disk_view); neither repository currently contains a LICENSE file or licence metadata. Do not assume that redistribution or reuse rights have been granted. A licence will be added only after copyright ownership and any required upstream/contributor permissions are confirmed. See the [1.0 release plan](docs/RELEASE-1.0-PLAN.md).
