@@ -181,7 +181,7 @@ class HelpScreen(Screen):
                 "FILESYSTEM NAVIGATOR\n"
                 "  j / k / arrows  Select filesystem, subvolume and mount instances\n"
                 "  u              Scan selected mounted root; choose a mount when ambiguous\n"
-                "  b              Return to a linked backing block node\n"
+                "  b              Return to selected backing node (choose member if multi-device)\n"
                 "  r              Return to topology and refresh inventory\n"
                 "USAGE SCREEN\n"
                 "  Treemap        Nested rectangles sized by allocated bytes\n"
