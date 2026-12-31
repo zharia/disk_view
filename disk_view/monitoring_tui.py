@@ -21,6 +21,7 @@ class FileMonitorScreen(Screen):
         Binding("escape", "app.pop_screen", "Back"),
         Binding("q", "app.pop_screen", "Back"),
         Binding("s", "sample_now", "Sample now"),
+        Binding("c", "cancel_sample", "Cancel sample"),
         Binding("p", "toggle_sampling", "Pause/resume"),
         Binding("a", "toggle_activity", "Toggle VFS activity"),
     ]
@@ -38,6 +39,7 @@ class FileMonitorScreen(Screen):
         self._timer = None
         self._sampling = True
         self._sample_worker = None
+        self._sample_cancel = threading.Event()
         self._observer = None
         self._observer_worker = None
         self._activity_lock = threading.Lock()
@@ -51,7 +53,7 @@ class FileMonitorScreen(Screen):
         yield Static("No samples yet.", id="file-monitor-growth")
         yield Static("VFS activity observer is off.", id="file-monitor-activity")
         yield Static(
-            "s sample now  ·  p pause/resume  ·  a start/stop VFS observation  ·  q back",
+            "s sample now  ·  c cancel sample  ·  p pause/resume  ·  a VFS observer  ·  q back",
             id="file-monitor-controls",
         )
         yield Footer()
@@ -63,6 +65,7 @@ class FileMonitorScreen(Screen):
         self.action_sample_now()
 
     def on_unmount(self):
+        self._sample_cancel.set()
         if self._timer:
             self._timer.stop()
         self._stop_observer()
@@ -72,6 +75,7 @@ class FileMonitorScreen(Screen):
             self._sample_worker is not None and not self._sample_worker.is_finished
         ):
             return
+        self._sample_cancel = threading.Event()
         self.query_one("#file-monitor-status", Static).update("Sampling file metadata…")
         self._sample_worker = self.run_worker(
             self._sample_and_record, thread=True, exclusive=False
@@ -79,7 +83,9 @@ class FileMonitorScreen(Screen):
 
     def _sample_and_record(self):
         try:
-            samples, status = sample_filesystem(self.root, max_files=self.max_files)
+            samples, status = sample_filesystem(
+                self.root, max_files=self.max_files, cancel_event=self._sample_cancel
+            )
             store = GrowthStore(self._store_path)
             forecast = {"available": False, "reason": "inventory is incomplete"}
             try:
@@ -149,6 +155,10 @@ class FileMonitorScreen(Screen):
         if status["cancelled"]:
             lines.append("Sampling cancelled — inventory is incomplete.")
         self.query_one("#file-monitor-growth", Static).update("\n".join(lines))
+
+    def action_cancel_sample(self):
+        self._sample_cancel.set()
+        self.query_one("#file-monitor-status", Static).update("Cancellation requested…")
 
     def action_toggle_sampling(self):
         self._sampling = not self._sampling
