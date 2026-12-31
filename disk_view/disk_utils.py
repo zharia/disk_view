@@ -437,28 +437,64 @@ class DeviceManager:
         return nodes
 
     def _reconcile_mounts(self, nodes, mounts):
+        """Enrich mount and block records without resolving contradictory source aliases."""
         by_path, by_uuid, by_name = {}, {}, {}
         for node in nodes.values():
             if node.path:
                 by_path[node.path] = node
             if node.filesystem_uuid:
-                by_uuid.setdefault(node.filesystem_uuid.lower(), []).append(node)
+                by_uuid.setdefault(node.filesystem_uuid.casefold(), []).append(node)
             by_name[node.name] = node
             by_name[node.kernel_name] = node
+
+        # Build identity evidence across the complete mount snapshot before
+        # mutating any StorageNode. Otherwise the first mount encountered can
+        # lend its UUID to an unlabelled source that another mount identifies
+        # as a different filesystem.
+        identities_by_source = {}
+        for mount in mounts:
+            identity = mount.filesystem_identity or (
+                "uuid:" + mount.uuid.casefold() if mount.uuid else ""
+            )
+            if not identity:
+                continue
+            for source in mount.sources or ([mount.source] if mount.source else []):
+                clean = source.split("[", 1)[0]
+                if clean:
+                    identities_by_source.setdefault(clean, set()).add(identity)
+
         for mount in mounts:
             candidates = mount.sources or ([mount.source] if mount.source else [])
             matched_nodes = {}
+            ambiguous_sources = set()
             for source in candidates:
                 clean = source.split("[", 1)[0]
+                if not clean:
+                    continue
+                source_identities = identities_by_source.get(clean, set())
                 matched = by_path.get(clean) or by_name.get(clean)
-                if matched is None and clean.startswith("UUID="):
-                    for candidate in by_uuid.get(clean[5:].lower(), []):
+                if matched is not None:
+                    if len(source_identities) > 1 and not matched.filesystem_uuid:
+                        ambiguous_sources.add(clean)
+                    else:
+                        matched_nodes[matched.id] = matched
+                elif clean.startswith("UUID="):
+                    for candidate in by_uuid.get(clean[5:].casefold(), []):
                         matched_nodes[candidate.id] = candidate
-                elif matched is not None:
-                    matched_nodes[matched.id] = matched
+
+            # UUID-based matching is independent, explicit evidence. It may
+            # still identify members even when a source alias is ambiguous.
             if mount.uuid:
-                for candidate in by_uuid.get(mount.uuid.lower(), []):
+                for candidate in by_uuid.get(mount.uuid.casefold(), []):
                     matched_nodes[candidate.id] = candidate
+
+            if ambiguous_sources:
+                self._warnings.append(
+                    f"Ambiguous mount source for {mount.target}: source aliases "
+                    f"assert multiple filesystem identities; no block-node relationship "
+                    f"was inferred from {', '.join(sorted(ambiguous_sources))}."
+                )
+
             for matched in matched_nodes.values():
                 if mount.uuid and matched.filesystem_uuid and (
                     mount.uuid.casefold() != matched.filesystem_uuid.casefold()
@@ -472,18 +508,22 @@ class DeviceManager:
                 if not mount.uuid:
                     mount.uuid = matched.filesystem_uuid
                 elif not matched.filesystem_uuid:
-                    # The mount table can provide canonical identity when blkid/lsblk
-                    # enrichment is incomplete, but never overwrite conflicting evidence.
+                    # Only enrich a block node where its source identity is
+                    # unambiguous across the complete mount snapshot.
                     matched.filesystem_uuid = mount.uuid
                     matched.filesystem_uuid_source = "findmnt"
                 if mount.target not in matched.mount_points:
                     matched.mount_points.append(mount.target)
                 if matched.filesystem_type == "unknown":
                     matched.filesystem_type = mount.filesystem_type.lower()
+
             if mount.uuid:
-                mount.filesystem_identity = "uuid:" + mount.uuid.lower()
+                mount.filesystem_identity = "uuid:" + mount.uuid.casefold()
             elif matched_nodes:
-                identities = {node.filesystem_uuid.lower() for node in matched_nodes.values() if node.filesystem_uuid}
+                identities = {
+                    node.filesystem_uuid.casefold()
+                    for node in matched_nodes.values() if node.filesystem_uuid
+                }
                 if len(identities) == 1:
                     mount.uuid = next(iter(identities))
                     mount.filesystem_identity = "uuid:" + mount.uuid
