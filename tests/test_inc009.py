@@ -351,10 +351,10 @@ class FilesystemNavigatorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_path_scan_refuses_stacked_mounts_from_different_filesystems(self):
         first = FilesystemInfo(
-            identity="uuid:first", uuid="first", filesystem_type="btrfs",
+            identity="uuid:first", uuid="first", filesystem_type="ext4",
             mounts=[MountInstance(
-                source="/dev/sda2", target="/mnt/shared", filesystem_type="btrfs",
-                uuid="first", subvolume_id=5, mount_id=10,
+                source="/dev/sda2", target="/mnt/shared", filesystem_type="ext4",
+                uuid="first", mount_id=10,
             )],
         )
         second = FilesystemInfo(
