@@ -1,4 +1,4 @@
-"""Per-file growth history and optional Linux VFS activity observation.
+"""Volatile per-file growth history and optional Linux VFS activity observation.
 
 Growth sampling is read-only and does not require elevated privileges beyond
 ordinary traversal permissions. Activity observation is optional and uses
@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 import shutil
 from statistics import median
-import sqlite3
 import subprocess
 import threading
 import time
@@ -139,194 +138,160 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
     }
 
 
-class GrowthStore:
-    """Bounded SQLite history for file samples; writes only when explicitly used."""
+class InMemoryGrowthStore:
+    """Bounded, process-local monitoring history. Never reads or writes storage."""
 
-    def __init__(self, path: str | os.PathLike, *, max_samples_per_file: int = 288,
-                 max_total_samples: int = 1_000_000):
+    def __init__(self, *, max_samples_per_file: int = 288,
+                 max_total_samples: int = 100_000, max_roots: int = 16):
         if isinstance(max_samples_per_file, bool) or max_samples_per_file < 2:
             raise ValueError("max_samples_per_file must be at least 2")
-        self.path = os.fspath(path)
         if isinstance(max_total_samples, bool) or max_total_samples < 2:
             raise ValueError("max_total_samples must be at least 2")
+        if isinstance(max_roots, bool) or max_roots < 1:
+            raise ValueError("max_roots must be positive")
         self.max_samples_per_file = int(max_samples_per_file)
         self.max_total_samples = int(max_total_samples)
+        self.max_roots = int(max_roots)
         self._lock = threading.RLock()
-        os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
-        self._connection = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
-        try:
-            os.chmod(self.path, 0o600)
-        except OSError:
-            pass
-        self._connection.execute("PRAGMA journal_mode=WAL")
-        self._connection.execute("PRAGMA foreign_keys=ON")
-        self._connection.executescript("""
-            CREATE TABLE IF NOT EXISTS file_samples (
-                id INTEGER PRIMARY KEY,
-                root TEXT NOT NULL,
-                identity TEXT NOT NULL,
-                path TEXT NOT NULL,
-                sampled_at REAL NOT NULL,
-                apparent_bytes INTEGER NOT NULL,
-                allocated_bytes INTEGER NOT NULL,
-                mtime_ns INTEGER NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_file_samples_identity_time
-                ON file_samples(root, identity, sampled_at);
-            CREATE INDEX IF NOT EXISTS idx_file_samples_root_time
-                ON file_samples(root, sampled_at);
-            CREATE TABLE IF NOT EXISTS capacity_samples (
-                id INTEGER PRIMARY KEY,
-                root TEXT NOT NULL,
-                sampled_at REAL NOT NULL,
-                total_bytes INTEGER NOT NULL,
-                used_bytes INTEGER NOT NULL,
-                free_bytes INTEGER NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_capacity_root_time
-                ON capacity_samples(root, sampled_at);
-            PRAGMA user_version=2;
-        """)
-        self._connection.commit()
+        self._files: dict[str, dict[str, list[FileSample]]] = {}
+        self._capacity: dict[str, list[tuple[float, int, int, int]]] = {}
 
-    def close(self):
-        self._connection.close()
-
-    def record(self, root: str, samples: Iterable[FileSample], *, retention_days: int = 30,
-               capacity: tuple[int, int, int] | None = None, sampled_at: float | None = None):
-        if retention_days < 1:
-            raise ValueError("retention_days must be positive")
-        now = time.time()
-        sampled_at = now if sampled_at is None else sampled_at
-        rows = [(root, item.identity.key, item.path, item.sampled_at,
-                 item.apparent_bytes, item.allocated_bytes, item.mtime_ns)
-                for item in samples]
-        with self._lock, self._connection:
-            self._connection.executemany(
-                """INSERT INTO file_samples
-                (root,identity,path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns)
-                VALUES (?,?,?,?,?,?,?)""", rows)
-            self._connection.execute(
-                "DELETE FROM file_samples WHERE root=? AND sampled_at < ?",
-                (root, now - retention_days * 86400))
-            self._connection.execute(
-                "DELETE FROM capacity_samples WHERE root=? AND sampled_at < ?",
-                (root, now - retention_days * 86400),
-            )
+    def record(self, root: str, samples: Iterable[FileSample], *,
+               capacity: tuple[int, int, int] | None = None,
+               sampled_at: float | None = None):
+        now = time.time() if sampled_at is None else sampled_at
+        with self._lock:
+            if root not in self._files and len(self._files) >= self.max_roots:
+                oldest = min(
+                    self._files,
+                    key=lambda key: max(
+                        (point.sampled_at for values in self._files[key].values()
+                         for point in values), default=0.0
+                    ),
+                )
+                del self._files[oldest]
+                self._capacity.pop(oldest, None)
+            root_files = self._files.setdefault(root, {})
+            for item in samples:
+                history = root_files.setdefault(item.identity.key, [])
+                history.append(item)
+                if len(history) > self.max_samples_per_file:
+                    del history[:-self.max_samples_per_file]
             if capacity is not None:
-                total, used, free = capacity
-                self._connection.execute(
-                    """INSERT INTO capacity_samples
-                    (root,sampled_at,total_bytes,used_bytes,free_bytes)
-                    VALUES (?,?,?,?,?)""",
-                    (root, sampled_at, total, used, free),
-                )
-                self._connection.execute(
-                    """DELETE FROM capacity_samples WHERE id IN (
-                        SELECT id FROM capacity_samples WHERE root=?
-                        ORDER BY sampled_at DESC LIMIT -1 OFFSET 288
-                    )""", (root,),
-                )
-            self._connection.execute("""
-                DELETE FROM file_samples WHERE id IN (
-                    SELECT id FROM (
-                        SELECT id, ROW_NUMBER() OVER (
-                            PARTITION BY root, identity ORDER BY sampled_at DESC
-                        ) AS rank FROM file_samples WHERE root=?
-                    ) WHERE rank > ?
-                )
-            """, (root, self.max_samples_per_file))
-            count = self._connection.execute("SELECT COUNT(*) FROM file_samples").fetchone()[0]
-            excess = count - self.max_total_samples
-            if excess > 0:
-                self._connection.execute(
-                    "DELETE FROM file_samples WHERE id IN "
-                    "(SELECT id FROM file_samples ORDER BY sampled_at ASC LIMIT ?)",
-                    (excess,),
-                )
+                total, used, available = capacity
+                history = self._capacity.setdefault(root, [])
+                history.append((now, total, used, available))
+                if len(history) > 288:
+                    del history[:-288]
+            self._enforce_global_limit()
 
+    def _enforce_global_limit(self):
+        total = sum(len(history) for files in self._files.values()
+                    for history in files.values())
+        while total > self.max_total_samples:
+            oldest_root = oldest_identity = None
+            oldest_time = float("inf")
+            for root, files in self._files.items():
+                for identity, history in files.items():
+                    if history and history[0].sampled_at < oldest_time:
+                        oldest_root, oldest_identity = root, identity
+                        oldest_time = history[0].sampled_at
+            if oldest_root is None:
+                break
+            history = self._files[oldest_root][oldest_identity]
+            history.pop(0)
+            total -= 1
+            if not history:
+                del self._files[oldest_root][oldest_identity]
 
     def growth(self, root: str, *, window_seconds: float = 3600,
                limit: int = 50) -> list[GrowthRecord]:
         if window_seconds <= 0 or limit < 1:
             raise ValueError("window_seconds and limit must be positive")
         with self._lock:
-            rows = self._connection.execute(
-                """SELECT identity, path, sampled_at, apparent_bytes, allocated_bytes
-                   FROM file_samples WHERE root=? ORDER BY identity, sampled_at""",
-                (root,),
-            ).fetchall()
-        grouped: dict[str, list[tuple[str, float, int, int]]] = {}
-        for identity, path, timestamp, size, allocated in rows:
-            grouped.setdefault(identity, []).append((path, timestamp, size, allocated))
+            grouped = {identity: list(points)
+                       for identity, points in self._files.get(root, {}).items()}
         output = []
         for identity, points in grouped.items():
-            latest_path, latest_time, latest_size, latest_allocated = points[-1]
-            eligible = [p for p in points if latest_time - p[1] <= window_seconds]
-            eligible = list({point[1]: point for point in eligible}.values())
-            eligible.sort(key=lambda point: point[1])
+            points.sort(key=lambda item: item.sampled_at)
+            latest = points[-1]
+            eligible = [p for p in points
+                        if latest.sampled_at - p.sampled_at <= window_seconds]
             if len(eligible) < 2:
                 continue
-            first_size, first_allocated, first_time = eligible[0][2], eligible[0][3], eligible[0][1]
-            elapsed = latest_time - first_time
+            first = eligible[0]
+            elapsed = latest.sampled_at - first.sampled_at
             if elapsed <= 0:
                 continue
-            delta = latest_size - first_size
-            allocated_delta = latest_allocated - first_allocated
+            delta = latest.apparent_bytes - first.apparent_bytes
+            allocated_delta = latest.allocated_bytes - first.allocated_bytes
             rate = delta / elapsed
             allocated_rate = allocated_delta / elapsed
-            percentage = delta * 100 / first_size if first_size > 0 else None
+            percentage = (delta * 100 / first.apparent_bytes
+                          if first.apparent_bytes > 0 else None)
             acceleration = None
             if len(eligible) >= 3:
                 midpoint = len(eligible) // 2
-                a, b, d = eligible[0], eligible[midpoint], eligible[-1]
-                first_rate = (b[2] - a[2]) / (b[1] - a[1]) if b[1] > a[1] else None
-                second_rate = (d[2] - b[2]) / (d[1] - b[1]) if d[1] > b[1] else None
+                first_point, middle_point, last_point = (
+                    eligible[0], eligible[midpoint], eligible[-1]
+                )
+                first_rate = (
+                    (middle_point.apparent_bytes - first_point.apparent_bytes) /
+                    (middle_point.sampled_at - first_point.sampled_at)
+                    if middle_point.sampled_at > first_point.sampled_at else None
+                )
+                second_rate = (
+                    (last_point.apparent_bytes - middle_point.apparent_bytes) /
+                    (last_point.sampled_at - middle_point.sampled_at)
+                    if last_point.sampled_at > middle_point.sampled_at else None
+                )
                 if first_rate is not None and second_rate is not None:
-                    acceleration = (second_rate - first_rate) / max(1.0, (d[1] - a[1]) / 2)
-            output.append(GrowthRecord(identity, latest_path, first_size,
-                latest_size, delta, rate, percentage, acceleration, elapsed,
-                allocated_delta, allocated_rate))
-        return sorted(output, key=lambda item: item.bytes_per_second, reverse=True)[:limit]
+                    acceleration = (second_rate - first_rate) / max(
+                        1.0, (last_point.sampled_at - first_point.sampled_at) / 2
+                    )
+            output.append(GrowthRecord(
+                identity, latest.path, first.apparent_bytes, latest.apparent_bytes,
+                delta, rate, percentage, acceleration, elapsed,
+                allocated_delta, allocated_rate,
+            ))
+        return sorted(output, key=lambda item: item.bytes_per_second,
+                      reverse=True)[:limit]
 
     def history(self, root: str, identity: str) -> list[dict]:
         with self._lock:
-            rows = self._connection.execute("""
-                SELECT path,sampled_at,apparent_bytes,allocated_bytes,mtime_ns
-                FROM file_samples WHERE root=? AND identity=? ORDER BY sampled_at
-            """, (root, identity)).fetchall()
-        return [dict(path=r[0], timestamp=r[1], apparent_bytes=r[2],
-                     allocated_bytes=r[3], mtime_ns=r[4]) for r in rows]
+            points = list(self._files.get(root, {}).get(identity, []))
+        return [dict(path=p.path, timestamp=p.sampled_at,
+                     apparent_bytes=p.apparent_bytes,
+                     allocated_bytes=p.allocated_bytes, mtime_ns=p.mtime_ns)
+                for p in points]
 
     def capacity_forecast(self, root: str, *, window_seconds: float = 86400) -> dict:
-        """Forecast filesystem exhaustion from sustained free-space decline."""
         if window_seconds <= 0:
             raise ValueError("window_seconds must be positive")
         with self._lock:
-            rows = self._connection.execute(
-                """SELECT sampled_at,total_bytes,used_bytes,free_bytes
-                   FROM capacity_samples WHERE root=? ORDER BY sampled_at""",
-                (root,),
-            ).fetchall()
+            rows = list(self._capacity.get(root, []))
         if len(rows) < 3:
-            return {"available": False, "reason": "at least three capacity samples are required"}
+            return {"available": False,
+                    "reason": "at least three in-session capacity samples are required"}
         latest = rows[-1]
         eligible = [row for row in rows if latest[0] - row[0] <= window_seconds]
         if len(eligible) < 3:
-            return {"available": False, "reason": "insufficient samples in the selected window"}
+            return {"available": False,
+                    "reason": "insufficient in-session samples in the selected window"}
         if any(row[1] != latest[1] for row in eligible):
-            return {"available": False, "reason": "filesystem capacity changed during observation"}
-        rates = [
-            (first[3] - last[3]) / (last[0] - first[0])
-            for first, last in zip(eligible, eligible[1:])
-            if last[0] > first[0]
-        ]
+            return {"available": False,
+                    "reason": "filesystem capacity changed during observation"}
+        rates = [(first[3] - last[3]) / (last[0] - first[0])
+                 for first, last in zip(eligible, eligible[1:])
+                 if last[0] > first[0]]
         rate = median(rates) if rates else 0
         duration = latest[0] - eligible[0][0]
         if rate <= 0:
-            return {"available": False, "reason": "no sustained decline in available space"}
+            return {"available": False,
+                    "reason": "no sustained decline in available space"}
         if duration < 900:
-            return {"available": False, "reason": "at least 15 minutes of sustained observations are required"}
+            return {"available": False,
+                    "reason": "at least 15 minutes of in-session observations are required"}
         quality = "high" if duration >= 3600 and len(eligible) >= 6 else "medium"
         return {
             "available": True, "free_bytes": latest[3],
@@ -336,12 +301,11 @@ class GrowthStore:
             "window_seconds": duration,
         }
 
-    def prune(self, *, retention_days: int = 30):
-        if retention_days < 1:
-            raise ValueError("retention_days must be positive")
-        with self._lock, self._connection:
-            self._connection.execute("DELETE FROM file_samples WHERE sampled_at < ?",
-                                     (time.time() - retention_days * 86400,))
+    def clear(self):
+        """Discard all volatile monitoring history."""
+        with self._lock:
+            self._files.clear()
+            self._capacity.clear()
 
 
 class BpftraceObserver:
