@@ -217,13 +217,6 @@ def _run_btrfs_probe() -> dict:
             (nested / "must-not-appear.bin").write_bytes(b"nested")
 
             mounted_child.mkdir()
-            second = mountpoint / "mounted-subvolume"
-            child = subprocess.run(
-                ["btrfs", "subvolume", "create", str(second)],
-                capture_output=True, text=True, timeout=15, check=False,
-            )
-            if child.returncode:
-                raise RuntimeError(f"mounted subvolume creation failed: {child.stderr[-300:]}")
             source = subprocess.run(
                 ["findmnt", "-n", "-o", "SOURCE", "--target", str(mountpoint)],
                 capture_output=True, text=True, timeout=5, check=False,
@@ -232,7 +225,7 @@ def _run_btrfs_probe() -> dict:
                 raise RuntimeError("findmnt could not resolve the Btrfs loop device")
             device = source.stdout.strip().split("[", 1)[0]
             child_mount = subprocess.run(
-                ["mount", "-o", "subvol=mounted-subvolume", device, str(mounted_child)],
+                ["mount", "-o", "subvol=nested-subvolume", device, str(mounted_child)],
                 capture_output=True, text=True, timeout=15, check=False,
             )
             if child_mount.returncode:
@@ -243,7 +236,8 @@ def _run_btrfs_probe() -> dict:
             else:
                 child_mounted = True
                 (mounted_child / "mounted-must-not-appear.bin").write_bytes(b"mounted")
-                child_mount_status = "PASS"
+                same_device = os.stat(mountpoint).st_dev == os.stat(mounted_child).st_dev
+                child_mount_status = "PASS (same device)" if same_device else "PASS (different device)"
 
             samples, status = sample_filesystem(mountpoint)
             names = {Path(item.path).name for item in samples}
