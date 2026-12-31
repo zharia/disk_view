@@ -240,6 +240,9 @@ def _run_btrfs_probe() -> dict:
 
         mounted = False
         child_mounted = False
+        sibling_mounted = False
+        sibling_mount = base / "sibling"
+        sibling_mount.mkdir()
         try:
             mount = subprocess.run(
                 ["mount", "-o", "loop", str(image), str(mountpoint)],
@@ -260,24 +263,33 @@ def _run_btrfs_probe() -> dict:
                 raise RuntimeError(f"nested subvolume creation failed: {child.stderr[-300:]}")
             (nested / "must-not-appear.bin").write_bytes(b"nested")
 
-            ordinary = mountpoint / "ordinary-directory"
-            ordinary.mkdir()
-            (ordinary / "ordinary-mount-hidden.bin").write_bytes(b"ordinary")
             mounted_child.mkdir()
-            child_mount = subprocess.run(
-                ["mount", "--bind", str(ordinary), str(mounted_child)],
+            sibling_bind = subprocess.run(
+                ["mount", "--bind", str(mountpoint), str(sibling_mount)],
                 capture_output=True, text=True, timeout=15, check=False,
             )
-            if child_mount.returncode:
-                # A second mount may be restricted by the runner. The unmounted
-                # subvolume boundary is still tested; report the limitation.
+            if sibling_bind.returncode:
                 mounted_child.rmdir()
-                child_mount_status = f"SKIP: {child_mount.stderr[-250:]}"
+                child_mount_status = f"SKIP: sibling bind mount unavailable: {sibling_bind.stderr[-200:]}"
             else:
-                child_mounted = True
-                (mounted_child / "mounted-must-not-appear.bin").write_bytes(b"mounted")
-                same_device = os.stat(mountpoint).st_dev == os.stat(mounted_child).st_dev
-                child_mount_status = "PASS (same device)" if same_device else "PASS (different device)"
+                sibling_mounted = True
+                ordinary = sibling_mount / "ordinary-directory"
+                ordinary.mkdir()
+                (ordinary / "ordinary-mount-hidden.bin").write_bytes(b"ordinary")
+                child_mount = subprocess.run(
+                    ["mount", "--bind", str(ordinary), str(mounted_child)],
+                    capture_output=True, text=True, timeout=15, check=False,
+                )
+                if child_mount.returncode:
+                    mounted_child.rmdir()
+                    child_mount_status = f"SKIP: nested bind mount unavailable: {child_mount.stderr[-200:]}"
+                else:
+                    child_mounted = True
+                    (mounted_child / "mounted-must-not-appear.bin").write_bytes(b"mounted")
+                    same_device = os.stat(mountpoint).st_dev == os.stat(mounted_child).st_dev
+                    if not same_device:
+                        raise RuntimeError("nested bind mount did not retain the selected filesystem device")
+                    child_mount_status = "PASS (same device)"
 
             root_type = _filesystem_type_for_path(mountpoint)
             nested_inode = nested.stat().st_ino
@@ -306,6 +318,8 @@ def _run_btrfs_probe() -> dict:
         finally:
             if child_mounted:
                 subprocess.run(["umount", str(mounted_child)], check=False, timeout=15)
+            if sibling_mounted:
+                subprocess.run(["umount", str(sibling_mount)], check=False, timeout=15)
             if mounted:
                 subprocess.run(["umount", str(mountpoint)], check=False, timeout=15)
 
