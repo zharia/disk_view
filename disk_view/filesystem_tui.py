@@ -116,7 +116,15 @@ class FilesystemScreen(Screen):
                 title="Filesystem usage", severity="warning",
             )
             return
-        self.app.push_screen(UsageScreen(target))
+        metadata = {
+            mount.target: {
+                "uuid": mount.uuid or data["filesystem"].uuid,
+                "filesystem_identity": mount.filesystem_identity or data["filesystem"].identity,
+                "subvolume_id": mount.subvolume_id,
+            }
+            for mount in data["filesystem"].mounts
+        }
+        self.app.push_screen(UsageScreen(target, metadata))
 
     def action_backing_device(self):
         node = self.query_one("#filesystem-tree", Tree).cursor_node
