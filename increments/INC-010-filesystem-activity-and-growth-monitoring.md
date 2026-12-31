@@ -1,6 +1,6 @@
 # INC-010 — Filesystem Activity and Growth Monitoring
 
-**Status:** Active — initial implementation landed; host validation and remaining acceptance work are outstanding  
+**Status:** Active — implementation and exact-commit CI delivered; live-host validation and remaining operational acceptance are outstanding  
 **Depends on:** INC-004 (filesystem usage analysis), INC-008 (read-only storage analytics), INC-009 (filesystem identity and subvolume awareness)  
 **Priority:** Observability, capacity intelligence and operational diagnosis  
 **Scope owner:** Filesystem monitoring and analytics
@@ -350,7 +350,7 @@ The screen remains useful when eBPF is unavailable: growth analytics and histori
 
 ### Acceptance still outstanding
 
-- [ ] Run the new test suite and static checks on the exact implementation commit across Python 3.10–3.13; resolve every failure.
+- [x] Exact-commit CI run 1150 passed all 259 tests on Python 3.10–3.13, plus compilation, Ruff static checks, distribution build/package smoke tests and dependency audit. Run: https://github.com/zharia/disk_view/actions/runs/53039389444 (commit `e9d687310ff3411c7eaa84f65ef67a29449c79e8`).
 - [ ] Validate bpftrace script compilation and live attribution on a real supported Linux host, including actual permissions, kernel tracepoint availability and event loss.
 - [ ] Compare VFS requested-byte counters against controlled buffered, direct-I/O and mmap workloads; document known gaps.
 - [ ] Verify device/inode identity behaviour under rename, replacement and inode reuse. Current identity is best-effort device+inode; inode generation is not yet collected.
