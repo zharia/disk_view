@@ -378,7 +378,7 @@ This order separates the broadly available, low-privilege growth capability from
 
 - [ ] Obtain an independent source review; the increment's completion rule explicitly requires it.
 - [ ] Perform manual visual review on the target node/terminal. Automated wide/narrow layout and worker-lifecycle tests pass, but they do not replace human visual inspection.
-- [ ] Run the host acceptance script on the target node and at least one additional supported kernel/distribution. GitHub-hosted Linux acceptance is evidence, not a claim that the user's node has identical capabilities.
+- [ ] Run the host acceptance script on the target node. A dedicated CI host matrix has been added for Ubuntu 22.04 and 24.04 to broaden kernel/userspace coverage; its exact-head result is pending and does not substitute for target-node acceptance.
 - [ ] Characterise performance across repeated runs on representative large filesystems and additional supported kernels. The current five-run measurements cover one CI host and a controlled 10,000-file tree.
 - [ ] Inode reuse remains best-effort: device+inode cannot prove continuity after an inode number is recycled. A generation identifier is not yet collected.
 
