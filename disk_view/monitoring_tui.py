@@ -58,6 +58,7 @@ class FileMonitorScreen(Screen):
         self._observer_worker = None
         self._activity_lock = threading.Lock()
         self._activity = {}
+        self._monitored_identities = set()
         self._activity_dropped = 0
         self._growth_alert_bytes_per_second = 100 * 1024 * 1024 / 3600
         self._activity_alert_bytes_per_second = 50 * 1024 * 1024
@@ -142,6 +143,9 @@ class FileMonitorScreen(Screen):
 
     def _show_sample(self, status, count, growth, paths, forecast):
         self._known_paths.update(paths)
+        if status["complete"] and not status["truncated"] and not status["issues"]:
+            with self._activity_lock:
+                self._monitored_identities = set(paths)
         while len(self._known_paths) > 100_000:
             self._known_paths.pop(next(iter(self._known_paths)))
         state = "COMPLETE" if status["complete"] and not status["truncated"] else "PARTIAL"
@@ -256,6 +260,7 @@ class FileMonitorScreen(Screen):
             self._store.clear()
         with self._activity_lock:
             self._activity.clear()
+            self._monitored_identities.clear()
             self._activity_dropped = 0
         self._known_paths.clear()
         self.query_one("#file-monitor-growth", Static).update(
@@ -315,8 +320,8 @@ class FileMonitorScreen(Screen):
             )
             return
         self.query_one("#file-monitor-activity", Static).update(
-            "VFS observer active: requested VFS read/write bytes by file identity and process. "
-            "Not physical I/O; attribution may be incomplete."
+            "VFS observer active: requested VFS bytes for files in the selected root, by process. "
+            "New files appear after a complete sample; not physical I/O."
         )
         self._observer_worker = self.run_worker(
             lambda: self._read_activity(process), thread=True, exclusive=False
@@ -329,6 +334,8 @@ class FileMonitorScreen(Screen):
                 continue
             key = (event.device, event.inode, event.operation, event.pid, event.comm)
             with self._activity_lock:
+                if f"{event.device}:{event.inode}" not in self._monitored_identities:
+                    continue
                 if key not in self._activity and len(self._activity) >= 2048:
                     self._activity_dropped += 1
                     continue
