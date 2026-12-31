@@ -495,7 +495,7 @@ class DeviceManager:
         """Build filesystem records by canonical UUID, retaining all mount/member edges."""
         filesystems = {}
         node_filesystems = {}
-        mount_identity_by_source = {}
+        mount_identities_by_source = {}
         for mount in mounts:
             mount_identity = mount.filesystem_identity or (
                 "uuid:" + mount.uuid.lower() if mount.uuid else ""
@@ -505,7 +505,7 @@ class DeviceManager:
             for source in mount.sources or ([mount.source] if mount.source else []):
                 clean = source.split("[", 1)[0]
                 if clean:
-                    mount_identity_by_source[clean] = mount_identity
+                    mount_identities_by_source.setdefault(clean, set()).add(mount_identity)
         for node in nodes.values():
             fstype = (node.filesystem_type or "unknown").lower()
             if fstype in self.NON_FILESYSTEM_SIGNATURES:
@@ -515,7 +515,11 @@ class DeviceManager:
                 continue
             identity = (
                 "uuid:" + uuid.lower() if uuid
-                else mount_identity_by_source.get(node.path, "")
+                else (
+                    next(iter(mount_identities_by_source[node.path]))
+                    if len(mount_identities_by_source.get(node.path, set())) == 1
+                    else ""
+                )
                 or "source:" + (node.path or node.id)
             )
             node_filesystems[node.id] = identity
@@ -610,7 +614,9 @@ class DeviceManager:
                 clean = source.split("[", 1)[0]
                 if clean and clean not in current.sources:
                     current.sources.append(clean)
-                matched_nodes = [
+                source_identities = mount_identities_by_source.get(clean, set())
+                source_is_ambiguous = len(source_identities) > 1
+                matched_nodes = [] if source_is_ambiguous else [
                     node for node in nodes.values()
                     if clean in {node.path, node.name, node.kernel_name}
                     or (
