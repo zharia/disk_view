@@ -6,7 +6,7 @@
 ## Files delivered
 
 - `disk_view/file_monitor.py` — bounded filesystem metadata sampler, device/inode identity, SQLite history, growth calculations, capacity trend forecast and optional bpftrace VFS observer.
-- `disk_view/monitoring_tui.py` — opt-in monitor screen, periodic/manual sampling, pause/resume, live activity controls, growth and capacity presentation.
+- `disk_view/monitoring_tui.py` — opt-in monitor screen, periodic/manual sampling, cancellation, pause/resume, separately ranked live reader/writer activity controls, growth and capacity presentation.
 - `disk_view/usage_tui.py` — `g` action to monitor the selected file/directory.
 - `tests/test_file_monitor.py` — scanner safety, single-file sampling, entry limit, growth and allocated-growth rates, zero-baseline percentage, capacity forecast and event parser tests.
 
