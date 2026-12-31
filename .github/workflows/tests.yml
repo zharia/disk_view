@@ -98,9 +98,28 @@ jobs:
           "$RUNNER_TEMP/disk-view-audit/bin/pip-audit" --strict -r requirements.txt
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
-      - name: Run optional INC-010 Linux host acceptance
-        if: matrix.python-version == '3.12'
+
+  inc010-host-acceptance:
+    name: INC-010 host acceptance (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+      - name: Install Linux host acceptance tools
         run: |
           sudo apt-get update
           sudo apt-get install --yes bpftrace btrfs-progs
-          sudo -E "$(command -v python)" scripts/inc010_host_acceptance.py
+      - name: Run live INC-010 acceptance
+        run: sudo -E "$(command -v python)" scripts/inc010_host_acceptance.py
