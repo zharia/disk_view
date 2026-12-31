@@ -14,7 +14,7 @@
 
 - Complete, non-truncated inventories are retained only in process memory; no monitoring data is written to disk.
 - Apparent size and allocated blocks are reported separately.
-- Device+inode is the current best-effort file identity; continuity across inode reuse is not guaranteed.
+- Device+inode is the current best-effort file identity; continuity across inode reuse is not guaranteed. Btrfs cross-subvolume inode collisions remain an event-attribution ambiguity pending live host validation.
 - Symlinks are not followed. Nested mountpoints are identified from `/proc/self/mountinfo` (including same-device Btrfs subvolume mounts) and different-device descendants are excluded.
 - In-memory history is created only after the user opens monitoring. No database, cache, log or monitoring file is created. History is capped at 288 samples per file identity and 100,000 total file samples across at most 16 roots; capacity history is capped at 288 samples per root and discarded when the screen closes.
 - Capacity forecasting uses the filesystem's reported user-available-byte trend from `statvfs.f_bavail`, requires at least three samples over at least 15 minutes, suppresses capacity changes and non-growing trends, and labels confidence.
