@@ -106,12 +106,15 @@ def sample_filesystem(root: str | os.PathLike, *, max_files: int = 250_000,
             path = os.path.join(current, name)
             try:
                 info = os.lstat(path)
-                if os.path.islink(path) or info.st_dev != root_dev:
+                if os.path.islink(path):
                     continue
-                # Check Btrfs identity before generic mount pruning: Linux may
-                # classify a subvolume root itself as a mount boundary.
+                # Check Btrfs identity before device and generic mount pruning:
+                # subvolume-local inode 256 is the boundary even if the kernel
+                # reports a distinct device identity for the mounted root.
                 if root_filesystem_type == "btrfs" and info.st_ino == 256:
                     excluded_subvolumes += 1
+                    continue
+                if info.st_dev != root_dev:
                     continue
                 if path in nested_mountpoints or os.path.ismount(path):
                     continue
