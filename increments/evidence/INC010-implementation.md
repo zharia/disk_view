@@ -1,6 +1,6 @@
 # INC-010 implementation evidence
 
-**Implementation status:** Active; persistence violation corrected, volatile implementation and exact-commit CI pending.  
+**Implementation status:** Active; volatile-only correction implemented and exact-commit CI passed; live-host acceptance remains outstanding.  
 **Date:** 2026-12-31
 
 ## Files delivered
@@ -22,7 +22,7 @@
 
 ## Verification
 
-Exact-commit GitHub Actions run [1150](https://github.com/zharia/disk_view/actions/runs/53039389444) passed on commit `e9d687310ff3411c7eaa84f65ef67a29449c79e8`: all 259 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; and dependency audit. The latest implementation is on the default branch after the run's tested commit only for documentation updates; no application code changed after that commit.
+Exact-commit GitHub Actions run [1167](https://github.com/zharia/disk_view/actions/runs/53042684567) passed on commit `09de9fd475cf56b7700601c2951d6968e4af15db`: all 261 regression tests on Python 3.10, 3.11, 3.12 and 3.13; compilation; Ruff static checks; wheel/source distribution build and smoke test; virtual-environment and pipx installation checks; and dependency audit. No application code changed after the tested commit; subsequent changes are documentation-only.
 
 ## Outstanding acceptance
 
