@@ -1,6 +1,6 @@
 # INC-009 — Filesystem Identity and Subvolume Awareness
 
-**Status:** Planned — not yet implemented  
+**Status:** Implemented; exact-commit automated verification passed; live-host acceptance outstanding  
 **Depends on:** INC-002 (storage inventory and filesystem reconciliation); INC-004 (filesystem usage scanner); INC-008 (analytics semantics)  
 **Priority:** Correctness and storage-model integrity  
 **Scope owner:** Disk View storage model
@@ -298,14 +298,14 @@ Then open Disk View's filesystem navigator with `f`. Compare the canonical UUID,
 
 ## 8. Delivery record
 
-Implementation is underway. The following is a progress record, not a completion claim. Automated verification and live-host acceptance remain outstanding. See the [INC-009 implementation evidence packet](evidence/INC009-implementation.md) for criterion-to-source/test/CI traceability.
+Implementation and automated verification are complete for the current code commit. Live-host and independent review acceptance remain outstanding; this is not an INC-009 completion claim. See the [INC-009 implementation evidence packet](evidence/INC009-implementation.md) for criterion-to-source/test/CI traceability.
 
 | Milestone | Status | Evidence / outstanding work |
 |---|---|---|
-| M1 — Canonical filesystem identity | Implemented; verification pending | UUID-prefixed filesystem identities, explicit `lsblk`/`blkid`/`findmnt` provenance, member-node relationships, mount UUID reconciliation including missing block-signature UUIDs, and multi-device aggregation implemented. Needs full regression/CI verification and conflicting-identity fixtures. |
+| M1 — Canonical filesystem identity | Implemented; automated verification passed; host acceptance pending | UUID-prefixed filesystem identities, explicit `lsblk`/`blkid`/`findmnt` provenance, member-node relationships, mount UUID reconciliation including missing block-signature UUIDs, and multi-device aggregation implemented. Needs full regression/CI verification and conflicting-identity fixtures. |
 | M2 — Mount and subvolume reconciliation | Implemented; verification pending | Mount records now retain UUID, mount ID, major:minor, filesystem root, Btrfs subvolume ID/path and source aliases. Repeated mounts group under one filesystem/subvolume. Optional read-only `btrfs subvolume list -a` discovery is implemented lazily when the filesystem navigator opens, with a bounded timeout and graceful absence/failure handling; base inventory does not invoke it. |
-| M3 — Filesystem hierarchy and topology integration | Initial UI delivered; verification pending | New `f` filesystem navigator separates filesystem/subvolume/mount hierarchy from block topology, exposes backing-node navigation, supports Vim-style navigation and refresh, and suppresses kernel pseudo-filesystems from the storage list. Cross-navigation from the selected block node to its filesystem and back to a backing block node is implemented; refresh/layout regression needs verification. |
-| M4 — Subvolume-aware usage explorer | Initial integration delivered; verification pending | Ambiguous roots no longer silently select the shallowest mount; filesystem navigator selects the intended mount/subvolume. Usage scanner requires matching canonical filesystem UUID plus distinct subvolume IDs before traversing nested Btrfs mounts; hard-link deduplication is scoped to subvolume IDs to avoid inode-number collisions between subvolumes. |
+| M3 — Filesystem hierarchy and topology integration | UI delivered; automated verification passed; live terminal review pending | New `f` filesystem navigator separates filesystem/subvolume/mount hierarchy from block topology, exposes backing-node navigation, supports Vim-style navigation and refresh, and suppresses kernel pseudo-filesystems from the storage list. Cross-navigation from the selected block node to its filesystem and back to a backing block node is implemented; refresh/layout regression needs verification. |
+| M4 — Subvolume-aware usage explorer | Integration delivered; automated verification passed; live-host acceptance pending | Ambiguous roots no longer silently select the shallowest mount; filesystem navigator selects the intended mount/subvolume. Usage scanner requires matching canonical filesystem UUID plus distinct subvolume IDs before traversing nested Btrfs mounts; hard-link deduplication is scoped to subvolume IDs to avoid inode-number collisions between subvolumes. |
 | M5 — Capacity and analytics semantics | Implemented; verification pending | Filesystem capacity is synchronized once per canonical identity, aggregate capacity deduplicates UUIDs case-insensitively, multi-device visualisation avoids duplicate capacity cards, and topology/analytics views label shared filesystem-wide measurements. Cross-view fixtures and review remain outstanding. |
 | M6 — Verification and acceptance | Active | Focused identity, mount, capacity, navigator and scanner fixtures have been added. Full matrix/Ruff/package verification and live-host evidence remain outstanding. |
 
@@ -319,7 +319,7 @@ Implementation is underway. The following is a progress record, not a completion
 - Updated INC-004 and README semantics accordingly.
 - Added focused model/discovery/capacity/pseudo-filesystem/navigator fixtures in `tests/test_inc009.py` and stricter scanner boundary plus cross-subvolume inode-collision coverage in `tests/test_usage.py`.
 
-Outstanding: complete exact-commit CI and regression review, including any issues surfaced by the matrix; live-host acceptance on real single-device and multi-device Btrfs hosts; final criterion-level evidence and milestone closure.
+Outstanding: live-host acceptance on real single-device and multi-device Btrfs hosts, independent review, and final criterion-level milestone closure. Exact-commit CI and the synthetic regression matrix have passed.
 
 ## 9. Change control
 
