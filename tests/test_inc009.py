@@ -147,6 +147,11 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(node.filesystem_uuid, "block-uuid")
         self.assertNotIn("/mnt/data", node.mount_points)
         self.assertTrue(any("UUID conflict" in warning for warning in self.manager.warnings))
+        filesystem_records = self.manager._build_filesystems({node.id: node}, [mount])
+        by_uuid = {item.uuid: item for item in filesystem_records}
+        self.assertEqual(set(by_uuid), {"block-uuid", "mount-uuid"})
+        self.assertEqual(by_uuid["block-uuid"].member_node_ids, ["node-a"])
+        self.assertEqual(by_uuid["mount-uuid"].member_node_ids, [])
 
     def test_optional_btrfs_list_adds_unmounted_subvolumes(self):
         from disk_view.models import FilesystemInfo
@@ -347,6 +352,7 @@ class FilesystemIdentityTests(unittest.TestCase):
         by_uuid = {filesystem.uuid: filesystem for filesystem in filesystems}
         self.assertEqual(by_uuid["first-fs"].size, 409600)
         self.assertEqual(by_uuid["second-fs"].size, 819200)
+        self.assertEqual(len(filesystems), 2)
         self.assertEqual(by_uuid["first-fs"].member_node_ids, [])
         self.assertEqual(by_uuid["second-fs"].member_node_ids, [])
         self.assertIsNone(node.filesystem_size)
