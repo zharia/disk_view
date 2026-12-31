@@ -834,6 +834,7 @@ class DeviceManager:
         updated = 0
         with self._refresh_lock:
             sampled = set()
+            covered_node_ids = set()
             # Filesystem records are authoritative for mount identity. In
             # particular, a mounted filesystem need not have a currently
             # resolved block-node member (remote, device-mapper or incomplete
@@ -870,6 +871,7 @@ class DeviceManager:
                 filesystem.available = available
                 sampled.add(filesystem.identity)
                 for member_id in filesystem.member_node_ids:
+                    covered_node_ids.add(member_id)
                     member = self._storage_nodes.get(member_id)
                     if member is None:
                         continue
@@ -891,7 +893,7 @@ class DeviceManager:
             # by a filesystem record. This is deliberately keyed by UUID or
             # node identity and cannot merge unrelated unknown filesystems.
             for node in self._storage_nodes.values():
-                if not node.mount_points:
+                if node.id in covered_node_ids or not node.mount_points:
                     continue
                 identity = (
                     "uuid:" + node.filesystem_uuid.casefold()
