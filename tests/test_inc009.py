@@ -51,6 +51,17 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(node.filesystem_uuid, "fs-uuid")
         self.assertEqual(node.filesystem_uuid_source, "lsblk")
 
+    def test_missing_uuid_uses_explicit_source_fallback_identity(self):
+        node = self.node("node-a", "/dev/sda2", "")
+        mount = MountInstance(
+            source="/dev/sda2", target="/", filesystem_type="btrfs",
+        )
+        filesystem = self.manager._build_filesystems({node.id: node}, [mount])[0]
+        self.assertEqual(filesystem.identity, "source:/dev/sda2")
+        self.assertEqual(filesystem.identity_source, "block-source")
+        self.assertEqual(filesystem.identity_sources, ["block-source"])
+        self.assertEqual(filesystem.member_node_ids, ["node-a"])
+
     def test_multidevice_btrfs_is_one_filesystem_with_all_members_and_subvolumes(self):
         uuid = "A1B2-C3D4"
         first = self.node("node-a", "/dev/sda2", uuid)
