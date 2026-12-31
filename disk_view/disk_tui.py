@@ -2470,9 +2470,18 @@ class DiskTuiApp(App):
     def action_show_filesystems(self):
         """Open the filesystem-first view without changing block topology."""
         device_manager.discover_filesystem_subvolumes()
+        warnings = list(device_manager.warnings)
+        if (
+            any(item.filesystem_type.lower() == "btrfs" for item in device_manager.filesystems)
+            and device_manager.capabilities.get("btrfs_subvolume_list") is False
+        ):
+            warnings.append(
+                "Optional unmounted Btrfs subvolume discovery is unavailable; "
+                "mounted subvolumes remain visible."
+            )
         self.push_screen(FilesystemScreen(
             device_manager.filesystems, device_manager.storage_nodes, self.selected_node_id,
-            device_manager.warnings,
+            warnings,
         ))
 
     @staticmethod
