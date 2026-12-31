@@ -31,6 +31,7 @@ class UsageEntry:
     file_count: int = 0
     directory_count: int = 0
     children: list["UsageEntry"] = field(default_factory=list)
+    is_symlink: bool = False
 
 
 @dataclass
@@ -50,6 +51,7 @@ class UsageScanResult:
     truncated: bool = False
     entries_seen: int = 0
     elapsed_seconds: float = 0.0
+    symlink_count: int = 0
 
 
 def _decode_mount_field(value: str) -> str:
@@ -224,6 +226,7 @@ def scan_directory(
     issues = []
     seen_files = set()
     scanned_files = 0
+    symlink_count = 0
     scanned_dirs = 0
     scanned_apparent_bytes = 0
     scanned_allocated_bytes = 0
@@ -257,7 +260,7 @@ def scan_directory(
     def walk(
         directory_fd: int, path: str, name: str, directory_mount_id: Optional[int],
     ) -> UsageEntry:
-        nonlocal scanned_files, scanned_dirs, scanned_apparent_bytes, scanned_allocated_bytes, entries_seen, truncated, cancelled
+        nonlocal scanned_files, symlink_count, scanned_dirs, scanned_apparent_bytes, scanned_allocated_bytes, entries_seen, truncated, cancelled
         directory = UsageEntry(name=name, path=path, is_directory=True)
         directory_mount = mount_table.get(directory_mount_id)
         directory_subvolume_id = _btrfs_subvolume_id(directory_mount)
@@ -294,6 +297,11 @@ def scan_directory(
                         continue
 
                     if stat_module.S_ISLNK(info.st_mode):
+                        symlink_count += 1
+                        directory.children.append(UsageEntry(
+                            name=child_name, path=child_path, is_directory=False,
+                            is_symlink=True,
+                        ))
                         continue
 
                     if stat_module.S_ISDIR(info.st_mode):
@@ -385,4 +393,5 @@ def scan_directory(
         scanned_directories=scanned_dirs, skipped_mounts=sorted(set(skipped)),
         issues=issues, cancelled=cancelled, truncated=truncated,
         entries_seen=entries_seen, elapsed_seconds=max(0.0, time.monotonic() - started_at),
+        symlink_count=symlink_count,
     )
