@@ -189,7 +189,13 @@ def scan_directory(
         try:
             if point != root_real and os.path.commonpath((root_real, point)) == root_real:
                 candidates = mount_by_target.get(point, [])
-                if not any(_is_distinct_btrfs_subvolume(root_mount, item) for item in candidates):
+                # A path names only the currently visible mount. If multiple
+                # mount instances are stacked at this target, the path cannot
+                # select a particular lower instance, even when one candidate
+                # looks like a traversable Btrfs subvolume.
+                if len(candidates) != 1 or not _is_distinct_btrfs_subvolume(
+                    root_mount, candidates[0] if candidates else None,
+                ):
                     boundaries.add(point)
         except ValueError:
             continue
