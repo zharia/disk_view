@@ -333,6 +333,42 @@ class FilesystemIdentityTests(unittest.TestCase):
         self.assertEqual(filesystem.used, 491520)
         self.assertEqual(filesystem.available, 286720)
 
+    def test_ambiguous_block_member_does_not_receive_last_filesystem_capacity(self):
+        node = self.node("node-a", "/dev/sda2", "")
+        mounts = [
+            MountInstance(
+                source="/dev/sda2", target="/mnt/first",
+                filesystem_type="ext4", uuid="first-fs",
+            ),
+            MountInstance(
+                source="/dev/sda2", target="/mnt/second",
+                filesystem_type="xfs", uuid="second-fs",
+            ),
+        ]
+        filesystems = self.manager._build_filesystems({node.id: node}, mounts)
+        self.manager._storage_nodes = {node.id: node}
+        self.manager._filesystems = filesystems
+        first_stats = SimpleNamespace(
+            f_frsize=4096, f_bsize=4096, f_blocks=100,
+            f_bfree=50, f_bavail=40,
+        )
+        second_stats = SimpleNamespace(
+            f_frsize=4096, f_bsize=4096, f_blocks=200,
+            f_bfree=100, f_bavail=90,
+        )
+        with patch(
+            "disk_view.disk_utils.os.statvfs",
+            side_effect=[first_stats, second_stats],
+        ) as statvfs:
+            self.manager.refresh_filesystem_capacity()
+        self.assertEqual(statvfs.call_count, 2)
+        by_uuid = {filesystem.uuid: filesystem for filesystem in filesystems}
+        self.assertEqual(by_uuid["first-fs"].size, 409600)
+        self.assertEqual(by_uuid["second-fs"].size, 819200)
+        self.assertIsNone(node.filesystem_size)
+        self.assertIsNone(node.filesystem_used)
+        self.assertIsNone(node.filesystem_available)
+
     def test_findmnt_metadata_populates_mount_and_subvolume_identity(self):
         payload = {
             "filesystems": [{
