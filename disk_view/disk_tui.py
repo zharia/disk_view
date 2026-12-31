@@ -966,6 +966,22 @@ class DiskTuiApp(App):
             f"IDENTITY            {node.id}",
             f"MAJOR:MINOR         {node.major_minor or 'Unknown'}",
         ]
+        filesystem = next((
+            item for item in device_manager.filesystems
+            if node.filesystem_uuid and item.uuid.casefold() == node.filesystem_uuid.casefold()
+        ), None)
+        if filesystem is not None:
+            lines.extend([
+                "",
+                "FILESYSTEM RELATIONSHIPS",
+                f"IDENTITY SOURCE      {filesystem.identity_source}",
+                f"MEMBER BLOCK NODES   {len(filesystem.member_node_ids)}",
+                f"SUBVOLUMES           {len(filesystem.subvolumes)}",
+            ])
+            if len(filesystem.member_node_ids) > 1:
+                lines.append(
+                    "CAPACITY SEMANTICS   Shared filesystem-wide capacity; do not add across members."
+                )
         self.query_one("#details", Static).update("\n".join(lines))
         health = device_manager.health_cache.get(identity)
         self._show_health(health, node)
