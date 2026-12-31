@@ -31,6 +31,6 @@ Exact-commit GitHub Actions run [1150](https://github.com/zharia/disk_view/actio
 3. Rename/replacement/inode-reuse identity validation; generation identifiers remain a known gap.
 4. Real Btrfs subvolume and nested mount boundary validation.
 5. TUI visual review at narrow and wide terminal sizes and worker shutdown testing.
-6. User-facing configuration, alert thresholds, history export/clear and independent review.
+6. User-facing configuration, alert thresholds, in-session clear-history controls and independent review; persistent export is excluded by design.
 
 No live-host or independent-review acceptance is claimed.
