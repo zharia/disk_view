@@ -243,6 +243,8 @@ class DeviceManager:
              "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT,ID,MAJ:MIN"],
             ["findmnt", "--json", "--list", "--output",
              "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,FS-OPTIONS,UUID,FSROOT"],
+            ["findmnt", "--json", "--list", "--output",
+             "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS,UUID,FSROOT"],
             ["findmnt", "--json", "--list", "--output", "SOURCE,SOURCES,FSTYPE,TARGET,OPTIONS"],
             ["findmnt", "--json", "--list", "--output", "SOURCE,FSTYPE,TARGET,OPTIONS"],
         ]
