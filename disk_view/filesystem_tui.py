@@ -71,7 +71,7 @@ class FilesystemScreen(Screen):
             for mount in filesystem.mounts:
                 if any(mount.target in item.mount_targets for item in filesystem.subvolumes):
                     continue
-                mount_node = fs_node.add(f"Mounted at {mount.target}", data={
+                fs_node.add(f"Mounted at {mount.target}", data={
                     "kind": "mount", "filesystem": filesystem, "target": mount.target,
                 })
             if filesystem.member_node_ids:
