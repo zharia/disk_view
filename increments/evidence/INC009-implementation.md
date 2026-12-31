@@ -160,3 +160,17 @@ No real Btrfs host or terminal capture was available to this implementation sess
 ## 10. Closure rule
 
 INC-009 must not be marked Complete until the latest exact-commit CI matrix passes, live-host scenarios are recorded on an actual Btrfs host, terminal visual acceptance is completed, independent review is recorded, and the final criterion ledger is reviewed. Any unavailable host scenario must remain an explicit blocker or approved deferral; it must not be silently treated as passed.
+
+## 11. Live terminal review — structural tree payload crash
+
+A real terminal launch exposed a crash in `DiskTuiApp.on_tree_node_highlighted`: Textual emitted a highlight event for a structural tree node whose `data` payload was a dictionary, while the handler attempted to use that value as a key in `device_manager.storage_nodes`. The same assumption also existed in expanded-node restoration and the stable-ID-to-TreeNode lookup.
+
+The application now centralises payload validation in `storage_identity_from_tree_data`. It accepts only string IDs present in the current canonical storage inventory and ignores structural dictionaries, null payloads and unknown strings. All three tree-data consumers use this guard, preventing the crash and avoiding structural nodes being mistaken for storage identities.
+
+Regression coverage: `tests/test_tree_node_payloads.py` exercises valid IDs, dictionary structural payloads, unknown IDs and null payloads.
+
+Implementation commit: `efbf0c7b442c64851cce1b2a975ee2ed5d72e1f0`.
+Test commit: `3e34f06ebcdf1180c1247c050dcdd8e9108a7202`.
+
+**Verification pending:** the exact-commit CI workflow result has not yet been returned. This fix is not recorded as CI-verified until that result is available. The live terminal review should be repeated after installing the updated package.
+
