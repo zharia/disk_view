@@ -17,7 +17,7 @@
 - Device+inode is the current best-effort file identity; continuity across inode reuse is not guaranteed.
 - Symlinks are not followed. Nested mountpoints and different-device descendants are excluded.
 - SQLite history is created only after the user opens monitoring. The database file is owner read/write only, with 30-day default age retention, 288 samples per file and a one-million-row global file-sample ceiling.
-- Capacity forecasting uses the filesystem's reported available-byte trend, requires at least three samples over at least 15 minutes, suppresses capacity changes and non-growing trends, and labels confidence.
+- Capacity forecasting uses the filesystem's reported user-available-byte trend from `statvfs.f_bavail`, requires at least three samples over at least 15 minutes, suppresses capacity changes and non-growing trends, and labels confidence.
 - Optional bpftrace observation attributes requested VFS read/write sizes to device/inode and process ID/comm. It does not measure physical media traffic or guarantee completed bytes.
 
 ## Verification
