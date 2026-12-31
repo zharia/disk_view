@@ -1,9 +1,11 @@
 """Tests for opt-in per-file growth monitoring and VFS event parsing."""
 import os
+import subprocess
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from disk_view.file_monitor import (
     BpftraceObserver, FileIdentity, FileSample, InMemoryGrowthStore,
