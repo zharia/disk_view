@@ -228,6 +228,8 @@ def scan_directory(
     def walk(directory_fd: int, path: str, name: str) -> UsageEntry:
         nonlocal scanned_files, scanned_dirs, entries_seen, truncated, cancelled
         directory = UsageEntry(name=name, path=path, is_directory=True)
+        directory_mount = mount_table.get(_fd_mount_id(directory_fd))
+        directory_subvolume_id = _btrfs_subvolume_id(directory_mount)
         if cancel_event.is_set():
             cancelled = True
             return directory
@@ -307,7 +309,10 @@ def scan_directory(
                 directory.file_count += child.file_count
                 directory.directory_count += child.directory_count + 1
             elif stat_module.S_ISREG(info.st_mode):
-                inode = (info.st_dev, info.st_ino)
+                # Btrfs inode numbers are scoped to a subvolume. Including the
+                # subvolume ID prevents false hard-link collisions between
+                # unrelated files that happen to share (st_dev, st_ino).
+                inode = (info.st_dev, info.st_ino, directory_subvolume_id)
                 if inode in seen_files:
                     continue
                 seen_files.add(inode)
